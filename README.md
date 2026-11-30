@@ -2357,21 +2357,23 @@ Bottom-Sheet und rutschte unten aus dem Bild.
 
 | Option | Standard | Wirkung |
 |---|---|---|
-| **Gliederungstiefe** 1 / 2 / 3 / 4 | **3** | Bis zu welcher Stelle der BKP-Nummer ein Katalogknoten eine eigene Zeile bekommt: 1 = nur die Hauptgruppen 0–9, 2 = "21", 3 = "211", 4 = die Gattung "211.5". Tiefer führt der Katalog nicht. Was unterhalb der gewählten Stufe liegt, wird in sie **eingerechnet** — das Gesamttotal ist in jeder Tiefe dasselbe |
+| **Gliederungstiefe** 1 / 2 / 3 / 4 | **3** | Bis zu welcher Stelle der BKP-Nummer eine eigene Zeile gedruckt wird: 1 = nur die Hauptgruppen 0–9, 2 = bis "10, 11, 12 …", 3 = bis "111, 112 …", 4 = bis zur Gattung "112.1". Tiefer führt der Katalog nicht. Ein **harter Deckel**: alles darunter wird in die gewählte Stufe **eingerechnet** — das Gesamttotal ist in jeder Tiefe dasselbe |
 | Leere Hauptgruppen | an | Die einstelligen Gruppen 0–9 erscheinen auch ohne Eintrag, damit die Gliederung vollständig bleibt und nichts vergessen geht |
 | Nur verwendete Positionen | an | Positionen und Gattungen ohne Eintrag weglassen |
 | Unterpositionen einzeln | **aus** | Aus: nur die Positionssummen; die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst (wie es in der Excel die `TEXTJOIN`-Formel tat). Ausmass/Einheit/Kennwert bleiben dann leer, sobald mehr als eine Unterposition dahintersteckt — eine Summe aus "m²" und "Stk" wäre schlicht falsch |
 | Bemerkungen mitdrucken | an | Die Spalte **Notizen** wird nie gedruckt — die ist intern; auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen. Diese Spalte **bricht um**: aneinandergereihte Bemerkungen werden lang und liefen sonst über den Blattrand |
 | Module: Eigene Spalten *oder* Je Modul eine Seite | Eigene Spalten | Genau eines von beidem. Spalten: je Modul eine Kostenspalte, "Kosten" bleibt die Gesamtsumme. Seiten: siehe unten. Die Zeile erscheint nur, wenn es Module gibt |
 
-**Eigene Positionen und eigene Unterkapitel erscheinen immer**, in jeder
-Tiefe — sie sind das, was das Büro selbst erfasst hat, und stünden sonst je
-nach Stufe nirgends. Die frühere Option "Eigene Unterkapitel einzeln
-aufführen" ist damit hinfällig und entfällt; ebenso die Modul-Aufstellung
-über dem Total (die Modulspalten zeigen dasselbe). Bestehende Schätzungen
-werden beim Öffnen umgestellt (`migriere()` → `heileDruck()`): die alten
-Felder verschwinden, eine fehlende Tiefe wird 3, und waren beide Modul-Arten
-gesetzt, bleiben die Spalten.
+**Jede gedruckte Zeile trägt ihre BKP-Nummer.** Eigene Unterkapitel haben
+keine Nummer (sie sind frei benannte Gliederung unterhalb der Norm) und
+bekommen deshalb **keine eigene Zeile im Ausdruck** — ihre Beträge rechnen
+in den tiefsten gedruckten Katalogknoten hoch. Wer die einzelnen Zeilen
+sehen will, schaltet "Unterpositionen einzeln" ein. Die frühere Option
+"Eigene Unterkapitel einzeln aufführen" entfällt damit, ebenso die
+Modul-Aufstellung über dem Total (die Modulspalten zeigen dasselbe).
+Bestehende Schätzungen werden beim Öffnen umgestellt (`migriere()` →
+`heileDruck()`): die alten Felder verschwinden, eine fehlende Tiefe wird 3,
+und waren beide Modul-Arten gesetzt, bleiben die Spalten.
 
 **Je Modul eine eigene Seite** gibt jedem Modul ein eigenes Blatt: gleiche
 Tabelle, gleiche Regeln, aber nur mit den Zeilen dieses Moduls, mit dessen
@@ -2407,6 +2409,8 @@ Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
   (ohne Spaltentitel), dann je Modul eine. So rechnet jede Zeile von links
   nach rechts auf — auch die Totalzeile (235'700 + 28'300 + 28'100 =
   292'100).
+- **Bemerkungen** stehen auf den Zeilen, unter denen nichts mehr gedruckt
+  wird — bei 2-stellig also auf "21", bei 4-stellig auf "211.1".
 - **Hauptgruppen** stehen auf grauem Band, mit ihrem Anteil am Gesamttotal in
   Prozent dahinter. Eine **leere** Hauptgruppe steht grau, ohne Band, mit "–"
   als Total: sie gehört zur Gliederung, hat aber nichts zu sagen.

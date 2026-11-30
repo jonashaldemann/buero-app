@@ -5023,8 +5023,10 @@ function druckUmfangAnzeigen() {
 // aufgeführt werden.
 function druckZeilenZahl(opt) {
   const { knoten, zeilenDavon } = druckKnoten(opt, () => true);
+  // Dieselbe Bedingung wie in druckSeite(): dort hängen die Unterzeilen an
+  // JEDEM gedruckten Knoten mit Zeilen, nicht erst ab der dritten Stelle.
   return knoten.reduce(
-    (n, k) => n + 1 + (opt.unterpositionen && knotenEbene(k.nr) >= 3 ? zeilenDavon(k.nr).length : 0),
+    (n, k) => n + 1 + (opt.unterpositionen ? zeilenDavon(k.nr).length : 0),
     0
   );
 }
@@ -5062,28 +5064,48 @@ function starteDruck() {
 // ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich auseinander.
 function druckKnoten(opt, filter) {
   const verwendet = verwendeteKnoten(filter);
-  // EIGENE Positionen und Unterkapitel erscheinen IMMER, in jeder Tiefe --
-  // sie sind das, was das Büro selbst erfasst hat, und stünden sonst je
-  // nach Stufe gar nirgends. Katalogknoten bis zur gewählten Stellenzahl
-  // (November 2026; davor waren alle Katalogknoten eigenständig und die
-  // eigenen Unterkapitel nur auf Wunsch -- genau umgekehrt).
-  const eigenstaendig = (nr) => istEigen(nr) || katalogStufe(nr) <= opt.tiefe;
-  // Was auf der Zeile eines Knotens erscheint: seine eigenen Zeilen plus
-  // die aller Nachfahren, die NICHT selber gedruckt werden -- sonst stünde
-  // dieselbe Zeile zweimal da. Geprüft wird über `vorfahren()`, nicht über
-  // den Nummern-Anfang: seit der Tiefe kann auch ein Knoten OHNE Punkt
-  // eingerechnet werden ("211" in "21"), und "211".startsWith("21.") ist
-  // falsch.
-  const zeilenDavon = (nr) =>
-    Object.keys(offen.positionen || {})
-      .filter((n) => n === nr || (vorfahren(n).includes(nr) && !eigenstaendig(n)))
-      .flatMap((n) => zeilenVon(n))
-      .filter(filter);
+  // Die Tiefe ist ein HARTER DECKEL: gedruckt wird NUR, was der Katalog
+  // führt, und nur bis zur gewählten Stellenzahl. Bei 2 also wirklich nur
+  // "10, 11, 12 ...", bei 3 nur bis "111, 112", bei 4 bis "112.1".
+  // Eigene Unterkapitel haben KEINE Nummer (istEigen(), knotenLabel()) --
+  // sie stünden ohne BKP in der Nummernspalte und sprengten jede Stufe,
+  // weil sie beliebig tief liegen können. Ihre Beträge rechnen über
+  // zeilenDavon() in den tiefsten gedruckten Katalogknoten hoch, das Total
+  // bleibt in jeder Tiefe dasselbe. Damit trägt JEDE gedruckte Zeile ihre
+  // BKP-Nummer.
+  // Kurzzeitig galt das Gegenteil ("Eigenes erscheint immer") -- dann
+  // tauchten bei 2-stellig sämtliche Unterpositionen ohne Nummer auf,
+  // genau so gemeldet (November 2026). Wer die einzelnen Zeilen sehen
+  // will, schaltet "Unterpositionen einzeln" ein.
+  const eigenstaendig = (nr) => !istEigen(nr) && katalogStufe(nr) <= opt.tiefe;
   const knoten = alleKnoten().filter((k) => {
     if (!eigenstaendig(k.nr)) return false;
-    if (knotenEbene(k.nr) === 1) return opt.alleHauptgruppen || verwendet.has(k.nr);
+    if (katalogStufe(k.nr) === 1) return opt.alleHauptgruppen || verwendet.has(k.nr);
     return !opt.nurVerwendete || verwendet.has(k.nr);
   });
+
+  // Jede Zeile gehört GENAU EINEM gedruckten Knoten: dem nächsten
+  // gedruckten Vorfahren (oder sich selbst). Vorher hiess die Regel "alle
+  // Nachfahren, die nicht selber gedruckt werden" -- damit landete eine
+  // Zeile unter "211" bei Tiefe 2 sowohl auf "21" ALS AUCH auf "2", und
+  // "Unterpositionen einzeln" druckte sie zweimal (gemessen: 40 Unterzeilen
+  // bei Tiefe 2 gegenüber 24 bei Tiefe 3). Die Summen stimmten trotzdem,
+  // weil sie aus summenMit() kommen -- auffällig war nur die Zeilenzahl.
+  // Einmal gebaut statt je Knoten gesucht: mit der Preisliste stünden
+  // sonst hunderte gedruckte Knoten tausenden Nummern gegenüber.
+  const gedruckt = new Set(knoten.map((k) => k.nr));
+  const zeilenJeKnoten = {};
+  Object.keys(offen.positionen || {})
+    .sort(nummerVergleich)
+    .forEach((n) => {
+      const ziel = gedruckt.has(n) ? n : vorfahren(n).find((v) => gedruckt.has(v));
+      if (!ziel) return;
+      const zeilen = zeilenVon(n).filter(filter);
+      if (!zeilen.length) return;
+      (zeilenJeKnoten[ziel] = zeilenJeKnoten[ziel] || []).push(...zeilen);
+    });
+  const zeilenDavon = (nr) => zeilenJeKnoten[nr] || [];
+
   return { verwendet, eigenstaendig, zeilenDavon, knoten };
 }
 
@@ -5139,7 +5161,6 @@ function druckSeite(opt, modul) {
   const gedruckt = new Set(druckbar.map((k) => k.nr));
   const keinBlatt = new Set();
   druckbar.forEach((k) => {
-    if (istEigen(k.nr)) return;
     const elter = vorfahren(k.nr).find((v) => gedruckt.has(v));
     if (elter) keinBlatt.add(elter);
   });
@@ -5164,12 +5185,13 @@ function druckSeite(opt, modul) {
 
   let zeilen = "";
   druckbar.forEach((k) => {
-    const e = knotenEbene(k.nr);
-    const eigen = istEigen(k.nr);
+    // Gedruckt werden nur Katalogknoten (siehe druckKnoten()), also trägt
+    // jede Zeile ihre BKP-Nummer und die Ebene ist die Stellenzahl.
+    const e = katalogStufe(k.nr);
     const summe = summen[k.nr] || 0;
-    const leer = !summe && !eigen;
-    const hg = e === 1 && !eigen;
-    const klasse = hg ? `pr-hg${leer ? " pr-leer" : ""}` : e === 2 && !eigen ? "pr-g2" : "";
+    const leer = !summe;
+    const hg = e === 1;
+    const klasse = hg ? `pr-hg${leer ? " pr-leer" : ""}` : e === 2 ? "pr-g2" : "";
     // Anteil am Gesamttotal, nur auf der Hauptgruppe -- die Frage "wo
     // steckt das Geld?" beantwortet sich damit auf einen Blick.
     const anteilText =
@@ -5177,15 +5199,21 @@ function druckSeite(opt, modul) {
         ? `<span class="pr-anteil">${Math.round((summe / gesamt) * 100)}%</span>`
         : "";
     const eigeneZeilen = zeilenDavon(k.nr);
-    const zeigtBemerkung = (!keinBlatt.has(k.nr) && e >= 3) || eigen;
+    // Bemerkungen stehen auf den Zeilen, unter denen nichts mehr gedruckt
+    // wird -- zusammengezogen, wie am Bildschirm. OHNE Stellen-Schranke:
+    // mit der Tiefe als hartem Deckel ist die unterste gedruckte Zeile der
+    // Ort für das Detail, auch wenn das eine Hauptgruppe ist. Eine
+    // Schranke bei 3 hiesse: wer bei 2-stellig die Bemerkungen einschaltet,
+    // bekommt eine Spalte, die garantiert leer bleibt.
+    const zeigtBemerkung = !keinBlatt.has(k.nr);
     const bemerkung =
       opt.bemerkungExtern && zeigtBemerkung && !opt.unterpositionen
         ? eigeneZeilen.map((z) => (z.extern || "").trim()).filter(Boolean).join(" · ")
         : "";
 
     zeilen += `<tr class="${klasse}">
-      <td class="pr-nr">${eigen ? "" : escapeHtml(k.nr)}</td>
-      <td style="padding-left:${eigen ? 14 : 5}pt">${escapeHtml(k.titel)}${anteilText}</td>
+      <td class="pr-nr">${escapeHtml(k.nr)}</td>
+      <td>${escapeHtml(k.titel)}${anteilText}</td>
       ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(bemerkung)}</td>` : ""}
       ${zahlen(summe, anteilVon(k.nr), leer)}
     </tr>`;

@@ -569,19 +569,30 @@ in die Root-Datei.
 - **Ebenen-Umschalter `baukosten/` ist 1/2/3/4/Alles**, wobei "Alles" den
   Wert **9** trägt (nicht 4): 4 ist die tiefste Ebene des Katalogs, 9 heisst
   "auch die eigenen Unterkapitel".
-- **Druck `baukosten/` unterscheidet nach `eigenstaendig()`**, nicht nach
-  Ebene -- seit November 2026 GENAU UMGEKEHRT als vorher: EIGENE Positionen
-  und Unterkapitel sind immer eigenständig, Katalogknoten nur bis zur
+- **Die Drucktiefe ist ein HARTER DECKEL** (`eigenstaendig()` in
+  `druckKnoten()`, November 2026 zweimal umgebaut -- die jetzige Fassung
+  gilt): gedruckt wird NUR, was der KATALOG führt, und nur bis zur
   eingestellten `tiefe` (`katalogStufe(nr)`: "2"->1, "21"->2, "211"->3,
-  Gattung "211.5"->4). Vorher war der Katalog immer eigenständig und das
-  Eigene nur auf Wunsch (`unterteilungen`). `zeilenDavon()` zieht die Zeilen
-  der Nachfahren hoch, die NICHT selber gedruckt werden -- sonst stünde
-  dieselbe Zeile zweimal da. Geprüft wird dort über `vorfahren()`, NICHT
-  über `n.startsWith(nr + ".")`: seit es die Tiefe gibt, kann auch ein
-  Knoten OHNE Punkt eingerechnet werden ("211" in "21"), und
-  `"211".startsWith("21.")` ist falsch. Beim Umbau war das die einzige
-  echte Falle -- mit dem alten Test fielen bei Tiefe 1 und 2 Beträge aus
-  dem Total.
+  Gattung "211.5"->4). Bei 2 also wirklich nur "10, 11, 12 ...".
+  EIGENE Unterkapitel bekommen KEINE Zeile: sie tragen keine Nummer
+  (`istEigen()`, `knotenLabel()`) und liegen beliebig tief. Damit trägt
+  JEDE gedruckte Zeile ihre BKP-Nummer -- genau das war die Forderung.
+  Die Zwischenfassung ("Eigenes erscheint IMMER") ist verworfen: dann
+  standen bei 2-stellig sämtliche Unterpositionen ohne Nummer da.
+  Wer die einzelnen Zeilen sehen will, schaltet "Unterpositionen einzeln"
+  ein -- das ist der Detailgrad, nicht die Tiefe.
+- **Eine Zeile gehört GENAU EINEM gedruckten Knoten** (`zeilenJeKnoten` in
+  `druckKnoten()`): dem nächsten gedruckten VORFAHREN, sonst sich selbst.
+  Die frühere Regel ("alle Nachfahren, die nicht selber gedruckt werden")
+  hängte eine Zeile unter "211" bei Tiefe 2 an "21" UND an "2" -- mit
+  "Unterpositionen einzeln" stand sie zweimal da (gemessen: 40 Unterzeilen
+  bei Tiefe 2 gegenüber 20 bei Tiefe 3). Die SUMMEN stimmten trotzdem, weil
+  sie aus `summenMit()` kommen: der Fehler war nur an der Zeilenzahl zu
+  sehen. Der Test prüft deshalb, dass die Unterzeilen in JEDER Tiefe
+  zusammen das Gesamttotal ergeben.
+  Gebaut wird die Zuordnung EINMAL (ein Durchlauf über `positionen`), nicht
+  je Knoten gesucht: mit der Preisliste stünden hunderte gedruckte Knoten
+  tausenden Nummern gegenüber.
 - **Auswahl und Zählung des Ausdrucks laufen über EINE Funktion**
   (`druckKnoten(opt, filter)`): sie liefert `verwendet`, `eigenstaendig`,
   `zeilenDavon` und die Liste der zu druckenden Knoten. `druckSeite()`
@@ -681,6 +692,13 @@ in die Root-Datei.
   fehlten 4'000 von 18'800). Bewusste Abweichung vom Entwurf: der Prompt
   sagt ausdrücklich, das Referenzskript sei "nur als Referenz für
   Masse/Farben -- die Logik in druckSeite() bleibt".
+  `druckZeilenZahl()` muss dieselbe Bedingung benutzen -- stand dort eine
+  Schranke (`>= 3`), log der Fusstext des Dialogs bei Tiefe 1 und 2.
+- **Bemerkungen stehen auf der untersten gedruckten Zeile, OHNE
+  Stellen-Schranke**: mit der Tiefe als hartem Deckel ist das der Ort fürs
+  Detail, auch wenn es eine Hauptgruppe ist. Eine Schranke bei 3 (so das
+  Referenzskript) hiesse: wer bei 2-stellig die Bemerkungen einschaltet,
+  bekommt eine Spalte, die garantiert leer bleibt.
 - **Druckansicht `baukosten/`**: wird als eigene Tabelle nach `#printView`
   gerendert statt die Bildschirmansicht zu drucken — die Druckregeln (alle
   Hauptgruppen, aber nur verwendete Positionen; Unterpositionen

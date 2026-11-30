@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=69">
+<link rel="stylesheet" href="../css/style.css?v=73">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -1141,7 +1141,7 @@
          rutscht das Fenster unten aus dem Bild (siehe .bk-druck unten). -->
     <div class="bk-druck-body">
       <div class="bk-druck-zeile">
-        <span class="bk-druck-label">Gliederungstiefe<button type="button" class="bk-hilfe" data-hilfe="Bis zu welcher Stelle der BKP-Nummer eigene Zeilen gedruckt werden. Was tiefer liegt, wird in die gewählte Stufe eingerechnet.">?</button></span>
+        <span class="bk-druck-label">Gliederungstiefe<button type="button" class="bk-hilfe" data-hilfe="Bis zu welcher Stelle der BKP-Nummer eine eigene Zeile gedruckt wird: 2 zeigt 10, 11, 12 …, 3 bis 111, 112 …, 4 bis 112.1. Was tiefer liegt — auch eigene Unterkapitel ohne Nummer — wird in die gewählte Stufe eingerechnet, das Total bleibt gleich.">?</button></span>
         <div class="bk-seg bk-druck-seg" id="druckTiefeSeg">
           <button type="button" data-tiefe="1">1<i>0–9</i></button>
           <button type="button" data-tiefe="2">2<i>21</i></button>
@@ -1178,7 +1178,7 @@
         </div>
       </div>
 
-      <p class="bk-druck-immer">Eigene Positionen und Unterkapitel erscheinen immer.</p>
+      <p class="bk-druck-immer">Gedruckt wird bis zur gewählten Stelle; alles darunter wird eingerechnet.</p>
     </div>
 
     <div class="bk-druck-fuss">
@@ -1375,8 +1375,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=69"></script>
-<script src="bkp.js?v=69"></script>
-<script src="app.js?v=69"></script>
+<script src="../shared/common.js?v=73"></script>
+<script src="bkp.js?v=73"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>
