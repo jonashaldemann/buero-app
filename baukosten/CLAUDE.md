@@ -581,6 +581,23 @@ in die Root-Datei.
   standen bei 2-stellig sämtliche Unterpositionen ohne Nummer da.
   Wer die einzelnen Zeilen sehen will, schaltet "Unterpositionen einzeln"
   ein -- das ist der Detailgrad, nicht die Tiefe.
+- **"Nur verwendete" heisst im AUSDRUCK: nur, wo ein PREIS steht**
+  (`druckKnoten()` filtert über `summen[nr]`, November 2026 gemeldet:
+  "bei 3-stellig scheinbar random Positionen, wo ich nichts drin habe").
+  `verwendeteKnoten()` heisst "hat eine Zeile" -- am BILDSCHIRM ist das
+  richtig und bleibt (eine eben angelegte Zeile mit offenem Preis soll
+  nicht sofort wieder verschwinden, siehe dort), auf dem Papier ist es eine
+  Zeile mit "–" im Total. Häufigster Fall: eine angeklickte Position der
+  Preisliste ohne Ausmass -- `ausmassFehlt()` macht daraus 0.
+  Gefiltert wird über `summen` und nicht über eine eigene Rechnung: das ist
+  genau die Zahl der Total-Spalte (gerundet, inkl. MwSt), also bleibt
+  nichts stehen, was dort leer wäre. Dieselbe Zusage gilt für die
+  Unterzeilen (`druckSeite()` überspringt Zeilen ohne `zeilenKosten()`) --
+  und `druckZeilenZahl()` MUSS dieselbe Bedingung führen, sonst verspricht
+  der Fusstext des Dialogs etwas anderes.
+  EINZIGE Ausnahme sind die leeren HAUPTGRUPPEN: die hängen an ihrem
+  eigenen Schalter (`alleHauptgruppen`) und sind der einzige Ort, an dem
+  ein "–" absichtlich steht.
 - **Eine Zeile gehört GENAU EINEM gedruckten Knoten** (`zeilenJeKnoten` in
   `druckKnoten()`): dem nächsten gedruckten VORFAHREN, sonst sich selbst.
   Die frühere Regel ("alle Nachfahren, die nicht selber gedruckt werden")

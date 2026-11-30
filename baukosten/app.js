@@ -5023,10 +5023,12 @@ function druckUmfangAnzeigen() {
 // aufgeführt werden.
 function druckZeilenZahl(opt) {
   const { knoten, zeilenDavon } = druckKnoten(opt, () => true);
-  // Dieselbe Bedingung wie in druckSeite(): dort hängen die Unterzeilen an
-  // JEDEM gedruckten Knoten mit Zeilen, nicht erst ab der dritten Stelle.
+  // Dieselben Bedingungen wie in druckSeite(): die Unterzeilen hängen an
+  // JEDEM gedruckten Knoten mit Zeilen (nicht erst ab der dritten Stelle),
+  // und mit "Nur verwendete" fallen die ohne Preis weg.
+  const zaehlt = (z) => !opt.nurVerwendete || !!zeilenKosten(z);
   return knoten.reduce(
-    (n, k) => n + 1 + (opt.unterpositionen ? zeilenDavon(k.nr).length : 0),
+    (n, k) => n + 1 + (opt.unterpositionen ? zeilenDavon(k.nr).filter(zaehlt).length : 0),
     0
   );
 }
@@ -5063,7 +5065,19 @@ function starteDruck() {
 // definiert, benutzt vom Ausdruck UND vom Fusstext des Druckfensters
 // ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich auseinander.
 function druckKnoten(opt, filter) {
-  const verwendet = verwendeteKnoten(filter);
+  // "Nur verwendete" heisst im AUSDRUCK: nur, wo ein Preis steht. Gezählt
+  // wird deshalb der BETRAG (`summen`), nicht das blosse Vorhandensein
+  // einer Zeile wie bei `verwendeteKnoten()`. Am Bildschirm ist dessen
+  // Definition richtig und bleibt -- dort soll eine eben angelegte Zeile
+  // mit noch offenem Preis nicht sofort wieder verschwinden. Auf dem
+  // Papier ist sie dagegen eine Zeile mit "–" im Total, und davon standen
+  // bei 3-stellig viele herum (November 2026 gemeldet: "scheinbar random
+  // Positionen, wo ich nichts drin habe"). Häufigster Fall: eine
+  // angeklickte Position der Preisliste ohne Ausmass -- die hat eine
+  // Zeile, aber `ausmassFehlt()` macht daraus 0.
+  // `summen` ist genau die Zahl der Total-Spalte (gerundet, inkl. MwSt):
+  // was dort leer bliebe, wird gar nicht erst gedruckt.
+  const { summen } = summenMit(filter);
   // Die Tiefe ist ein HARTER DECKEL: gedruckt wird NUR, was der Katalog
   // führt, und nur bis zur gewählten Stellenzahl. Bei 2 also wirklich nur
   // "10, 11, 12 ...", bei 3 nur bis "111, 112", bei 4 bis "112.1".
@@ -5080,8 +5094,11 @@ function druckKnoten(opt, filter) {
   const eigenstaendig = (nr) => !istEigen(nr) && katalogStufe(nr) <= opt.tiefe;
   const knoten = alleKnoten().filter((k) => {
     if (!eigenstaendig(k.nr)) return false;
-    if (katalogStufe(k.nr) === 1) return opt.alleHauptgruppen || verwendet.has(k.nr);
-    return !opt.nurVerwendete || verwendet.has(k.nr);
+    // Die LEEREN Hauptgruppen hängen an ihrem eigenen Schalter: sie halten
+    // die Gliederung 0-9 vollständig und sind der einzige Ort, an dem ein
+    // "–" absichtlich steht.
+    if (katalogStufe(k.nr) === 1) return opt.alleHauptgruppen || !!summen[k.nr];
+    return !opt.nurVerwendete || !!summen[k.nr];
   });
 
   // Jede Zeile gehört GENAU EINEM gedruckten Knoten: dem nächsten
@@ -5106,7 +5123,7 @@ function druckKnoten(opt, filter) {
     });
   const zeilenDavon = (nr) => zeilenJeKnoten[nr] || [];
 
-  return { verwendet, eigenstaendig, zeilenDavon, knoten };
+  return { summen, eigenstaendig, zeilenDavon, knoten };
 }
 
 // Je Knoten die Summe seiner Zeilen pro MODUL -- aufsummiert über den
@@ -5145,8 +5162,8 @@ function druckQuer(opt) {
 
 function druckSeite(opt, modul) {
   const filter = modul ? (z) => z.modul === modul.id : () => true;
-  const { summen, gesamt } = summenMit(filter);
-  const { zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
+  const { gesamt } = summenMit(filter);
+  const { summen, zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
   // Modulspalten nur auf der Gesamtseite -- eine Modulseite IST schon die
   // Aufteilung.
   const mods = !modul && opt.modulSpalten ? module_() : [];
@@ -5189,6 +5206,8 @@ function druckSeite(opt, modul) {
     // jede Zeile ihre BKP-Nummer und die Ebene ist die Stellenzahl.
     const e = katalogStufe(k.nr);
     const summe = summen[k.nr] || 0;
+    // Nur noch eine leere Hauptgruppe kann hier "leer" sein -- alles andere
+    // hat einen Betrag, sonst stünde es gar nicht da (siehe druckKnoten()).
     const leer = !summe;
     const hg = e === 1;
     const klasse = hg ? `pr-hg${leer ? " pr-leer" : ""}` : e === 2 ? "pr-g2" : "";
@@ -5221,6 +5240,9 @@ function druckSeite(opt, modul) {
     if (!opt.unterpositionen) return;
     eigeneZeilen.forEach((z) => {
       const kosten = zeilenKosten(z);
+      // Dieselbe Zusage wie oben: mit "Nur verwendete" steht keine Zeile
+      // ohne Preis im Ausdruck, auch keine Unterzeile.
+      if (opt.nurVerwendete && !kosten) return;
       const teil = {};
       mods.forEach((m) => (teil[m.id] = z.modul === m.id ? kosten : 0));
       zeilen += `<tr class="pr-up">
