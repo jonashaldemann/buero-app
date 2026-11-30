@@ -511,6 +511,29 @@ in die Root-Datei.
   gezeichnet -- ein Häkchen ändert nichts an der Reihenfolge. Deshalb muss
   alles, was sich beim Tippen ändern kann, IMMER im Baum stehen und nur
   ein-/ausgeblendet werden.
+- **Eine Datei, die sich nicht lesen lässt, VERSCHWINDET NICHT**
+  (`refreshAlle()`, November 2026 als "meine Berechnung ist weg, obschon das
+  json noch im Nextcloud-Ordner liegt" gemeldet): davor machte ein Fehler
+  beim Laden aus dem Eintrag ein `null`, und `geladen.filter(Boolean)`
+  nahm ihn aus der Liste UND aus dem Cache -- sichtbar war nur ein
+  `console.warn`. Ein einziger misslungener GET (oder kaputtes JSON)
+  genügte also, damit eine Schätzung spurlos aus der Oberfläche fiel,
+  während die Datei unberührt auf Nextcloud lag.
+  Jetzt bleibt der Eintrag als `{ filename, fehler }` stehen, die Liste
+  zeigt ihn mit Dateiname und Grund (`.bk-list-kaputt`), und die Sync-Zeile
+  sagt es statt "Synchronisiert". Er ist NICHT anklickbar (`oeffne()`
+  bricht ab): ohne gelesenen Inhalt gäbe es nichts zu zeigen, und ein
+  Speichern darüber würde die Datei auf Nextcloud überschreiben. Sein Name
+  zählt in `uniqueFilename()` mit, damit keine neue Schätzung ihn bekommt.
+  Wer `schaetzungen` anfasst, muss ab jetzt mit Einträgen OHNE `data`
+  rechnen.
+- **`migriere()` darf nicht werfen** (dieselbe Meldung): wirft es auch nur
+  an einer Stelle, fällt die ganze Datei in den Fehlerzweig. Die Formen
+  werden deshalb am Anfang zurechtgerückt (`positionen`, `module`,
+  `eigenePositionen`, `haken`, `fragen`), und `positionen[nr]` wird auf ein
+  Array gezwungen -- ein `.forEach` auf etwas anderem war die
+  wahrscheinlichste Falle. Lieber ein Feld zurechtrücken als eine Schätzung
+  verlieren.
 - **Der BKP-Katalog liegt auf NEXTCLOUD, nicht im Repo**: die vollständige
   Norm SN 506 500:2017 (920 Nummern) ist urheberrechtlich geschützt (CRB)
   und steht als `_bkp_katalog.json` in `Buero/Admin/App/Baukosten`, neben

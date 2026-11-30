@@ -1588,10 +1588,24 @@ function renderList() {
     return;
   }
   const sortiert = [...schaetzungen].sort((a, b) =>
-    String(b.data.updatedAt || "").localeCompare(String(a.data.updatedAt || ""))
+    String((b.data && b.data.updatedAt) || "").localeCompare(String((a.data && a.data.updatedAt) || ""))
   );
   ul.innerHTML = sortiert
     .map((eintrag) => {
+      // Eine Datei, die sich nicht lesen liess: sie bleibt in der Liste,
+      // damit niemand denkt, seine Berechnung sei weg. Nicht anklickbar --
+      // ohne gelesenen Inhalt gäbe es nichts zu zeigen, und ein Speichern
+      // darüber würde die Datei auf Nextcloud überschreiben.
+      if (eintrag.fehler) {
+        return `<li class="bk-list-kaputt">
+          <div class="bk-list-main">
+            <div class="bk-list-titel">${escapeHtml(eintrag.filename)}</div>
+            <div class="bk-list-meta">Lässt sich nicht lesen (${escapeHtml(
+              eintrag.fehler
+            )}) — die Datei liegt unverändert auf Nextcloud</div>
+          </div>
+        </li>`;
+      }
       const d = eintrag.data;
       const meta = [projektLabel(d), d.genauigkeit, d.kostenstand ? `Stand ${d.kostenstand}` : ""]
         .filter(Boolean)
@@ -2843,18 +2857,25 @@ async function refreshAlle() {
       filenames.map(async (filename) => {
         try {
           const data = await fetchFile(filename);
-          if (!data || typeof data !== "object") throw new Error("ungültiger/leerer Inhalt");
+          if (!data || typeof data !== "object") throw new Error("ungültiger oder leerer Inhalt");
           return { filename, data: migriere(data) };
         } catch (err) {
+          // NICHT weglassen: die Datei liegt auf Nextcloud, und sie aus der
+          // Liste zu nehmen sieht aus wie "meine Berechnung ist weg" --
+          // genau so wurde es gemeldet (November 2026). Der Eintrag bleibt
+          // stehen und sagt, was los ist; angefasst wird die Datei nicht.
           console.warn("Konnte Kostenschätzung nicht laden:", filename, err);
-          return null;
+          return { filename, fehler: String((err && err.message) || err) };
         }
       })
     );
-    schaetzungen = geladen.filter(Boolean);
+    schaetzungen = geladen;
     saveJSON(LS_KEYS.cache, schaetzungen);
+    const kaputt = schaetzungen.filter((e) => e.fehler).length;
     setSyncLine(
-      katalogQuelle === "repo"
+      kaputt
+        ? `${kaputt} ${kaputt === 1 ? "Datei liess" : "Dateien liessen"} sich nicht lesen — in der Liste markiert`
+        : katalogQuelle === "repo"
         ? `Synchronisiert · BKP-Katalog fehlt (${KATALOG_FILENAME}) — es gilt der gröbere Grundkatalog`
         : "Synchronisiert"
     );
@@ -2862,7 +2883,9 @@ async function refreshAlle() {
     // dem Zurückkehren aus einem anderen Tab).
     if (offenFilename) {
       const eintrag = schaetzungen.find((s) => s.filename === offenFilename);
-      if (eintrag) offen = eintrag.data;
+      // Nur mit gelesenem Inhalt -- sonst stünde `offen` auf undefined und
+      // die offene Schätzung bräche mitten in der Arbeit weg.
+      if (eintrag && eintrag.data) offen = eintrag.data;
     }
   } catch (err) {
     console.warn("Baukosten konnten nicht geladen werden:", err);
@@ -2879,6 +2902,14 @@ function migriere(data) {
   if (!data.module) data.module = [];
   // "Zusätzlich"-Module (Positionen ausserhalb des Totals) gibt es nicht
   // mehr -- ihre Positionen zählen jetzt wie alle anderen ins Total.
+  // Gegen krumme Formen härten: wirft migriere() auch nur an einer Stelle,
+  // fällt die GANZE Datei aus der Liste (refreshAlle()). Lieber ein Feld
+  // zurechtrücken als eine Schätzung verlieren.
+  if (!Array.isArray(data.module)) data.module = [];
+  if (typeof data.positionen !== "object") data.positionen = {};
+  if (!Array.isArray(data.eigenePositionen)) data.eigenePositionen = [];
+  if (typeof data.haken !== "object" || Array.isArray(data.haken)) data.haken = {};
+  if (typeof data.fragen !== "object" || Array.isArray(data.fragen)) data.fragen = {};
   data.module.forEach((m) => delete m.zusatz);
   if (!data.haken) data.haken = {};
   if (!data.fragen) data.fragen = {};
@@ -2919,8 +2950,9 @@ function migriere(data) {
   // eine ganz normale "Ausmass × Kennwert"-Zeile. Die kurzzeitig zweite
   // Variante "bkp19" (mit Honoraren) gibt es nicht mehr: solche Zeilen
   // rechnen neu auf dieselbe Grundlage wie alle anderen.
-  Object.values(data.positionen).forEach((zeilen) => {
-    (zeilen || []).forEach((z) => {
+  Object.keys(data.positionen).forEach((nr) => {
+    if (!Array.isArray(data.positionen[nr])) data.positionen[nr] = [];
+    data.positionen[nr].filter((z) => z && typeof z === "object").forEach((z) => {
       if (z.basis === undefined) z.basis = "";
       else if (z.basis && z.basis !== BASIS_ART) z.basis = BASIS_ART;
       // Optionen gibt es erst seit den Vorlagen der Preisliste, und sie werden
@@ -3027,6 +3059,9 @@ function sanitizeJsonFilename(name) {
   return clean;
 }
 function uniqueFilename(base, ausser) {
+  // Auch die nicht lesbaren Einträge zählen: ihr Name ist belegt, und eine
+  // neue Schätzung darf ihn nicht bekommen -- sonst überschriebe sie beim
+  // ersten Speichern genau die Datei, die gerade Sorgen macht.
   const bekannt = new Set(schaetzungen.map((s) => s.filename).filter((f) => f !== ausser));
   if (!bekannt.has(base)) return base;
   const stamm = base.replace(/\.json$/i, "");
@@ -3102,7 +3137,10 @@ let letzteSpeicherungOk = true;
 
 function cacheAktualisieren(filename, data) {
   const eintrag = schaetzungen.find((s) => s.filename === filename);
-  if (eintrag) eintrag.data = data;
+  if (eintrag) {
+    eintrag.data = data;
+    delete eintrag.fehler; // jetzt liegt ein gelesener Stand vor
+  }
   else schaetzungen.push({ filename, data });
   saveJSON(LS_KEYS.cache, schaetzungen);
 }
@@ -4753,7 +4791,7 @@ function onListClick(e) {
   }
   if (action === "rename") {
     const eintrag = schaetzungen.find((x) => x.filename === file);
-    if (!eintrag) return;
+    if (!eintrag || !eintrag.data) return;
     const titel = (prompt("Neuer Titel:", eintrag.data.titel || "") || "").trim();
     if (!titel || titel === eintrag.data.titel) return;
     // Zum Umbenennen kurz öffnen -- so laufen Speichern und Umbenennen
@@ -4770,7 +4808,7 @@ function onListClick(e) {
 
   if (action === "duplicate") {
     const eintrag = schaetzungen.find((s) => s.filename === file);
-    if (!eintrag) return;
+    if (!eintrag || !eintrag.data) return;
     const titel = (prompt("Titel der Kopie:", `${eintrag.data.titel} (Kopie)`) || "").trim();
     if (!titel) return;
     const kopie = JSON.parse(JSON.stringify(eintrag.data));
@@ -4819,6 +4857,10 @@ function erstelleUndOeffne(data) {
 function oeffne(filename) {
   const eintrag = schaetzungen.find((s) => s.filename === filename);
   if (!eintrag) return;
+  if (eintrag.fehler || !eintrag.data) {
+    setSyncLine(`${filename} liess sich nicht lesen — die Datei liegt unverändert auf Nextcloud`);
+    return;
+  }
   offen = migriere(eintrag.data);
   offenFilename = filename;
   gewaehlteZeile = null;

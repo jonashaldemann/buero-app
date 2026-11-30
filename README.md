@@ -2336,6 +2336,20 @@ Unterscheidung ist weg — alle Module werden gleich behandelt und separat
 ausgewiesen. Bestehende Dateien verlieren das Merkmal beim Öffnen
 (`migriere()`).
 
+### Wenn eine Datei sich nicht lesen lässt
+
+Sie **verschwindet nicht**. Lässt sich eine Schätzung nicht laden (kaputtes
+JSON, ein misslungener Zugriff), bleibt sie mit ihrem Dateinamen in der
+Liste stehen und sagt, was los ist — "Lässt sich nicht lesen (…) — die
+Datei liegt unverändert auf Nextcloud". Die Sync-Zeile meldet es ebenfalls,
+statt "Synchronisiert" zu schreiben. Ein solcher Eintrag lässt sich **nicht
+öffnen**: ohne gelesenen Inhalt gäbe es nichts zu zeigen, und ein Speichern
+darüber würde die Datei auf Nextcloud überschreiben. Sein Dateiname bleibt
+belegt, damit keine neue Schätzung ihn bekommt.
+
+Früher fiel ein solcher Eintrag stillschweigend aus der Liste — es sah aus,
+als sei die Berechnung weg, obwohl die Datei unberührt im Ordner lag.
+
 ### Ausdruck
 
 Der Ausdruck ist **unabhängig von der Bildschirmansicht** und hat einen

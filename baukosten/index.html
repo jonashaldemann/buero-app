@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=75">
+<link rel="stylesheet" href="../css/style.css?v=77">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -63,6 +63,12 @@
   .bk-list-titel { font-family: var(--font-medium); font-size: 15px; }
   .bk-list-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
   .bk-list-total { font-family: var(--font-medium); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Eine Datei, die sich nicht lesen liess: sie BLEIBT in der Liste (sonst
+     sieht es aus, als sei die Berechnung weg) und ist als Hinweis
+     gezeichnet, nicht als Eintrag zum Anklicken. */
+  .bk-list-kaputt { cursor: default; opacity: 0.85; }
+  .bk-list-kaputt .bk-list-titel { font-family: var(--font-mono, monospace); font-size: 12.5px; }
+  .bk-list-kaputt .bk-list-meta { color: #B5654C; white-space: normal; }
 
   /* ---------- Der oben klebende Block ----------
      Enthält Titelzeile, Kennzahlen und Werkzeugleiste. Seine Höhe wird
@@ -1375,8 +1381,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=75"></script>
-<script src="bkp.js?v=75"></script>
-<script src="app.js?v=75"></script>
+<script src="../shared/common.js?v=77"></script>
+<script src="bkp.js?v=77"></script>
+<script src="app.js?v=77"></script>
 </body>
 </html>
