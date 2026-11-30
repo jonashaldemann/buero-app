@@ -594,15 +594,47 @@ function mitHaken(bisher, ich, an) {
 const MWST_DEFAULT = 8.1;
 
 const DRUCK_DEFAULTS = {
+  // Bis zu welcher STELLENZAHL der BKP-Nummer ein Katalogknoten eine eigene
+  // Zeile bekommt: 1 = Hauptgruppen 0-9, 2 = "21", 3 = "211", 4 = Gattung
+  // "211.5". Mehr führt der Katalog nicht. Was tiefer liegt, wird in den
+  // Knoten der gewählten Stufe eingerechnet (zeilenDavon()).
+  tiefe: 3,
   nurVerwendete: true,
   alleHauptgruppen: true,
   unterpositionen: false,
-  unterteilungen: false,
   bemerkungExtern: true,
-  modulSpalten: false,
-  modulSummen: true,
+  // Die beiden schliessen sich aus -- genau eines ist gewählt.
+  modulSpalten: true,
   modulSeiten: false
 };
+
+// Druckoptionen aus älteren Dateien in Form bringen (November 2026): bis
+// dahin gab es "Eigene Unterkapitel einzeln aufführen" (`unterteilungen`)
+// und "Als Aufstellung über dem Total" (`modulSummen`), dafür keine
+// Gliederungstiefe. Eigene Unterkapitel erscheinen jetzt IMMER, und die
+// beiden Modul-Arten schliessen sich aus. Die alten Felder werden entfernt,
+// damit die Datei beim nächsten Speichern dauerhaft im neuen Format landet
+// -- selbstheilend wie bei `geprueft`/`fragen`.
+function heileDruck(druck) {
+  if (!druck) return druck;
+  delete druck.unterteilungen;
+  delete druck.modulSummen;
+  const t = Number(druck.tiefe);
+  druck.tiefe = t >= 1 && t <= 4 ? Math.round(t) : DRUCK_DEFAULTS.tiefe;
+  // Genau EINE Modul-Art. Waren früher beide (oder keine) gesetzt, gilt die
+  // ruhigere: Spalten auf einer Seite statt einer Seite je Modul.
+  druck.modulSeiten = !!druck.modulSeiten && !druck.modulSpalten;
+  druck.modulSpalten = !druck.modulSeiten;
+  return druck;
+}
+
+// Die Stellenzahl einer KATALOG-Nummer, auf die sich die Gliederungstiefe
+// bezieht: "2" -> 1, "21" -> 2, "211" -> 3, die Gattung "211.5" -> 4.
+// Tiefer geht der Katalog nicht; alles darunter ist Eigenes und erscheint
+// ohnehin immer.
+function katalogStufe(nr) {
+  return String(nr).includes(".") ? 4 : String(nr).length;
+}
 
 // ---------- Zentrale Konfiguration ----------
 
@@ -1773,10 +1805,28 @@ function platziereFrageTip() {
   frageTip.style.top = `${Math.round(drunter ? r.bottom + 6 : Math.max(8, r.top - hoehe - 6))}px`;
 }
 
+// Die Erklärungen im Druckfenster laufen über denselben Kasten, nur dunkel
+// und mit blossem Text: ein natives `title` kommt erst nach gut einer
+// Sekunde und wäre beim Überfliegen der Zeilen nutzlos.
+function zeigeHilfeTip(btn) {
+  verbergeFrageTip();
+  const text = btn.dataset.hilfe || "";
+  if (!text) return;
+  frageTip = document.createElement("div");
+  frageTip.className = "bk-frage-tip dunkel";
+  frageTip.textContent = text;
+  document.body.appendChild(frageTip);
+  frageTipKnopf = btn;
+  platziereFrageTip();
+}
+
 function onFrageHover(e) {
-  const btn = e.target.closest && e.target.closest('[data-action="frage"][data-fragen]');
-  if (btn) {
-    if (btn !== frageTipKnopf) zeigeFrageTip(btn);
+  const zu = e.target.closest && e.target.closest('[data-action="frage"][data-fragen], [data-hilfe]');
+  if (zu) {
+    if (zu !== frageTipKnopf) {
+      if (zu.dataset.hilfe) zeigeHilfeTip(zu);
+      else zeigeFrageTip(zu);
+    }
   } else if (frageTip && !(e.target.closest && e.target.closest(".bk-frage-tip"))) verbergeFrageTip();
 }
 
@@ -2887,6 +2937,7 @@ function migriere(data) {
     });
   });
   data.druck = { ...DRUCK_DEFAULTS, ...(data.druck || {}) };
+  heileDruck(data.druck);
   migriereAuf2017(data);
   return data;
 }
@@ -4904,36 +4955,84 @@ async function loescheOffene() {
 
 // ---------- Ausdruck ----------
 
+// Die Schalter-Zeilen des Druckfensters. Gliederungstiefe und Module sind
+// Umschaltleisten und laufen über ihre eigenen Knöpfe (siehe unten).
 const DRUCK_FELDER = {
-  optNurVerwendete: "nurVerwendete",
   optAlleHauptgruppen: "alleHauptgruppen",
+  optNurVerwendete: "nurVerwendete",
   optUnterpositionen: "unterpositionen",
-  optUnterteilungen: "unterteilungen",
-  optBemerkungExtern: "bemerkungExtern",
-  optModulSpalten: "modulSpalten",
-  optModulSummen: "modulSummen",
-  optModulSeiten: "modulSeiten"
+  optBemerkungExtern: "bemerkungExtern"
 };
 
-function oeffneDruckDialog() {
-  Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
-    document.getElementById(id).checked = !!offen.druck[key];
-  });
-  document.getElementById("druckModuleBlock").style.display = module_().length ? "" : "none";
-  overlay("druckOverlay", true);
-}
-
+// Was gerade im Fenster eingestellt ist -- die Umschaltleisten merken sich
+// ihren Stand am `active`-Knopf, nicht in einer eigenen Variablen: so gibt
+// es nur EINE Quelle und der Fusstext kann jederzeit nachrechnen.
 function druckOptionenLesen() {
   const neu = {};
   Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
     neu[key] = document.getElementById(id).checked;
   });
+  const tiefeBtn = document.querySelector("#druckTiefeSeg button.active");
+  neu.tiefe = Number(tiefeBtn && tiefeBtn.dataset.tiefe) || DRUCK_DEFAULTS.tiefe;
+  const modulBtn = document.querySelector("#druckModulSeg button.active");
+  neu.modulSeiten = !!modulBtn && modulBtn.dataset.modul === "seiten";
+  neu.modulSpalten = !neu.modulSeiten;
   return neu;
 }
 
+function setzeSegAktiv(segId, attr, wert) {
+  document.querySelectorAll(`#${segId} button`).forEach((b) => {
+    b.classList.toggle("active", b.dataset[attr] === String(wert));
+  });
+}
+
+function oeffneDruckDialog() {
+  const druck = heileDruck({ ...DRUCK_DEFAULTS, ...offen.druck });
+  Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
+    document.getElementById(id).checked = !!druck[key];
+  });
+  setzeSegAktiv("druckTiefeSeg", "tiefe", druck.tiefe);
+  setzeSegAktiv("druckModulSeg", "modul", druck.modulSeiten ? "seiten" : "spalten");
+  // Ohne Module gibt es nichts aufzuteilen -- die Zeile fällt weg.
+  document.getElementById("druckModuleBlock").hidden = !module_().length;
+  druckUmfangAnzeigen();
+  overlay("druckOverlay", true);
+}
+
+// "1 Seite · 21 Zeilen" in der Fusszeile: was dieser Ausdruck wird, BEVOR
+// man ihn auslöst. Gerechnet wird über dieselbe Auswahl wie der Ausdruck
+// selbst (druckKnoten()) -- eine zweite Zählweise würde sofort auseinander
+// laufen.
+function druckUmfangAnzeigen() {
+  const el = document.getElementById("druckUmfang");
+  if (!el || !offen) return;
+  const opt = druckOptionenLesen();
+  const zeilen = druckZeilenZahl(opt);
+  let seiten = 1;
+  if (opt.modulSeiten) {
+    const { summen } = modulSummen();
+    seiten += module_().filter((m) => summen[m.id]).length;
+  }
+  el.innerHTML = `<b>${seiten} ${seiten === 1 ? "Seite" : "Seiten"}</b> · ${zeilen} ${
+    zeilen === 1 ? "Zeile" : "Zeilen"
+  }`;
+}
+
+// Wie viele Zeilen die GESAMTSEITE bekommt (ohne Kopf- und Totalzeilen):
+// je gedrucktem Knoten eine, plus die Unterpositionen, falls sie einzeln
+// aufgeführt werden.
+function druckZeilenZahl(opt) {
+  const { knoten, zeilenDavon } = druckKnoten(opt, () => true);
+  return knoten.reduce(
+    (n, k) => n + 1 + (opt.unterpositionen && knotenEbene(k.nr) >= 3 ? zeilenDavon(k.nr).length : 0),
+    0
+  );
+}
+
 function starteDruck() {
-  const neu = druckOptionenLesen();
+  const neu = heileDruck(druckOptionenLesen());
   overlay("druckOverlay", false);
+  verbergeFrageTip();
   // Die Druckoptionen gehören zum Dokument, nicht zum Gerät: "so wird diese
   // Schätzung ausgegeben" ist eine Eigenschaft der Schätzung.
   mutate((data) => {
@@ -4955,25 +5054,44 @@ function starteDruck() {
 // Schätzung; mit Modul dieselbe Tabelle, aber nur mit dessen Zeilen und
 // dessen Summen -- eine vollwertige, für sich lesbare Berechnung des
 // Teilbereichs (Option "Je Modul eine eigene Seite").
+// WELCHE Knoten gedruckt werden und was auf ihrer Zeile landet -- einmal
+// definiert, benutzt vom Ausdruck UND vom Fusstext des Druckfensters
+// ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich auseinander.
+function druckKnoten(opt, filter) {
+  const verwendet = verwendeteKnoten(filter);
+  // EIGENE Positionen und Unterkapitel erscheinen IMMER, in jeder Tiefe --
+  // sie sind das, was das Büro selbst erfasst hat, und stünden sonst je
+  // nach Stufe gar nirgends. Katalogknoten bis zur gewählten Stellenzahl
+  // (November 2026; davor waren alle Katalogknoten eigenständig und die
+  // eigenen Unterkapitel nur auf Wunsch -- genau umgekehrt).
+  const eigenstaendig = (nr) => istEigen(nr) || katalogStufe(nr) <= opt.tiefe;
+  // Was auf der Zeile eines Knotens erscheint: seine eigenen Zeilen plus
+  // die aller Nachfahren, die NICHT selber gedruckt werden -- sonst stünde
+  // dieselbe Zeile zweimal da. Geprüft wird über vorfahren(), nicht über
+  // den Nummern-Anfang: seit der Tiefe kann auch ein Knoten OHNE Punkt
+  // eingerechnet werden ("211" in "21"), und "211".startsWith("21.") ist
+  // falsch.
+  const zeilenDavon = (nr) =>
+    Object.keys(offen.positionen || {})
+      .filter((n) => n === nr || (vorfahren(n).includes(nr) && !eigenstaendig(n)))
+      .flatMap((n) => zeilenVon(n))
+      .filter(filter);
+  const knoten = alleKnoten().filter((k) => {
+    if (!eigenstaendig(k.nr)) return false;
+    if (knotenEbene(k.nr) === 1) return opt.alleHauptgruppen || verwendet.has(k.nr);
+    return !opt.nurVerwendete || verwendet.has(k.nr);
+  });
+  return { verwendet, eigenstaendig, zeilenDavon, knoten };
+}
+
 function druckSeite(opt, modul) {
   const filter = modul ? (z) => z.modul === modul.id : () => true;
   const { summen, gesamt } = summenMit(filter);
-  const verwendet = verwendeteKnoten(filter);
-  // Modulspalten und die Modul-Aufstellung ergeben nur auf der Gesamtseite
-  // Sinn -- eine Modulseite IST schon die Aufteilung.
+  const { verwendet, zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
+  // Modulspalten ergeben nur auf der Gesamtseite Sinn -- eine Modulseite
+  // IST schon die Aufteilung.
   const mods = !modul && opt.modulSpalten ? module_() : [];
   const betragZelle = (summe) => (summe ? franken(summe) : "");
-  // Katalogknoten bekommen immer eine eigene Zeile (die Gattung "211.5"
-  // gehört zur Norm), eigene Unterkapitel nur auf Wunsch.
-  const eigenstaendig = (nr) => !istEigen(nr) || opt.unterteilungen;
-  // Was auf der Zeile eines Knotens erscheint: seine eigenen Zeilen plus
-  // die aller Nachfahren, die NICHT selber gedruckt werden -- sonst stünde
-  // dieselbe Zeile zweimal da.
-  const zeilenDavon = (nr) =>
-    Object.keys(offen.positionen || {})
-      .filter((n) => n === nr || (n.startsWith(nr + ".") && !eigenstaendig(n)))
-      .flatMap((n) => zeilenVon(n))
-      .filter(filter);
 
   const kopf = [
     `<th>BKP</th>`,
@@ -5005,21 +5123,10 @@ function druckSeite(opt, modul) {
   }
 
   let zeilen = "";
-  alleKnoten().forEach((k) => {
+  druckbar.forEach((k) => {
     const e = knotenEbene(k.nr);
     const summe = summen[k.nr] || 0;
     const istVerwendet = verwendet.has(k.nr);
-
-    // Eigene Unterkapitel (beliebig tief) werden standardmässig nicht
-    // separat ausgewiesen -- ihre Kosten stecken über die Summen ohnehin
-    // schon im Katalogknoten darüber.
-    if (!eigenstaendig(k.nr)) return;
-    if (e === 1) {
-      if (!opt.alleHauptgruppen && !istVerwendet) return;
-    } else if (opt.nurVerwendete && !istVerwendet) {
-      return;
-    }
-
     const leerKlasse = istVerwendet ? "" : " pr-leer";
     // Gattungen und eigene Unterkapitel rücken ein, sonst sähen sie aus
     // wie die dreistellige Position darüber.
@@ -5060,7 +5167,7 @@ function druckSeite(opt, modul) {
           <td class="r">${z.basis ? franken(basisBetrag()) : zahl(rechne(z.kennwert))}</td>
           <td class="r">${zeilenKosten(z) ? franken(zeilenKosten(z)) : ""}</td>
           ${mods.length ? modulZellen(anteile) : ""}
-          ${opt.bemerkungExtern ? `<td>${escapeHtml(z.extern || "")}</td>` : ""}
+          ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(z.extern || "")}</td>` : ""}
         </tr>`;
       });
       return;
@@ -5082,23 +5189,11 @@ function druckSeite(opt, modul) {
       <td class="r">${einzeln ? (einzeln.basis ? franken(basisBetrag()) : zahl(rechne(einzeln.kennwert))) : ""}</td>
       <td class="r">${betragZelle(summe)}</td>
       ${mods.length ? modulZellen(modulAnteile(k.nr)) : ""}
-      ${opt.bemerkungExtern ? `<td>${escapeHtml(bemerkungen.join(", "))}</td>` : ""}
+      ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(bemerkungen.join(", "))}</td>` : ""}
     </tr>`;
   });
 
   const gesamtModule = mods.length ? modulZellen(modulAnteile("")) : "";
-  const druckAufstellung = !modul && opt.modulSummen ? modulAufstellung() : null;
-  if (druckAufstellung) {
-    const leerZellen = `${mods.map(() => "<td></td>").join("")}${opt.bemerkungExtern ? "<td></td>" : ""}`;
-    zeilen += `<tr class="pr-teil"><td></td><td>${escapeHtml(grundTotalBeschriftung())}</td><td colspan="3"></td><td class="r">${franken(
-      druckAufstellung.ohne
-    )}</td>${leerZellen}</tr>`;
-    module_().forEach((m) => {
-      zeilen += `<tr class="pr-teil"><td></td><td>Modul: ${escapeHtml(m.name)}</td><td colspan="3"></td><td class="r">+ ${franken(
-        druckAufstellung.summen[m.id]
-      )}</td>${leerZellen}</tr>`;
-    });
-  }
   zeilen += `<tr class="pr-gesamt">
     <td></td>
     <td>${escapeHtml(modul ? `Total Modul ${modul.name}` : totalBeschriftung())}</td>
@@ -5242,9 +5337,25 @@ function init() {
     if (felder.length) felder[felder.length - 1].focus();
   });
   document.getElementById("kopfLoeschenBtn").addEventListener("click", loescheOffene);
-  document.getElementById("closeDruck").addEventListener("click", () => overlay("druckOverlay", false));
-  document.getElementById("druckAbbrechenBtn").addEventListener("click", () => overlay("druckOverlay", false));
+  const druckZu = () => {
+    verbergeFrageTip();
+    overlay("druckOverlay", false);
+  };
+  document.getElementById("closeDruck").addEventListener("click", druckZu);
+  document.getElementById("druckAbbrechenBtn").addEventListener("click", druckZu);
   document.getElementById("druckStartBtn").addEventListener("click", starteDruck);
+  // Jede Änderung führt den Fusstext nach ("1 Seite · 21 Zeilen") -- man
+  // sieht damit VOR dem Drucken, was herauskommt.
+  const druckBox = document.getElementById("druckOverlay");
+  druckBox.addEventListener("change", druckUmfangAnzeigen);
+  druckBox.addEventListener("click", (e) => {
+    const seg = e.target.closest("#druckTiefeSeg button, #druckModulSeg button");
+    if (!seg) return;
+    const istTiefe = !!seg.dataset.tiefe;
+    setzeSegAktiv(istTiefe ? "druckTiefeSeg" : "druckModulSeg",
+      istTiefe ? "tiefe" : "modul", istTiefe ? seg.dataset.tiefe : seg.dataset.modul);
+    druckUmfangAnzeigen();
+  });
 
   document.getElementById("helpBtn").addEventListener("click", () => overlay("helpOverlay", true));
   document.getElementById("closeHelp").addEventListener("click", () => overlay("helpOverlay", false));

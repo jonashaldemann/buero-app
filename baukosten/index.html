@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=61">
+<link rel="stylesheet" href="../css/style.css?v=64">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -35,8 +35,12 @@
   body { display: block; }
   main { max-width: 100%; padding: 0 20px 24px; gap: 0; display: block; }
 
-  /* Farben dieses Moduls, abgeleitet aus der gemeinsamen Palette */
-  #editorView {
+  /* Farben dieses Moduls, abgeleitet aus der gemeinsamen Palette.
+     Das Druckfenster steht im DOM NEBEN #editorView, nicht darin -- ohne
+     es hier aufzuführen löste `var(--l1-bg)` dort nicht auf, und der
+     aktive Knopf einer Umschaltleiste stand weiss auf durchsichtig.
+     Gilt für jeden Dialog, der Bauteile von hier drinnen wiederverwendet. */
+  #editorView, #druckOverlay {
     --l1-bg: #4F7089;          /* Akzentblau, Hauptgruppen */
     --l1-fg: #FFFFFF;
     --l2-bg: #DEE6EB;          /* dieselbe Farbe stark aufgehellt */
@@ -407,6 +411,88 @@
   .bk-frage-tip-wo {
     display: block; margin-top: 2px; font-size: 10.5px; color: var(--text-muted);
   }
+  /* Dieselbe Mechanik für die Erklärungen im Druckfenster, nur dunkel: dort
+     erklärt der Kasten ein Bedienelement und soll sich vom hellen Dialog
+     abheben, statt mit ihm zu verschwimmen. */
+  .bk-frage-tip.dunkel {
+    background: #46433C; color: #F3EFE6; border-color: #46433C; max-width: 290px;
+  }
+
+  /* ---------- Druckfenster ----------
+     Zentriert statt als Bottom-Sheet (`.overlay` in css/style.css hat
+     `align-items: flex-end`): mit den sechs Zeilen und der festen Fusszeile
+     rutschte das Fenster sonst unten aus dem Bild. Als Spalte aufgebaut --
+     Kopf und Fusszeile stehen fest, nur `.bk-druck-body` scrollt. */
+  #druckOverlay { align-items: center; justify-content: center; padding: 24px; }
+  .sheet.bk-druck {
+    border-radius: 18px; padding: 0; max-height: calc(100vh - 48px);
+    max-width: 560px; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .bk-druck .sheet-head {
+    margin: 0; padding: 18px 22px 14px; border-bottom: 1px solid var(--border); flex: none;
+  }
+  .bk-druck-format { font-family: var(--font-light); font-size: 13px; color: var(--text-muted); margin-left: 6px; }
+  .bk-druck-body { padding: 4px 22px 14px; overflow-y: auto; flex: 1 1 auto; }
+
+  /* Eine Zeile je Einstellung: Beschriftung links, Bedienelement rechts --
+     statt Häkchen mit langen Erklärungen darunter (die stehen jetzt im
+     Kasten am "?"). */
+  .bk-druck-zeile {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 13px 0; border-bottom: 1px solid var(--border);
+  }
+  .bk-druck-zeile:last-of-type { border-bottom: none; }
+  /* display:flex schlägt das hidden-Attribut (wie .bk-seg, .form-group) */
+  .bk-druck-zeile[hidden] { display: none; }
+  .bk-druck-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+  .bk-druck-label label { cursor: pointer; }
+
+  .bk-hilfe {
+    width: 16px; height: 16px; border-radius: 50%; flex: none; padding: 0;
+    border: 1px solid var(--feld-rand); background: none; cursor: help;
+    font-family: var(--font-medium); font-size: 9.5px; line-height: 1;
+    color: var(--text-muted);
+  }
+  .bk-hilfe:hover { border-color: var(--text-muted); color: var(--text); }
+
+  /* Schalter statt Häkchen -- ein Häkchen beantwortet "ist das an?" erst
+     nach Hinsehen, ein Schalter auf einen Blick. */
+  input.bk-schalter {
+    appearance: none; -webkit-appearance: none; flex: none; margin: 0;
+    width: 42px; height: 24px; border-radius: 99px; cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--feld-rand);
+    position: relative; transition: background 0.15s, border-color 0.15s;
+  }
+  input.bk-schalter::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(70,67,60,0.3); transition: transform 0.15s;
+  }
+  input.bk-schalter:checked { background: var(--accent-primary); border-color: var(--accent-primary); }
+  input.bk-schalter:checked::after { transform: translateX(18px); }
+  input.bk-schalter:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+  .bk-druck-seg { flex: none; }
+  .bk-druck-seg button { display: inline-flex; align-items: baseline; gap: 5px; }
+  .bk-druck-seg button i { font-style: normal; font-size: 11px; opacity: 0.7; }
+
+  .bk-druck-immer {
+    display: flex; align-items: baseline; gap: 7px; margin: 14px 0 0;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .bk-druck-immer::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: var(--st-erledigt); transform: translateY(-1px);
+  }
+
+  .bk-druck-fuss {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 22px 18px; border-top: 1px solid var(--border); flex: none;
+  }
+  .bk-druck-umfang { font-size: 12.5px; color: var(--text-muted); }
+  .bk-druck-umfang b { font-family: var(--font-medium); font-weight: normal; color: var(--text); }
+  .bk-druck-knoepfe { display: flex; gap: 10px; }
+  .bk-druck-knoepfe button { min-width: 120px; }
 
   /* Unterpositionen: die eigentlichen Eingabezeilen */
   .bk-sub td { padding: 2px 6px; background: var(--surface); }
@@ -761,6 +847,9 @@
     .pr-table .pr-sub td { color: #333; }
     .pr-table .pr-sub td:first-child { padding-left: 16px; }
     .pr-table .pr-formel { color: #8A8477; font-size: 8px; }
+    /* Die Bemerkungen mehrerer Unterpositionen werden aneinandergereiht und
+       werden dadurch lang -- ohne Umbruch liefe die Spalte über den Rand. */
+    .pr-table .pr-bem { white-space: normal; overflow-wrap: anywhere; max-width: 26%; }
     .pr-table .pr-teil td { padding-top: 4px; border-bottom: none; }
     .pr-table .pr-teil:first-of-type td { border-top: 0.75px solid #8A8477; padding-top: 6px; }
     .pr-table .pr-gesamt td {
@@ -1002,75 +1091,62 @@
 </div>
 
 <div id="druckOverlay" class="overlay hidden">
-  <div class="sheet">
+  <div class="sheet bk-druck">
     <div class="sheet-head">
-      <h2>Drucken</h2>
+      <h2>Drucken <span class="bk-druck-format">A4 quer</span></h2>
       <button id="closeDruck" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
-    <p class="hint" style="margin-top:0;">
-      Der Ausdruck ist unabhängig von der Ansicht am Bildschirm — hier
-      eingestellt, nicht dort.
-    </p>
 
-    <label class="bk-opt">
-      <input type="checkbox" id="optNurVerwendete">
-      <span>Nur verwendete Positionen
-        <small>Dreistellige Positionen ohne Eintrag weglassen.</small></span>
-    </label>
-    <label class="bk-opt">
-      <input type="checkbox" id="optAlleHauptgruppen">
-      <span>Alle Hauptgruppen aufführen, auch leere
-        <small>Die einstelligen Gruppen 0–9 erscheinen immer, damit die
-        Gliederung vollständig bleibt und nichts vergessen geht.</small></span>
-    </label>
-    <label class="bk-opt">
-      <input type="checkbox" id="optUnterpositionen">
-      <span>Unterpositionen einzeln aufführen
-        <small>Aus (Standard): nur die Positionssummen; die Beschriebe der
-        Unterpositionen werden in der Positionszeile zusammengefasst.</small></span>
-    </label>
-    <label class="bk-opt">
-      <input type="checkbox" id="optUnterteilungen">
-      <span>Eigene Unterkapitel einzeln aufführen
-        <small>Aus (Standard): ein frei benanntes Kapitel wie "Wände" (und
-        alles darunter) wird in den Katalogknoten darüber eingerechnet statt
-        separat ausgewiesen. Die Gattungen der Norm ("211.5 Beton- und
-        Stahlbetonarbeiten") erscheinen immer.</small></span>
-    </label>
-    <label class="bk-opt">
-      <input type="checkbox" id="optBemerkungExtern">
-      <span>Bemerkungen mitdrucken
-        <small>Die Spalte "Notizen" wird nie gedruckt. Auf der
-        Positionszeile stehen die Bemerkungen der Unterpositionen
-        zusammengezogen.</small></span>
-    </label>
+    <!-- NUR dieser Teil scrollt: Kopf und Fusszeile stehen fest, sonst
+         rutscht das Fenster unten aus dem Bild (siehe .bk-druck unten). -->
+    <div class="bk-druck-body">
+      <div class="bk-druck-zeile">
+        <span class="bk-druck-label">Gliederungstiefe<button type="button" class="bk-hilfe" data-hilfe="Bis zu welcher Stelle der BKP-Nummer eigene Zeilen gedruckt werden. Was tiefer liegt, wird in die gewählte Stufe eingerechnet.">?</button></span>
+        <div class="bk-seg bk-druck-seg" id="druckTiefeSeg">
+          <button type="button" data-tiefe="1">1<i>0–9</i></button>
+          <button type="button" data-tiefe="2">2<i>21</i></button>
+          <button type="button" data-tiefe="3">3<i>211</i></button>
+          <button type="button" data-tiefe="4">4<i>211.5</i></button>
+        </div>
+      </div>
 
-    <div id="druckModuleBlock">
-      <label style="font-size:12px; color:var(--text-muted); letter-spacing:0.3px; display:block; margin:18px 0 6px;">MODULE</label>
-      <label class="bk-opt">
-        <input type="checkbox" id="optModulSpalten">
-        <span>Als eigene Spalten
-          <small>Je Modul eine Kostenspalte; der Betrag steht in der Spalte
-          seines Moduls, die Spalte "Kosten" bleibt die Gesamtsumme.</small></span>
-      </label>
-      <label class="bk-opt">
-        <input type="checkbox" id="optModulSummen">
-        <span>Als Aufstellung über dem Total
-          <small>Unter der Tabelle zuerst das Total ohne Module, dann je
-          Modul eine Zeile, zuletzt das Gesamttotal.</small></span>
-      </label>
-      <label class="bk-opt">
-        <input type="checkbox" id="optModulSeiten">
-        <span>Je Modul eine eigene Seite
-          <small>Nach der Gesamtschätzung folgt pro Modul eine vollständige
-          eigene Berechnung — gleiche Tabelle, nur mit den Zeilen dieses
-          Moduls und dessen Total.</small></span>
-      </label>
+      <div class="bk-druck-zeile">
+        <span class="bk-druck-label"><label for="optAlleHauptgruppen">Leere Hauptgruppen</label><button type="button" class="bk-hilfe" data-hilfe="Die einstelligen Gruppen 0–9 erscheinen auch ohne Eintrag, damit die Gliederung vollständig bleibt und nichts vergessen geht.">?</button></span>
+        <input type="checkbox" id="optAlleHauptgruppen" class="bk-schalter">
+      </div>
+
+      <div class="bk-druck-zeile">
+        <span class="bk-druck-label"><label for="optNurVerwendete">Nur verwendete Positionen</label><button type="button" class="bk-hilfe" data-hilfe="Dreistellige Positionen ohne eine einzige erfasste Zeile weglassen.">?</button></span>
+        <input type="checkbox" id="optNurVerwendete" class="bk-schalter">
+      </div>
+
+      <div class="bk-druck-zeile">
+        <span class="bk-druck-label"><label for="optUnterpositionen">Unterpositionen einzeln</label><button type="button" class="bk-hilfe" data-hilfe="Aus: nur Positionssummen, die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst.">?</button></span>
+        <input type="checkbox" id="optUnterpositionen" class="bk-schalter">
+      </div>
+
+      <div class="bk-druck-zeile">
+        <span class="bk-druck-label"><label for="optBemerkungExtern">Bemerkungen mitdrucken</label><button type="button" class="bk-hilfe" data-hilfe="Die Spalte »Notizen« wird nie gedruckt — die ist intern. Auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen.">?</button></span>
+        <input type="checkbox" id="optBemerkungExtern" class="bk-schalter">
+      </div>
+
+      <div class="bk-druck-zeile" id="druckModuleBlock">
+        <span class="bk-druck-label">Module<button type="button" class="bk-hilfe" data-hilfe="Eigene Spalten: je Modul eine Kostenspalte, die Spalte »Kosten« bleibt die Gesamtsumme. Je Modul eine Seite: nach der Gesamtschätzung folgt pro Modul eine vollständige eigene Berechnung.">?</button></span>
+        <div class="bk-seg bk-druck-seg" id="druckModulSeg">
+          <button type="button" data-modul="spalten">Eigene Spalten</button>
+          <button type="button" data-modul="seiten">Je Modul eine Seite</button>
+        </div>
+      </div>
+
+      <p class="bk-druck-immer">Eigene Positionen und Unterkapitel erscheinen immer.</p>
     </div>
 
-    <div class="form-actions" style="margin-top:20px;">
-      <button id="druckAbbrechenBtn" class="btn-secondary">Abbrechen</button>
-      <button id="druckStartBtn" class="btn-primary">Drucken</button>
+    <div class="bk-druck-fuss">
+      <span class="bk-druck-umfang" id="druckUmfang"></span>
+      <div class="bk-druck-knoepfe">
+        <button id="druckAbbrechenBtn" class="btn-secondary">Abbrechen</button>
+        <button id="druckStartBtn" class="btn-primary">Drucken</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1259,8 +1335,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=61"></script>
-<script src="bkp.js?v=61"></script>
-<script src="app.js?v=61"></script>
+<script src="../shared/common.js?v=64"></script>
+<script src="bkp.js?v=64"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>

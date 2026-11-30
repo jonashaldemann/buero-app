@@ -570,10 +570,53 @@ in die Root-Datei.
   Wert **9** trägt (nicht 4): 4 ist die tiefste Ebene des Katalogs, 9 heisst
   "auch die eigenen Unterkapitel".
 - **Druck `baukosten/` unterscheidet nach `eigenstaendig()`**, nicht nach
-  Ebene: Katalogknoten (inkl. Gattung) werden immer eigenständig gedruckt,
-  eigene Unterkapitel nur mit der Option. `zeilenDavon()` zieht deshalb nur
-  die Zeilen von Nachfahren hoch, die NICHT selber gedruckt werden -- sonst
-  stünde dieselbe Zeile zweimal da.
+  Ebene -- seit November 2026 GENAU UMGEKEHRT als vorher: EIGENE Positionen
+  und Unterkapitel sind immer eigenständig, Katalogknoten nur bis zur
+  eingestellten `tiefe` (`katalogStufe(nr)`: "2"->1, "21"->2, "211"->3,
+  Gattung "211.5"->4). Vorher war der Katalog immer eigenständig und das
+  Eigene nur auf Wunsch (`unterteilungen`). `zeilenDavon()` zieht die Zeilen
+  der Nachfahren hoch, die NICHT selber gedruckt werden -- sonst stünde
+  dieselbe Zeile zweimal da. Geprüft wird dort über `vorfahren()`, NICHT
+  über `n.startsWith(nr + ".")`: seit es die Tiefe gibt, kann auch ein
+  Knoten OHNE Punkt eingerechnet werden ("211" in "21"), und
+  `"211".startsWith("21.")` ist falsch. Beim Umbau war das die einzige
+  echte Falle -- mit dem alten Test fielen bei Tiefe 1 und 2 Beträge aus
+  dem Total.
+- **Auswahl und Zählung des Ausdrucks laufen über EINE Funktion**
+  (`druckKnoten(opt, filter)`): sie liefert `verwendet`, `eigenstaendig`,
+  `zeilenDavon` und die Liste der zu druckenden Knoten. `druckSeite()`
+  zeichnet daraus, `druckZeilenZahl()` zählt daraus den Fusstext des
+  Dialogs ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich
+  auseinander, und der Fusstext ist eine Zusage an den Nutzer, BEVOR er
+  druckt -- getestet wird deshalb Fusstext == tatsächlich gedruckte Zeilen,
+  für jede Tiefe.
+- **Das Druckfenster ist zentriert, nicht unten angeschlagen**
+  (`.bk-druck` in `baukosten/index.html`, November 2026 als "klebt unten
+  und rutscht raus" gemeldet): `.overlay` in `css/style.css` ist ein
+  Bottom-Sheet fürs Handy (`align-items: flex-end`, oben runde Ecken). Für
+  `#druckOverlay` lokal überschrieben: zentriert, rundum `border-radius`,
+  `max-height: calc(100vh - 48px)` und als SPALTE aufgebaut -- Kopf und
+  Fusszeile stehen fest, nur `.bk-druck-body` scrollt. Sonst wandert der
+  Knopf "Drucken" aus dem Bild, und zwar genau dann, wenn das Fenster
+  lang ist.
+- **Die Modulfarben hängen an `#editorView`, die Dialoge stehen DANEBEN**
+  (November 2026 beim Umbau des Druckfensters aufgefallen): `--l1-bg`,
+  `--feld-rand`, `--st-erledigt` usw. sind auf `#editorView` erklärt, die
+  Overlays sind Geschwister davon im DOM. Ein wiederverwendetes Bauteil
+  (`.bk-seg`) stand darin weiss auf durchsichtig, weil `var(--l1-bg)` nicht
+  auflöste -- ein ungültiges `var()` fällt stillschweigend zurück, es gibt
+  keine Fehlermeldung. Deshalb steht `#druckOverlay` jetzt mit im Selektor.
+  Wer ein weiteres Bauteil von drinnen in einem Dialog benutzt, muss den
+  Dialog dort ebenfalls aufführen. Die übrigen Overlays sind NICHT
+  aufgeführt -- sie sehen heute so aus, wie sie aussehen, und ein
+  Blindumbau wäre eine unbeabsichtigte Umgestaltung.
+- **Die Erklärungen im Druckfenster laufen über den Fragen-Kasten**
+  (`zeigeHilfeTip()`, `.bk-frage-tip.dunkel`, `data-hilfe`): dieselbe
+  Platzierung wie beim Fragezeichen, nur dunkel und mit blossem Text. KEIN
+  natives `title` -- das kommt erst nach gut einer Sekunde und wäre beim
+  Überfliegen von sechs Zeilen nutzlos. Die sechs `<small>`-Blöcke unter
+  den früheren Häkchen sind damit weg; das Fenster ist eine Liste aus
+  Zeilen (Beschriftung links, Schalter oder Umschaltleiste rechts).
 - **Keine Spaltentitel am Bildschirm `baukosten/`**: die Breiten tragen
   `<col>`-Elemente (`#bkCols`), und die Tabelle braucht dafür zwingend
   `table-layout: fixed` -- ohne Kopfzeile sind `<col>`-Breiten sonst nur
@@ -601,7 +644,11 @@ in die Root-Datei.
   `druckSeite(opt, modul)` rendert eine Seite: ohne Modul die ganze
   Schätzung, mit Modul dieselbe Tabelle nur mit dessen Zeilen (Option "Je
   Modul eine eigene Seite"). Der Filter läuft über `summenMit()` und
-  `verwendeteKnoten(filter)` — keine zweite Rendering-Logik.
+  `druckKnoten(opt, filter)` — keine zweite Rendering-Logik.
+  `modulSpalten` und `modulSeiten` schliessen sich aus (genau eines ist
+  gewählt); die frühere Aufstellung über dem Total (`modulSummen`) gibt es
+  im Druck nicht mehr -- am BILDSCHIRM steht sie weiterhin, dafür ist
+  `modulAufstellung()` noch da.
 - **Prozent-Zeilen `baukosten/`**: eine Unterposition kann statt
   "Ausmass × Kennwert" ein Prozentsatz der Baukosten sein (fürs
   Architektenhonorar). Es gibt bewusst nur EINE Bemessungsgrundlage

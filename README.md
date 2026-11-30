@@ -2314,9 +2314,9 @@ Tabelle steht zuerst das Total der Positionen *ohne* Modulzuordnung
 ("Total ±25% ohne Module"), darunter je Modul eine eigene Zeile mit "+",
 zuletzt das Gesamttotal über alles. Dieselbe Reihenfolge haben die
 Kennzahl-Kacheln oben: nach "Durchgegangen" zuerst "Baukosten ohne Module",
-dann je Modul eine Kachel mit Betrag und Anteil am Total. Im Ausdruck lässt
-sich die Aufstellung ein- und ausschalten, je Modul eine Spalte einblenden
-und je Modul eine eigene Seite drucken.
+dann je Modul eine Kachel mit Betrag und Anteil am Total. Im Ausdruck wird
+entweder je Modul eine Spalte eingeblendet oder je Modul eine eigene Seite
+gedruckt — eines von beidem, siehe "Ausdruck".
 
 Die Beträge **im Baum bleiben vollständig**: eine Positions- oder
 Gruppenzeile zeigt, was diese BKP-Nummer kostet — unabhängig davon, welchem
@@ -2345,25 +2345,41 @@ folgenden Regeln unabhängig von der gerade eingestellten Ebene umsetzen.
 Die Einstellungen gehören zur Schätzung (nicht zum Gerät) und werden
 mitgespeichert.
 
+Das Fenster ist eine **Liste aus Zeilen**: links die Beschriftung, rechts
+das Bedienelement (Schalter oder Umschaltleiste). Die Erklärung zu einer
+Zeile steht nicht mehr darunter, sondern in einem dunklen Kasten, der beim
+Überfahren des runden **?** erscheint — sechs Erklärungstexte unter sechs
+Häkchen machten aus dem Fenster eine Textwand. Unten links steht, was
+dieser Ausdruck wird (**"1 Seite · 21 Zeilen"**), und zwar schon *bevor*
+man ihn auslöst; die Zahl rechnet bei jeder Änderung neu. Kopfzeile und
+Fusszeile stehen fest, nur die Mitte scrollt — vorher war das Fenster ein
+Bottom-Sheet und rutschte unten aus dem Bild.
+
 | Option | Standard | Wirkung |
 |---|---|---|
+| **Gliederungstiefe** 1 / 2 / 3 / 4 | **3** | Bis zu welcher Stelle der BKP-Nummer ein Katalogknoten eine eigene Zeile bekommt: 1 = nur die Hauptgruppen 0–9, 2 = "21", 3 = "211", 4 = die Gattung "211.5". Tiefer führt der Katalog nicht. Was unterhalb der gewählten Stufe liegt, wird in sie **eingerechnet** — das Gesamttotal ist in jeder Tiefe dasselbe |
+| Leere Hauptgruppen | an | Die einstelligen Gruppen 0–9 erscheinen auch ohne Eintrag, damit die Gliederung vollständig bleibt und nichts vergessen geht |
 | Nur verwendete Positionen | an | Positionen und Gattungen ohne Eintrag weglassen |
-| Alle Hauptgruppen, auch leere | an | Die einstelligen Gruppen 0–9 erscheinen immer, damit die Gliederung vollständig bleibt |
-| Eigene Unterkapitel einzeln | **aus** | Aus: ein frei benanntes Kapitel wie "Wände" (und alles darunter) wird in den Katalogknoten darüber eingerechnet statt separat ausgewiesen — die Summe steckt dort ohnehin schon. Die **Gattungen der Norm** ("211.5") erscheinen unabhängig davon immer |
 | Unterpositionen einzeln | **aus** | Aus: nur die Positionssummen; die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst (wie es in der Excel die `TEXTJOIN`-Formel tat). Ausmass/Einheit/Kennwert bleiben dann leer, sobald mehr als eine Unterposition dahintersteckt — eine Summe aus "m²" und "Stk" wäre schlicht falsch |
-| Bemerkungen | an | Die Spalte **Notizen** wird nie gedruckt; auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen |
-| Module als Spalten | aus | Je Modul eine Kostenspalte; die Spalte "Kosten" bleibt die Gesamtsumme |
-| Module als Aufstellung über dem Total | an | Unter der Tabelle das Total ohne Module, je Modul eine Zeile, dann das Gesamttotal — dieselbe Aufstellung wie am Bildschirm |
-| Je Modul eine eigene Seite | aus | Nach der Gesamtschätzung folgt pro Modul eine **vollständige eigene Berechnung** auf einer neuen Seite |
+| Bemerkungen mitdrucken | an | Die Spalte **Notizen** wird nie gedruckt — die ist intern; auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen. Diese Spalte **bricht um**: aneinandergereihte Bemerkungen werden lang und liefen sonst über den Blattrand |
+| Module: Eigene Spalten *oder* Je Modul eine Seite | Eigene Spalten | Genau eines von beidem. Spalten: je Modul eine Kostenspalte, "Kosten" bleibt die Gesamtsumme. Seiten: siehe unten. Die Zeile erscheint nur, wenn es Module gibt |
+
+**Eigene Positionen und eigene Unterkapitel erscheinen immer**, in jeder
+Tiefe — sie sind das, was das Büro selbst erfasst hat, und stünden sonst je
+nach Stufe nirgends. Die frühere Option "Eigene Unterkapitel einzeln
+aufführen" ist damit hinfällig und entfällt; ebenso die Modul-Aufstellung
+über dem Total (die Modulspalten zeigen dasselbe). Bestehende Schätzungen
+werden beim Öffnen umgestellt (`migriere()` → `heileDruck()`): die alten
+Felder verschwinden, eine fehlende Tiefe wird 3, und waren beide Modul-Arten
+gesetzt, bleiben die Spalten.
 
 **Je Modul eine eigene Seite** gibt jedem Modul ein eigenes Blatt: gleiche
 Tabelle, gleiche Regeln, aber nur mit den Zeilen dieses Moduls, mit dessen
 Summen auf allen Ebenen und einem eigenen Schluss ("Total Modul Dach").
 Gedacht für Teilbereiche, über die separat entschieden oder abgerechnet wird
-— man kann das Blatt für sich weitergeben. Die Modulspalten und die
-Aufstellung über dem Total bleiben dort weg (eine Modulseite *ist* schon die
-Aufteilung), und Module ohne eine einzige Zeile bekommen kein Blatt
-(`druckSeite()` in `baukosten/app.js`).
+— man kann das Blatt für sich weitergeben. Die Modulspalten bleiben dort weg
+(eine Modulseite *ist* schon die Aufteilung), und Module ohne eine einzige
+Zeile bekommen kein Blatt (`druckSeite()` in `baukosten/app.js`).
 
 Querformat A4, mit Titel, Projekt, Genauigkeit, Kostenstand, dem MwSt-Hinweis
 und den "Grundlagen" aus den Kopfdaten als Kopfblock. Die Modulseiten tragen
