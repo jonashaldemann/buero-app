@@ -1639,6 +1639,19 @@ das merkt die App nicht.
   Stichwort, auch im Beschrieb und in den Bemerkungen) setzt Filter und
   Ein-/Ausklappen bewusst aus und zeigt auch noch leere Positionen — genau
   so wird eine Position gefunden und in Gebrauch genommen.
+  Gesucht wird **während des Tippens**, aber erst nach einer kurzen Pause
+  (gut einer Zehntelsekunde): sonst rechnete jeder einzelne Tastendruck
+  eine eigene Trefferliste, und die ersten ein, zwei Buchstaben eines
+  Wortes sind genau die teuersten. <kbd>Enter</kbd> wartet diese Pause
+  nicht ab, <kbd>Esc</kbd> leert das Feld.
+  Gezeichnet werden höchstens **200 Treffer** (ihre Überkapitel kommen
+  dazu, damit kein Treffer in der Luft hängt); neben dem Feld steht, wie
+  viele es insgesamt sind — "5400 Treffer – die ersten 200 sind zu sehen,
+  bitte genauer suchen". Seit die Gliederung der Preisliste im Baum hängt,
+  trifft ein einzelner Buchstabe fast jeden der rund 6000 Knoten, und eine
+  Liste mit 5400 Treffern beantwortet ohnehin keine Frage. Gemessen: ohne
+  Deckel rund 600 ms je Tastendruck und 3 Sekunden für ein getipptes Wort,
+  mit Deckel und Pause 24 ms bzw. 56 ms.
 - **Kennzahlen oben**: Total, Bandbreite (aus der Prozentangabe im Feld
   "Genauigkeit" gerechnet, z.B. ±25% → "217'623 – 362'705"; beide Grenzen
   gleich gross, es ist eine Spanne und keine Zahl mit Zusatz), danach

@@ -1379,11 +1379,7 @@ function kapitelSchritt(richtung) {
 
 function setzeModus(modus) {
   ansichtModus = modus;
-  if (modus === "kapitel") {
-    suche = "";
-    document.getElementById("sucheInput").value = "";
-    document.getElementById("sucheHinweis").textContent = "";
-  }
+  if (modus === "kapitel") sucheLeeren();
   renderToolbar();
   render();
   merkeSicht();
@@ -1405,13 +1401,27 @@ function knotenTrifft(knoten, q) {
   );
 }
 
+// Höchstens so viele TREFFER werden gezeichnet (ihre Überkapitel kommen
+// dazu). Der Deckel ist der Grund, warum die Suche beim Tippen überhaupt
+// mithalten kann: seit die Gliederung der Preisliste im Baum hängt, trifft
+// ein einzelner Buchstabe fast jeden der rund 6000 Knoten -- gemessen 600 ms
+// je Tastendruck und 3 Sekunden für ein getipptes Wort, genau so als
+// "Suchbefehl laggt" gemeldet. Eine Liste mit 6800 Treffern beantwortet
+// ohnehin keine Frage; wer sucht, will die EINE Position finden. Gezeigt
+// werden die ersten von oben, die Zeile unter der Werkzeugleiste sagt, wie
+// viele es insgesamt sind.
+const SUCHE_MAX = 200;
+
 // Bei aktiver Suche zählt der Filter "Nur verwendete" und der Ein-/
 // Ausklapp-Zustand bewusst NICHT: wer sucht, will die Position finden --
 // auch eine noch leere, die er gleich benutzen möchte.
 function sichtbarDurchSuche(knoten, q) {
   const treffer = new Set();
+  let gefunden = 0;
   knoten.forEach((k) => {
     if (!knotenTrifft(k, q)) return;
+    gefunden++;
+    if (gefunden > SUCHE_MAX) return; // weiterzählen, aber nicht mehr zeichnen
     treffer.add(k.nr);
     let eltern = elterNummer(k.nr);
     while (eltern) {
@@ -1419,7 +1429,72 @@ function sichtbarDurchSuche(knoten, q) {
       eltern = elterNummer(eltern);
     }
   });
-  return treffer;
+  return { treffer, gefunden, gezeigt: Math.min(gefunden, SUCHE_MAX) };
+}
+
+// Was die letzte Tabelle gefunden hat -- nur für den Hinweis unter der
+// Werkzeugleiste. Er wird an zwei Stellen gesetzt (beim Tippen und beim
+// Neuaufbau), der Text steht deshalb nur einmal hier.
+let letzteSuche = { gefunden: 0, gezeigt: 0 };
+
+// Gezeichnet wird ERST, wenn es eine kurze Pause gibt. Ohne das rechnet
+// jeder Tastendruck eine eigene Trefferliste -- und beim Tippen eines Wortes
+// sind die ersten ein, zwei Buchstaben genau die teuersten Zustände, die
+// niemand sehen will. SUCHE_PAUSE ist bewusst kurz: es soll sich weiterhin
+// wie eine Live-Suche anfühlen, bloss ohne Zwischenstände. Der Deckel
+// SUCHE_MAX macht den einzelnen Durchgang schnell, die Pause spart die
+// unnötigen Durchgänge -- erst beides zusammen tippt sich flüssig.
+const SUCHE_PAUSE = 160;
+let sucheTimer = null;
+
+function sucheSpaeter(wert) {
+  clearTimeout(sucheTimer);
+  sucheTimer = setTimeout(() => {
+    sucheTimer = null;
+    sucheJetzt(wert);
+  }, SUCHE_PAUSE);
+}
+
+// Ohne Umweg suchen (Enter): eine noch geplante Runde entfällt, sonst käme
+// sie gleich nochmals.
+function sucheJetzt(wert) {
+  clearTimeout(sucheTimer);
+  sucheTimer = null;
+  if (wert === suche) return;
+  suche = wert;
+  // Gesucht wird in der Tabelle -- dort steht die Trefferliste.
+  if (suche.trim() && ansichtModus === "kapitel") {
+    ansichtModus = "tabelle";
+    renderToolbar();
+    render();
+  }
+  renderTabelleErhalten();
+}
+
+// Suchfeld und Suche zurücksetzen -- immer über diesen Weg, sonst holt ein
+// noch geplanter Durchgang den eben gelöschten Text wieder zurück.
+function sucheLeeren() {
+  clearTimeout(sucheTimer);
+  sucheTimer = null;
+  suche = "";
+  const feld = document.getElementById("sucheInput");
+  if (feld) feld.value = "";
+  renderSucheHinweis();
+}
+
+function renderSucheHinweis() {
+  const el = document.getElementById("sucheHinweis");
+  if (!el) return;
+  if (!suche.trim()) {
+    el.textContent = "";
+    return;
+  }
+  const { gefunden, gezeigt } = letzteSuche;
+  el.textContent = !gefunden
+    ? "Keine Position gefunden"
+    : gefunden > gezeigt
+    ? `${gefunden} Treffer – die ersten ${gezeigt} sind zu sehen, bitte genauer suchen`
+    : `${gefunden} Treffer – Filter und Ein-/Ausklappen ausgesetzt`;
 }
 
 // ---------- Spalten ----------
@@ -1871,7 +1946,9 @@ function renderTabelle() {
   const status = statusBerechnen(knoten, kinder, summen);
   const q = suche.trim().toLowerCase();
   const sucheAktiv = q.length > 0;
-  const trefferSet = sucheAktiv ? sichtbarDurchSuche(knoten, q) : null;
+  const gefundene = sucheAktiv ? sichtbarDurchSuche(knoten, q) : null;
+  const trefferSet = gefundene && gefundene.treffer;
+  letzteSuche = gefundene || { gefunden: 0, gezeigt: 0 };
   const verwendet = verwendeteKnoten();
 
   // Ohne Kopfzeile tragen die <col>-Elemente die Spaltenbreiten.
@@ -1977,9 +2054,7 @@ function renderEditor() {
     .join(" · ");
   document.getElementById("headTitel").textContent = offen.titel || "(ohne Titel)";
   document.getElementById("headMeta").textContent = meta;
-  document.getElementById("sucheHinweis").textContent = suche.trim()
-    ? "Suche aktiv – Filter und Ein-/Ausklappen ausgesetzt"
-    : "";
+  renderSucheHinweis();
   renderGliederungHinweis();
   // Der Einstiegshinweis ersetzt die dauerhaft sichtbaren "+ Zeile"-Knöpfe
   // (siehe .bk-add-btn in index.html) und verschwindet, sobald die erste
@@ -3856,6 +3931,7 @@ function renderTabelleErhalten() {
     const { gesamt } = renderTabelle();
     renderKpis(gesamt);
   }
+  renderSucheHinweis(); // renderTabelle() hat gerade letzteSuche gefüllt
   renderPanel();
   window.scrollTo(0, scroll);
 }
@@ -4694,9 +4770,8 @@ function oeffne(filename) {
   if (!eintrag) return;
   offen = migriere(eintrag.data);
   offenFilename = filename;
-  suche = "";
   gewaehlteZeile = null;
-  document.getElementById("sucheInput").value = "";
+  sucheLeeren();
   // Dort weitermachen, wo man zuletzt war (siehe merkeSicht()). Beim ersten
   // Öffnen einer Schätzung gilt der Überblick: Tabelle, Ebene 1.
   const sicht = letzteSicht(filename);
@@ -5140,18 +5215,17 @@ function init() {
     renderToolbar();
     renderTabelleErhalten();
   });
-  document.getElementById("sucheInput").addEventListener("input", (e) => {
-    suche = e.target.value;
-    // Gesucht wird in der Tabelle -- dort steht die Trefferliste.
-    if (suche.trim() && ansichtModus === "kapitel") {
-      ansichtModus = "tabelle";
-      renderToolbar();
-      render();
+  const sucheFeld = document.getElementById("sucheInput");
+  sucheFeld.addEventListener("input", (e) => sucheSpaeter(e.target.value));
+  // Enter wartet die Pause nicht ab -- wer fertig getippt hat, will das
+  // Ergebnis jetzt. Kein `blur` daneben: die Pause läuft ohnehin nach 160 ms
+  // ab, ein Neuaufbau beim Verlassen des Feldes würde dagegen genau die
+  // Tabellenzeile wegnehmen, auf die gerade geklickt wird.
+  sucheFeld.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      sucheJetzt(sucheFeld.value);
     }
-    renderTabelleErhalten();
-    document.getElementById("sucheHinweis").textContent = suche.trim()
-      ? "Suche aktiv – Filter und Ein-/Ausklappen ausgesetzt"
-      : "";
   });
 
   document.getElementById("closeNeu").addEventListener("click", () => overlay("neuOverlay", false));
@@ -5191,8 +5265,7 @@ function init() {
     if (e.key === "Escape" && offen) {
       const sucheEl = document.getElementById("sucheInput");
       if (document.activeElement === sucheEl && sucheEl.value) {
-        sucheEl.value = "";
-        suche = "";
+        sucheLeeren();
         renderTabelleErhalten();
       } else if (gewaehlteZeile) {
         schliessePanel();

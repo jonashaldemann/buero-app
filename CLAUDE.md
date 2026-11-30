@@ -478,6 +478,24 @@ Datei im selben Zug anpassen — nicht erst auf Nachfrage warten.
   Elter schon ein Kapitel mit demselben TITEL steht -- das ist derselbe,
   nur bereits festgehalten, und behält seine Kennung, auch wenn der Export
   später umsortiert wird.
+- **Die Suche hat einen DECKEL und eine PAUSE `baukosten/`** (`SUCHE_MAX`
+  200 in `sichtbarDurchSuche()`, `SUCHE_PAUSE` 160 ms in `sucheSpaeter()`,
+  November 2026 als "Suchbefehl laggt beim Eingeben" gemeldet): seit die
+  Gliederung der Preisliste im Baum hängt, trifft ein einzelner Buchstabe
+  fast jeden der rund 6000 Knoten -- gemessen 600 ms je Tastendruck und
+  3 Sekunden für ein getipptes Wort, mit beidem 24 ms bzw. 56 ms. Der
+  DECKEL macht den einzelnen Durchgang schnell (gezählt wird weiter alles,
+  gezeichnet nur die ersten 200 in Baumreihenfolge samt ihren
+  Überkapiteln), die PAUSE spart die unnötigen Durchgänge -- erst beides
+  zusammen tippt sich flüssig, und darum ist die Suche NICHT auf Enter
+  umgestellt worden (der Nutzer wollte das nur als Rückfall). `Enter` ruft
+  `sucheJetzt()` ohne Wartezeit; ein `blur`-Zweig daneben wäre falsch --
+  der Neuaufbau nähme genau die Tabellenzeile weg, auf die gerade geklickt
+  wird. Jede Stelle, die `suche` zurücksetzt, MUSS über `sucheLeeren()`
+  gehen, sonst holt ein noch geplanter Durchgang den eben gelöschten Text
+  zurück. Der Hinweistext neben dem Feld entsteht nur in
+  `renderSucheHinweis()` aus `letzteSuche` (von `renderTabelle()` gefüllt)
+  -- er stand vorher doppelt im Code.
 - **Leere Kapitel der Preisliste starten ZUGEKLAPPT** (`setzeEbene()`): sonst
   stünden bei "Alles" über sechstausend Zeilen in der Tabelle. Was Zeilen
   enthält, bleibt offen -- sonst wären die eigenen Erfassungen plötzlich
