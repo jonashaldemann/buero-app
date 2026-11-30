@@ -1,0 +1,661 @@
+# Hinweise für Claude Code: `baukosten/` (Kostenschätzung nach BKP)
+
+Diese Datei wird nur geladen, wenn Claude mit Dateien in diesem Ordner
+arbeitet -- sie hält die Eckpunkte fest, die NUR dieses Modul betreffen.
+Was für alle Module gilt (Demomodus, `shared/common.js`, Worker-Proxy,
+Nextcloud-Pfade, Service Worker und `?v=`), steht weiterhin in der
+`CLAUDE.md` im Repo-Root; das Nutzerverhalten steht in der `README.md`.
+
+**Diese Datei aktuell halten**: Ändert sich hier etwas Wichtiges, wird sie
+im selben Zug angepasst -- modulspezifische Eckpunkte gehören hierher, nicht
+in die Root-Datei.
+
+## Architektur-Eckpunkte
+
+- **Bearbeitungsfenster `baukosten/` ist ein Overlay** (`#detailPanel`,
+  `renderPanel()`), kein Fenster rechts mehr: in der Kapitelansicht gäbe es
+  dafür keinen Platz. Es öffnet nur ABSICHTLICH -- über "⋯" in der
+  Tabellenzeile oder einen Klick auf eine Position in der Kapitelansicht;
+  der Fokus in ein Feld öffnet es bewusst nicht mehr (das störte beim
+  schnellen Erfassen). "+ Zeile" öffnet es NUR in der Kapitelansicht (dort
+  gibt es keine Eingabefelder in der Liste); in der Tabelle würde es die
+  neue Zeile zudecken, in die man gerade tippt. Geschlossen wird mit ✕/Esc/Klick daneben, gespeichert
+  dabei automatisch (`schliessePanel()` ruft `uebernimmOffeneEingabe()`).
+  z-index 70, also über Kopfblock (30) und Dialogen (60). Es ist modal:
+  solange es offen ist, ist die Toolbar nicht bedienbar -- Tests müssen es
+  vorher schliessen.
+- **Dialoge `baukosten/`**: dieses Modul hat als einziges klebende Ebenen
+  (Kopfblock `z-index: 30`, Spaltentitel und Gesamttotal `20`). Die lagen
+  über den Dialogen (`.overlay` in `css/style.css` hat 20) und verdeckten
+  deren oberen Rand samt Schliessen-Knopf — deshalb hebt `baukosten/`
+  `.overlay` lokal auf `z-index: 60`. Bei neuen klebenden Ebenen daran
+  denken. Die Vorlagen-Auswahl geht AUS dem Bearbeitungsfenster auf und lag
+  mit diesen 60 hinter dessen 70 -- sichtbar war nur ein Streifen unten;
+  `#vorlagenOverlay` liegt deshalb auf 80. Tests müssen dort mit einem
+  ECHTEN Klick arbeiten (`elementFromPoint`), ein `el.click()` aus dem
+  Skript merkt eine Verdeckung nie.
+- **Durchgeh-Status `baukosten/`** färbt NUR das Kästchen vor der Nummer,
+  nie die ganze Zeile (das überdeckte die Ebenenfarben und machte die
+  Tabelle unruhig). Seit November 2026 setzt JEDE PERSON IHR EIGENES
+  Häkchen, und niemand kann das der anderen entfernen -- damit ist das
+  Vieraugenprinzip keine Regel mehr, die man prüfen muss, sondern folgt aus
+  der Datenstruktur: zwei Häkchen sind immer zwei Leute.
+  `haken: { "<nr>": ["JH","MV"] }`, höchstens ZWEI (`HAKEN_MAX`); hat eine
+  Position schon zwei, kann eine dritte Person weder setzen noch
+  wegnehmen. Welche zwei es sind, entscheidet sich an der Position selbst
+  (die ersten zwei, die dort klicken) -- bewusst ohne Einstellung in den
+  Kopfdaten, "tritt der Fall ein, reden wir miteinander".
+  GELB wird nie gespeichert: es heisst "hat einen Betrag, aber kein
+  Häkchen" und fällt in `statusBerechnen()` an. Der frühere gemeinsame
+  `status` (offen/pendent/erledigt/verifiziert) samt `geprueft` ist weg;
+  `migriere()` wandelt `geprueft` in `haken` um, lässt "pendent" ersatzlos
+  fallen und RÄUMT DIE ALTEN FELDER WEG (selbstheilend beim nächsten
+  Speichern, wie bei den Jahres-Dateien der Finanzplanung). Ein
+  `erledigt` OHNE Namen ginge dabei verloren -- es gibt laut Nutzer keine
+  solchen Dateien mehr, die Demodaten sind umgeschrieben.
+  Das Kürzel sind IMMER die INITIALEN des Namens (`initialen()`: erstes und
+  letztes Wort), nie `mitarbeitende[].key` -- der Schlüssel in
+  `config.json` ist eine interne Kennung und darf beliebig lang sein
+  ("jonas"), im Kästchen stünde dann "JONAS". Genau das ist passiert: in
+  den DEMODATEN sind die Schlüssel zufällig zweistellig ("an", "tb"),
+  deshalb fiel es im Test nicht auf -- Testdaten tragen deshalb jetzt lange
+  Schlüssel.
+  Über einer GRUPPE steht, WER durch alles darunter durch ist: der
+  DURCHSCHNITT der Kürzel über die mitzählenden Teile, nicht das Minimum
+  der ANZAHLEN (`gemeinsam` in `statusBerechnen()`, November 2026 als
+  "manchmal schreibt es keine Initialen rein" gemeldet). Die beiden fallen
+  auseinander, sobald verschiedene Leute verschiedene Äste abgehakt haben,
+  und dort war das Minimum irreführend: das Kürzel erschien nur, wenn ALLE
+  Kinder genau dasselbe meldeten -- sonst stand da ein grünes Kästchen OHNE
+  Kürzel --, und es konnte grün sein, obwohl NIEMAND alles angeschaut hatte
+  (ein Ast nur von MV, der andere nur von JH, Minimum 1). Mit dem
+  Durchschnitt gilt: grün heisst "diese Person war überall darunter durch",
+  `anzahl` ist genau die Länge des Kürzels, und ein grünes Kästchen trägt
+  IMMER eines. Ein Klick aufs
+  Gruppen-Kästchen setzt MEIN Häkchen auf den Knoten selbst UND AUF ALLES
+  DARUNTER -- Unterkapitel wie Blätter, leer oder nicht (`hakenZiele()`,
+  November 2026 ausdrücklich so gewünscht: "man sollte auf jeder Ebene
+  abhaken können und immer werden die Unterkapitel entsprechend
+  überschrieben"). Noch einer nimmt es überall weg; die Häkchen der anderen
+  Person bleiben. Kurzzeitig war das enger gefasst (nur Knoten mit Inhalt),
+  um die Datei klein zu halten -- dabei blieben die Unterkapitel beim Klick
+  aufs Überkapitel weiss, und genau das wurde als Fehler gemeldet. Der
+  Preis ist bekannt und in Kauf genommen: ein Klick weit oben schreibt für
+  jede Nummer darunter einen Eintrag (mit der Gliederung der Preisliste
+  also tausende, rund 30 Bytes je Eintrag).
+  ACHTUNG FÜR TESTS: ein Gruppenklick nimmt seinen ganzen Ast mit. Zwei
+  Klicks auf Gruppe-dann-Blatt-darunter NEHMEN das Häkchen am Blatt wieder
+  WEG. Jeder unabhängige Fall braucht deshalb einen frischen Stand -- und
+  der muss über `mutate()` laufen, nicht bloss `offen.haken = {}`, sonst
+  kennt die nachgestellte Nextcloud den alten Stand weiter und der
+  Live-Takt holt ihn zurück. Ein Stand, der von Hand nur AUF DEN KNOTEN
+  geschrieben wird (ohne seinen Ast), ist über die Oberfläche gar nicht
+  erreichbar und taugt nicht als Vorbedingung.
+  Ins Minimum gehen NUR die MITZÄHLENDEN Knoten ein (`zaehlt` aus
+  `statusBerechnen()`: an ihm oder unter ihm steht eine Zeile oder ein
+  Häkchen) -- November 2026, als Bug gemeldet und behoben. Davor zählte der
+  leere Rest des Katalogs mit: unter einer Position hängen acht Gattungen,
+  unter einer Gattung hunderte Knoten der Preisliste, erfasst ist ein
+  Bruchteil -- das Minimum stand auf ewig bei 0 und eine Position wurde NIE
+  grün, obwohl alles Erfasste darunter abgehakt war. Umgekehrt schrieb ein
+  Klick auf eine Hauptgruppe hunderte leerer Nummern in die Datei (mit
+  Preisliste tausende). "Noch nicht angeschaut" heisst also: etwas ist
+  erfasst, aber niemand war dran -- nicht: diese Katalognummer ist leer.
+  Ein Knoten mit EIGENEN ZEILEN bringt zusätzlich seinen eigenen
+  `hakenVon(nr)` ins Minimum ein: ein Knoten darf Zeilen und Unterkapitel
+  gleichzeitig haben, und für seine eigenen Zeilen liesse sich sonst
+  nirgends ein Häkchen setzen.
+  **Ein Knoten, unter dem (noch) NICHTS erfasst ist, verhält sich wie ein
+  BLATT** (`wieBlatt` in `statusBerechnen()`, November 2026 als Folgefehler
+  der obigen Korrektur gemeldet): sein eigenes Häkchen gilt. Ohne das
+  passierte beim Klick aufs Kästchen eines leeren Preislisten-Ordners GAR
+  NICHTS -- `hakenZiele()` fand keine mitzählenden Blätter und
+  `setzeHaken()` brach wortlos ab. Dabei ist "durchgegangen, hier kommt
+  nichts" beim Durchgehen des Katalogs der häufigste Fall. Sobald darunter
+  etwas erfasst ist, zählt wieder das Minimum der Kinder.
+  `statusBerechnen()` führt je Knoten `zaehlt` UND `eigen` mit
+  (`LEERER_STAND` hat beides): `eigen` heisst "hier liegt ein Stand in
+  `haken`" und ist genau die Zielmenge eines Gruppenklicks
+  (`hakenZiele()` filtert auf `zaehlt && eigen`) -- Klick und Anzeige
+  laufen also über DIESELBE Definition. `eigen` ist auch gesetzt, wenn
+  bloss ein Häkchen darin steht, das für die Anzeige gerade keine Rolle
+  spielt: sonst bliebe ein einmal abgehaktes leeres Kapitel unerreichbar
+  liegen und tauchte wieder auf, sobald sein Inhalt verschwindet.
+- **Fragen `baukosten/`** (`fragen: { "<nr>": { von, text } }`,
+  `frageHtml()`): das runde Feld neben dem Kästchen ist ein Hinweis an die
+  andere Person. Es hängt wie das Häkchen an der NUMMER, nicht an der Zeile
+  -- gefragt wird zu einer Position, nicht zu jeder Zeile im
+  Bearbeitungsfenster. Eine GRUPPE darf eine eigene Frage tragen, die sich
+  NICHT nach unten vererbt; angezeigt wird zusätzlich, wie viele Fragen in
+  ihrem Ast offen sind (`--frage-staerke`, voll ab `FRAGEN_VOLL`).
+  Wegnehmen darf jede Person, auch wer sie nicht gestellt hat. Eine Frage
+  ist UNABHÄNGIG vom Häkchen -- deshalb hat der Fortschrittsbalken bewusst
+  KEIN rotes Segment, es würde dieselbe Position zweimal zählen.
+- **Eine Frage trägt seit November 2026 ihren WORTLAUT** (`setzeFrage()`,
+  `zeigeFrageTip()`): beim Stellen fragt ein `prompt()` nach dem Text (VOR
+  `mutate()` -- mutateFn läuft zweimal und würde sonst zweimal fragen),
+  beim Wegnehmen geht er mit weg. Umformulieren gibt es nicht: wegnehmen
+  und neu stellen. Gelesen wird über `frageEintrag()`, das die ALTE Form
+  (nur das Kürzel als String) weiterhin annimmt; `migriere()` schreibt sie
+  um, die Datei heilt sich beim nächsten Speichern selbst. `frageKennung()`
+  vergleicht Kürzel UND Text, sonst bliebe eine umformulierte Frage im
+  Live-Takt unbemerkt.
+- **Der Wortlaut steht in einem EIGENEN Kasten beim Überfahren**
+  (`.bk-frage-tip`, `zeigeFrageTip()`/`platziereFrageTip()`): der eingebaute
+  `title` zeigte mehrere Fragen als einen Block grauen Text, ohne Kürzel und
+  ohne die Nummer dazu, und erst nach gut einer Sekunde. Wo es Fragen gibt,
+  TRITT der Kasten AN DIE STELLE des `title` (sonst klappt nach einer
+  Sekunde ein zweiter Kasten daneben auf); der Wortlaut geht als
+  `aria-label` mit. `statusBerechnen()` führt dafür je Knoten `fragenListe`
+  (`[{ nr, von, text }]`, EIGENE Frage zuvorderst, dann der ganze Ast) --
+  `fragen` ist nur noch deren Länge, und `panelStandText()` nimmt den
+  eigenen Text aus `fragenListe[0]`, NICHT über `von` (das fände die
+  gleichnamige Frage eines Unterkapitels). Die Liste hängt als
+  `data-fragen` (JSON) AM KNOPF: so findet der Kasten sie auch an den
+  Knöpfen wieder, die `aktualisiereStandAnzeige()` per `outerHTML`
+  ausgetauscht hat. `position: fixed` und z-index 90 (über dem
+  Bearbeitungsfenster 70 und der Vorlagen-Auswahl 80); beim Scrollen wird
+  er NACHGEFÜHRT statt weggenommen -- ein Mausrad-Stupser beim Lesen soll
+  ihn nicht schliessen. ACHTUNG FÜR TESTS: Playwrights `hover()` scrollt
+  erst und bewegt dann die Maus, das Scroll-Ereignis trifft danach ein.
+- **Zu zweit an einer Schätzung `baukosten/`**: `persist()` legt jede
+  Änderung auf einen frisch geholten Serverstand, verschiedene Zeilen
+  überschreiben sich also nicht. Gesehen wird der fremde Stand über
+  `holeFremdenStand()` -- und der vergleicht den INHALT
+  (`inhaltsKennung()`, ohne updatedAt/updatedBy), nicht den Zeitstempel:
+  speichert nach der anderen Person auch diese hier, trägt die Datei deren
+  Namen und Zeit, die fremden Zeilen stünden aber trotzdem nur auf dem
+  Server (`persist()` ersetzt den lokalen Stand bewusst nicht). Vorher
+  läuft `await syncQueue`; bei gescheitertem Speichern
+  (`letzteSpeicherungOk`) wird NICHT nachgeladen, sonst überschriebe der
+  Server das nur lokal Vorhandene. Offen bleibt bewusst: dasselbe Feld
+  gleichzeitig (der Letzte gewinnt) und das Fenster zwischen Holen und
+  Schreiben -- ein `If-Match` bräuchte einen Worker-Deploy, `worker.js`
+  reicht weder `If-Match` hinein noch `ETag` heraus.
+- **Live-Takt `baukosten/`** (`liveTakt()`, seit November 2026): solange
+  eine Schätzung offen und der Tab sichtbar ist,
+  wird `ordnerEintraege()` gerufen -- ein PROPFIND mit
+  `getetag` (ersatzweise `getlastmodified`) auf den ORDNER, also ein paar
+  hundert Bytes statt einer Schätzung von hunderten Kilobyte. Erst eine
+  geänderte Kennung löst den GET aus. Dieselbe Anfrage liefert nebenbei die
+  Kennung von `_praesenz.json`; `listFilenames()` baut jetzt darauf auf.
+  Nach dem EIGENEN Speichern ändert sich die Kennung auch -- der nächste
+  Takt holt die Datei einmal unnötig und stellt Gleichheit fest. Das ist
+  Absicht: die neue Kennung schon beim Speichern zu merken ginge nur mit
+  einer zweiten Anfrage danach, und hätte die andere Person dazwischen
+  geschrieben, wäre GENAU DEREN Änderung für immer als "gesehen" abgehakt.
+  Liefert der Server gar keine Kennung, schaltet sich der Takt ab
+  (`console.info`) statt alle acht Sekunden die ganze Datei zu ziehen.
+  Im Demomodus läuft er nicht (`liveMoeglich()`): dort gibt es keine zweite
+  Person, und die Attrappe kennt keine ETags -- `visibilitychange` fällt
+  dann auf den bisherigen `holeFremdenStand()` zurück.
+- **Der Takt PASST SICH AN** (`liveTaktZeit()`, seit November 2026):
+  `LIVE_TAKT_SCHNELL` 3000, solange in den letzten `LIVE_AKTIV_MS` (2 min)
+  etwas passiert ist, sonst `LIVE_TAKT_RUHIG` 15000. Eine Schätzung liegt
+  oft stundenlang offen, ohne dass jemand anders drin ist -- dort ist jede
+  Anfrage verschenkt; beim gemeinsamen Durchgehen sind drei Sekunden
+  dagegen praktisch sofort. Unterm Strich WENIGER Anfragen als mit einem
+  festen Takt. `letzteAktivitaet` setzen: `mutate()` (eigene Änderung, über
+  `beschleunigeLive()`, das einen ruhig eingeplanten Takt vorzieht), die
+  beiden Übernahme-Zweige von `holeFremdenStand()` und `starteLive()`.
+  Deshalb KEIN `setInterval` mehr, sondern eine Schleife aus `setTimeout`
+  (`planeLive()`/`liveSchleife()`) mit `liveLauf` als Generationszähler --
+  eine Schleife aus einem früheren Durchgang darf sich nicht selbst wieder
+  einplanen. "Läuft der Takt?" ist `liveAn`, NICHT `liveTimer`: während
+  eines laufenden Durchgangs ist `liveTimer` null, und der
+  `visibilitychange`-Rückfall auf `holeFremdenStand()` würde sonst doppelt
+  holen. Unter ein bis zwei Sekunden lohnt es sich nicht -- dort liegt
+  schon der Roundtrip Browser -> Worker -> Nextcloud.
+- **Der Live-Takt baut NICHT neu** (`aktualisiereStandAnzeige()`): sind nur
+  `haken`/`fragen` anders (`nurStandGeaendert()`, Vergleich ohne diese
+  beiden Felder), werden die Kästchen einzeln per `outerHTML` ersetzt --
+  `statusHtml()` liefert Kästchen UND Fragezeichen, das alte Fragezeichen
+  muss deshalb zuerst weg. Mitgeführt werden die `.bk-kap-balken` der
+  Kapitelansicht und `.bk-panel-stand-text` (dafür ist `panelStandText()`
+  aus `panelStandHtml()` herausgelöst). Grund ist derselbe wie bei
+  `aktualisierePanelZahlen()`: `renderTabelleErhalten()` nähme mitten im
+  Tippen den Fokus weg, und das alle acht Sekunden. Aus demselben Grund
+  ruft der sanfte Weg `uebernimmOffeneEingabe()` NICHT -- er schriebe sonst
+  einen halb getippten Wert weg. Ändert sich MEHR als die Kästchen, wird
+  der Neuaufbau aufgeschoben, solange ein Feld den Fokus hat
+  (`eingabeImFokus()`, `standAusstehend`); ein `focusout` holt ihn nach.
+  Der fremde Stand wird dabei bewusst NICHT aufbewahrt, sondern neu geholt:
+  bis zum Anwenden wäre er veraltet und überschriebe das eben Getippte.
+  Deshalb gibt `holeFremdenStand()` zurück, OB übernommen wurde -- nur dann
+  darf der Takt die Kennung als gesehen merken.
+- **Der Takt darf einen Serverstand nur übernehmen, wenn seither NICHTS
+  EIGENES dazugekommen ist** (`lokaleAenderungen`, November 2026 als
+  "Häkchen verschwinden wieder" gemeldet): `offen = neu` ersetzt den
+  lokalen Stand vollständig. Dazwischen lagen ZWEI offene Fenster, die bei
+  einem Takt alle paar Sekunden ständig getroffen wurden (beim früheren
+  `visibilitychange` nie):
+  1. `await syncQueue` erwischt nur den Stand von VORHIN -- `mutate()`
+     hängt während des Wartens weiter an. Deshalb wird jetzt in einer
+     (gedeckelten) Schleife gewartet, bis `syncQueue` sich nicht mehr
+     ändert.
+  2. Zwischen dem Eintreffen der Antwort und `offen = neu` kann geklickt
+     worden sein. Deshalb zählt `mutate()` `lokaleAenderungen` hoch, und
+     `holeFremdenStand()` bricht ab, wenn der Zähler sich während des
+     Holens bewegt hat.
+  Der übersprungene Takt wird nachgeholt, weil die Kennung nur bei
+  erfolgreicher Übernahme gemerkt wird. OHNE das verschwand ein eben
+  gesetztes Häkchen lokal wieder (der Server hatte es, die Ansicht nicht) --
+  und wer dann nochmals klickte, nahm es damit auch dort weg. Nachgestellt
+  mit zwei Klienten und gebremstem GET; der Fehler heilte innert eines
+  Takts von selbst, weshalb ein zu spät gesetzter Messpunkt ihn NICHT
+  sieht.
+- **Ein Klick aufs Statuskästchen bleibt nie wortlos wirkungslos**
+  (`setzeHaken()`): ohne Kürzel (kein Anzeigename) und wenn dort schon zwei
+  andere abgehakt haben, sagt es die Sync-Zeile. Im zweiten Fall wird
+  bewusst GAR NICHT gespeichert -- ein Schreibvorgang ohne Wirkung
+  überschriebe die Erklärung sofort mit "Gespeichert". "Ich klicke und es
+  passiert nichts" ist von aussen nicht von einem Fehler zu unterscheiden,
+  und genau so wurde zweimal ein Bug gemeldet.
+- **Anwesenheit `baukosten/`** (`_praesenz.json`, `zeigePraesenz()`): die
+  EINZIGE Stelle im Repo, die im Hintergrund regelmässig SCHREIBT -- alle
+  30 Sekunden ein paar hundert Bytes, und nur solange eine Schätzung offen
+  und der Tab sichtbar ist. Inhalt `{ "<kuerzel>": { name, datei, at } }`,
+  geschrieben auf einen frisch geholten Stand (sonst trägt man die andere
+  Person aus); scheitert das Lesen, wird GAR NICHT geschrieben -- ein
+  leerer Stand würde alle anderen löschen. Angezeigt wird, wer dieselbe
+  `datei` offen hat und sich in den letzten `PRAESENZ_FRISCH_MS` (75 s)
+  gemeldet hat; geprüft wird die Frische bei JEDEM Takt, nicht nur beim
+  Lesen -- sonst bliebe ein Kürzel stehen, sobald niemand mehr schreibt
+  (dann ändert sich auch die Kennung nicht mehr). `zurueckZurListe()` ruft
+  `meldeAbwesend()` VOR `stoppeLive()`, solange `offenFilename` noch steht.
+  `.bk-praesenz` setzt eigenes `display` und braucht darum die
+  `[hidden]`-Zeile (wie `.form-group` im Modellviewer).
+- **Startsicht `baukosten/` ist, wo man zuletzt war** (`merkeSicht()`/
+  `stelleSichtHer()`, `LS_KEYS.sicht`, seit November 2026): Modus, offenes
+  Kapitel, Ebene und Scrollposition werden JE SCHÄTZUNG im `localStorage`
+  gemerkt -- es ist die Sicht dieser Person auf ihrem Gerät, nicht etwas
+  für die Datei auf Nextcloud. Davor öffnete eine Schätzung bewusst immer
+  auf Ebene 1 im Überblick; seit die Gliederung der Preisliste im Baum
+  hängt, ist der Weg zurück an die Arbeitsstelle zu weit. Beim ERSTEN
+  Öffnen gilt weiter Tabelle/Ebene 1.
+  Kapitel und Scrollposition werden erst gesetzt, wenn der Baum FERTIG ist
+  (`preislisteLaedt()`) -- die Preisliste kommt nachträglich und schiebt
+  alles nach unten; deshalb ruft auch `ladePreislisteBeiBedarf()` am Ende
+  `stelleSichtHer()`. Ein gemerktes Kapitel, das es nicht mehr gibt, führt
+  in den Überblick statt auf eine leere Seite. `merkeSicht()` wird NUR aus
+  Nutzeraktionen gerufen, nie aus `setzeEbene()` selbst -- das läuft auch
+  beim Öffnen und beim Nachladen und überschriebe das Gemerkte, bevor es
+  wiederhergestellt ist. Tests, die an tiefere Zeilen wollen, rufen weiter
+  `setzeEbene(4)`; Tests, die den Startzustand prüfen, müssen den
+  `localStorage` leeren.
+- **Der Fortschrittsbalken `baukosten/` zeigt ALLE Stände** (`balkenHtml()`):
+  drei Abschnitte in den Farben der Statuskästchen (zwei Häkchen / eines /
+  gelb), der freie Rest ist das noch gar nicht Erfasste. Vorher war es ein
+  einziger grüner Balken ab "erledigt" -- damit sah man nicht, ob der Rest
+  angefangen oder unberührt war (genau so gemeldet). Gezählt wird über die
+  BLÄTTER, nicht über die abgeleiteten Gruppenstände. Fragen kommen NICHT
+  in den Balken, siehe oben.
+- **Ansicht "Kapitel" `baukosten/`** (`ansichtModus`/`kapitelKnoten` in
+  `app.js`, `renderKapitel()`): zeigt eine Ebene des Baums auf einmal, wie
+  ein Steuerformular. Links der Pfad als Knöpfe, in der Mitte die direkten
+  Kinder UND (falls vorhanden) die eigenen Positionen des Knotens, unten
+  Weiter/Zurück durch die BLÄTTER des Baums. Sie hat den früheren Modus
+  "Schritt für Schritt" (`wizard`) ersetzt. Alles rechnet über
+  `alleKnoten()`/`kinderMap()`, NICHT über feste Ebenen -- Modus und
+  offener Knoten werden wie die Ebene je Schätzung gemerkt (siehe
+  Startsicht). Die Kapitelzeilen sind EINZEILIG: der frühere Untertitel mit
+  den ersten drei Unterkapiteln ("Vorstudien · Grundstückserwerb · …")
+  machte die Liste doppelt so hoch, ohne eine Frage zu beantworten -- wer
+  wissen will, was drinsteckt, geht hinein. `.bk-kap-zeile-sub` gibt es nur
+  noch bei den POSITIONSzeilen, dort steht die Bemerkung darunter.
+  Der KOPF (`#kapKopf`) trägt das Statuskästchen des OFFENEN Kapitels
+  (`.bk-kap-stand`, November 2026 als "bei einigen Positionen geht das
+  Abkreuzen nicht" gemeldet): vorher liess sich ein Kapitel nur aus der
+  Liste des ELTERNS abhaken -- war man hineingegangen, gab es nichts mehr
+  zum Anklicken, und in einem BLATT-Kapitel (nur Positionszeilen) nirgends.
+  Die Positionszeilen (`.bk-kap-pos`) tragen bewusst KEIN eigenes Kästchen:
+  das Häkchen hängt an der NUMMER, nicht an der Zeile. In der Übersicht
+  (kein Kapitel offen) bleibt das Kästchen weg -- die ganze Schätzung hakt
+  niemand ab. Diagnose-Hinweis für den nächsten Fall: die Sync-Zeile stand
+  auf "Synchronisiert" (die Meldung von `refreshAlle()`), also hatte seit
+  dem Öffnen NICHTS geschrieben -- der Klick erreichte `setzeHaken()` gar
+  nie, weil es dort kein Kästchen gab.
+- **Vorlagen aus der Preisliste `baukosten/` liegen ebenfalls auf NEXTCLOUD**
+  (`_preisliste.json`, `ladePreislisteBeiBedarf()`): die
+  Preisdatenbank des Büros, gehört so wenig ins Repo wie die Norm
+  (`.gitignore` fängt eine Arbeitskopie ab). Sie erscheint NUR angemeldet:
+  im Demomodus wird sie bewusst nicht geladen -- dort gilt weiter der grobe
+  Grundkatalog aus bkp.js mit den Demodaten. FREIWILLIG: fehlt sie,
+  verschwindet nur der Vorlage-Block im Bearbeitungsfenster -- jede andere
+  Stelle muss ohne sie weiterfunktionieren.
+- **Die Vorlage wird beim ANLEGEN gewählt, nicht im Bearbeitungsfenster**
+  (`oeffneVorlagenWahl()`, `#vorlagenOverlay`): "+ Zeile" fragt zuerst "Was
+  soll dazu?" -- Vorlage oder leere Zeile --, danach geht es im Fenster nur
+  noch um die Zahlen. Dort steht bloss noch die Herkunft und ein Knopf
+  "Andere Vorlage". Grund: beides zusammen war zu dicht, und die Auswahl
+  gehört zur Frage "was erfasse ich hier", nicht zu "wie viel davon".
+  Geladen wird der Export deshalb beim Öffnen der AUSWAHL, nicht beim
+  Öffnen des Fensters -- wer nur eine Zahl tippt, zieht keine 6 MB.
+- **Ohne Vorlagen-Datei bleibt "+ Zeile" wie früher**: die Auswahl geht
+  zwar auf (vorher weiss niemand, ob es Vorlagen gibt), schliesst sich aber
+  beim 404 von selbst wieder und legt die Zeile direkt an. Beim WECHSELN
+  einer bestehenden Zeile bleibt stattdessen "Keine Vorlagen vorhanden"
+  stehen -- dort wäre Anlegen keine sinnvolle Antwort.
+- **Ein gescheitertes Laden wird im Fenster GEMELDET** (`preislisteFehler`,
+  mit Knopf "Nochmals versuchen"): ohne das sieht ein Netzfehler genauso
+  aus wie "es gibt keine Vorlagen-Datei", und niemand kommt darauf,
+  es nochmals zu versuchen. Nur der 404 bleibt still (so soll es sein) --
+  er landet aber als `console.info` mit dem erwarteten Pfad.
+- **Der Zustand der Gliederung gehört an den BAUM, nicht nur ins Fenster**
+  (`renderGliederungHinweis()`, `#preislisteHinweis`, November 2026 als
+  Inkonsistenz gemeldet): die Knoten unterhalb der BKP-Nummer sind
+  VIRTUELL und entstehen JE GERÄT aus `_preisliste.json`. Scheitert das
+  Laden, fehlen genau diese Kapitel -- und "lädt noch" / "geladen" /
+  "gescheitert" sahen im Baum identisch aus, gemeldet wurde ein Fehler nur
+  im Vorlagen-Block INNERHALB des Bearbeitungsfensters. Zwei Leute sahen
+  so strukturell verschiedene Bäume, ohne es zu merken ("bei mir sind
+  Positionen aufgetaucht, die mein Kollege nicht hat"). Nachgemessen mit
+  zwei Klienten auf einer Datei: 9 Knoten gegenüber 4. Es ist eine reine
+  ANZEIGE-Sache -- der Klient ohne Gliederung speichert nachweislich ohne
+  Verlust (eigenePositionen, Zeilen und `zeile.vorlage` bleiben). Der 404
+  bleibt still: keine Vorlagen-Datei ist ein gültiger Zustand, dann sehen
+  alle dasselbe. Immer alle 5422 Kapitel in jede Schätzung zu schreiben
+  bleibt verworfen.
+- **Ein Netzfehler wird VON SELBST wiederholt**
+  (`versucheGliederungNochmals()`, aus `liveSchleife()`, höchstens alle
+  `GLIEDERUNG_WIEDER_MS` = 60 s): vorher half nur das nächste ÖFFNEN der
+  Schätzung -- die liegt aber stundenlang offen. Nur bei NETZfehlern
+  (`preislisteWiederholbar`): eine Datei ohne Baum wird durchs Wiederholen
+  nicht besser, und der Export ist 6 MB.
+- **Der Export der Preisliste wird ERST beim Öffnen des Bearbeitungsfensters
+  geholt und NIE im `localStorage` abgelegt**: der echte Export ist rund
+  6 MB (4242 Positionen, 12620 Optionen). Beim Start wäre das bei jedem
+  Aufruf ein unnötiger Download, und im `localStorage` würde er den Platz
+  sprengen, den die Schätzungen selbst fürs Offline-Arbeiten brauchen
+  (`LS_KEYS.cache`). Offline gibt es deshalb keine Vorlagen -- bereits
+  übernommene Optionen stehen in der Schätzung und rechnen weiter. Während
+  des Ladens steht im Fenster ein Hinweis; fertig geladen zieht NUR
+  `#panelVorlage` nach, nicht das ganze Fenster (sonst wäre der Fokus aus
+  dem Beschrieb weg).
+- **Die Gliederung der Preisliste IST der Baum unterhalb der BKP-Nummer**
+  (`preislisteKnoten()`): "211.5 Beton- und Stahlbetonarbeiten" > "Wände" >
+  "Innenwände" > "Wandstärke 18 cm" -- 5422 Knoten, bis acht Ebenen unter
+  der Nummer. Sie sind VIRTUELL: sie stehen in keiner Schätzungsdatei, bis
+  dort etwas erfasst wird (`materialisiereKnoten()` schreibt dann die
+  ganze Kette als eigene Kapitel). Kennung `<eltern>.<lfd>` ab **1000** --
+  von Hand angelegte Unterteilungen zählen ab 10, Gattungen sind .0-.9, so
+  kollidiert nichts (`naechsteUnterteilung()` weiss davon).
+  `alleKnoten()` lässt einen virtuellen Knoten weg, wenn unter demselben
+  Elter schon ein Kapitel mit demselben TITEL steht -- das ist derselbe,
+  nur bereits festgehalten, und behält seine Kennung, auch wenn der Export
+  später umsortiert wird.
+- **Die Suche hat einen DECKEL und eine PAUSE `baukosten/`** (`SUCHE_MAX`
+  200 in `sichtbarDurchSuche()`, `SUCHE_PAUSE` 160 ms in `sucheSpaeter()`,
+  November 2026 als "Suchbefehl laggt beim Eingeben" gemeldet): seit die
+  Gliederung der Preisliste im Baum hängt, trifft ein einzelner Buchstabe
+  fast jeden der rund 6000 Knoten -- gemessen 600 ms je Tastendruck und
+  3 Sekunden für ein getipptes Wort, mit beidem 24 ms bzw. 56 ms. Der
+  DECKEL macht den einzelnen Durchgang schnell (gezählt wird weiter alles,
+  gezeichnet nur die ersten 200 in Baumreihenfolge samt ihren
+  Überkapiteln), die PAUSE spart die unnötigen Durchgänge -- erst beides
+  zusammen tippt sich flüssig, und darum ist die Suche NICHT auf Enter
+  umgestellt worden (der Nutzer wollte das nur als Rückfall). `Enter` ruft
+  `sucheJetzt()` ohne Wartezeit; ein `blur`-Zweig daneben wäre falsch --
+  der Neuaufbau nähme genau die Tabellenzeile weg, auf die gerade geklickt
+  wird. Jede Stelle, die `suche` zurücksetzt, MUSS über `sucheLeeren()`
+  gehen, sonst holt ein noch geplanter Durchgang den eben gelöschten Text
+  zurück. Der Hinweistext neben dem Feld entsteht nur in
+  `renderSucheHinweis()` aus `letzteSuche` (von `renderTabelle()` gefüllt)
+  -- er stand vorher doppelt im Code.
+- **Leere Kapitel der Preisliste starten ZUGEKLAPPT** (`setzeEbene()`): sonst
+  stünden bei "Alles" über sechstausend Zeilen in der Tabelle. Was Zeilen
+  enthält, bleibt offen -- sonst wären die eigenen Erfassungen plötzlich
+  versteckt. Gemessen: 2450 Zeilen und 273 ms bei "Alles".
+- **Eine Position der Preisliste mit GENAU EINER Erfassung ist die Zeile
+  selbst** (`unterpositionHtml(..., stattKnoten)`): ohne das stünde
+  "Wandstärke 18 cm" zweimal untereinander -- einmal als Kapitel, einmal
+  als Zeile darin. Die Zeile übernimmt Einzug und Status-Kästchen des
+  Knotens. Erst ab der ZWEITEN Erfassung ("Innenwände EG" / "OG") kommt die
+  Kapitelzeile zurück, dann gibt es dort wirklich eine Liste. In der
+  Kapitelansicht gilt dasselbe: hineingehen lohnt sich erst ab zwei Zeilen.
+- **"Optionen" heissen in der Oberfläche PREISPOSITIONEN**: um eine
+  18-cm-Betonwand zu erstellen, braucht es Beton, Betonstahl, Schalung,
+  Abschalung -- das sind keine Optionen, sondern die Posten, aus denen sich
+  der Preis zusammensetzt. Der Schlüssel in den Dateien bleibt `optionen`
+  (wie `verifiziert`/"Vieraugenprinzip"), sonst müsste jede bestehende
+  Schätzung umgeschrieben werden.
+- **Ohne Ausmass zählt eine Zeile mit PREISPOSITIONEN nichts**
+  (`ausmassFehlt()`): deren Kennwert ist ein Einheitspreis, ohne Ausmass ist
+  nicht gesagt, wie viel davon gebaut wird -- sonst legte schon das
+  Anklicken einer Position in der Preisliste Geld in die Schätzung, bloss
+  weil dort Häkchen gesetzt sind (genau so gemeldet). Sie zeigt dann "–",
+  trägt `bk-ohne-mass` und steht ausgegraut da; in der Kapitelansicht ist
+  die Position ebenso grau, und eine Kapitelzeile wird erst schwarz, wenn
+  unter ihr wirklich ein Betrag steht (vorher hing das bloss daran, ob eine
+  Zeile existiert). VON HAND erfasste Zeilen bleiben, wie sie waren: dort
+  heisst ein leeres Ausmass weiterhin "einmal" (Pauschale, siehe
+  Dateikopf) -- jede bestehende Schätzung rechnet also unverändert weiter.
+  `refreshSummen()` führt Zelle UND Klasse nach, sonst bliebe die Zeile
+  grau, während jemand das Ausmass tippt.
+- **Ein Klick auf eine POSITION der Preisliste öffnet das Fenster**
+  (`erfassePreislistePosition()`), statt auf- und zuzuklappen: dort wird
+  erfasst. Gibt es noch keine Zeile, entsteht eine mit Einheit, Beschrieb
+  und Optionen der Position (`uebernimmVorlage(..., { verschieben: false })`
+  -- sie steht ja schon am richtigen Platz). Gilt in der Tabelle wie in der
+  Kapitelansicht.
+- **Die Gliederung wird beim ÖFFNEN einer Schätzung geholt** (`oeffne()`),
+  nicht erst beim Erfassen: sie gehört zum Baum. In der LISTE passiert
+  nichts -- wer nur schaut, lädt keine 6 MB.
+- **Die Ordner einer Vorlage werden zu eigenen UNTERKAPITELN**
+  (`kapitelFuerPfad()`, `vorlageOrdner()`): unterhalb der Gattung hört die
+  Norm auf, dort gliedert die Preisliste weiter -- und genauso gliedert die
+  Schätzung. Übernommen wird der Pfad UNTERHALB des passenden BKP-Knotens;
+  die Zeile hängt im tiefsten Ordner, nicht flach unter der Nummer. Gibt es
+  ein Kapitel mit demselben Titel schon, wird es wiederverwendet. Stammt
+  die Vorlage aus einem anderen BKP-Ast, steht ihr GANZER Pfad als
+  Gliederung da -- sonst wüsste niemand, woher sie kommt; in der Auswahl
+  ist sie zusätzlich als "anderer Bereich" angeschrieben.
+  `kapitelFuerPfad()` läuft INNERHALB von `mutate()` und sucht über den
+  TITEL, vergibt eine Nummer nur für ein wirklich neues Kapitel: beide
+  Durchläufe (lokal und auf dem Serverstand) landen so beim selben Kapitel,
+  auch wenn die interne Kennung einmal abweicht -- sichtbar ist sie
+  nirgends (`knotenLabel()`).
+- **Rund 600 der 4242 Position der Preislisteen haben GAR KEINE Optionen**
+  (reine Platzhalter wie "Machbarkeitsstudien"). Eine solche Vorlage setzt
+  den Kennwert NICHT auf 0, sondern lässt ihn stehen und räumt nur die
+  Felder der vorherigen Vorlage weg; in der Liste steht "ohne Preis" statt
+  einer Zahl. Ebenso überschreibt eine leere Einheit der Vorlage keine
+  vorhandene. Beim Übernehmen werden Einheit, Beschrieb und
+  Optionen als KOPIE in die Zeile geschrieben, danach hängt die Schätzung
+  nicht mehr an der Datei. Der passende Knoten wird über die tiefste
+  BKP-Nummer gesucht, die der Baum führt, und von dort über die
+  BEZEICHNUNG weiter (`preislisteKnotenFuer()`) -- unterhalb der Gattung hat
+  die Preisliste Ordner mit denselben Titeln wie der Katalog. Das Suchfeld sucht
+  dagegen im ganzen Baum, bewusst: wer tippt, sucht etwas Bestimmtes.
+- **Die Vorlagenliste ist nach ORDNERN gegliedert und hoch genug**: unter
+  einer Gattung hängen bis zu 145 Positionen in einem Dutzend Ordnern, bis
+  vier Ebenen tief. Flach und in einem 260px-Kasten sah man vier davon --
+  der Rest wirkte schlicht nicht vorhanden (genau so gemeldet). Die Höhe ist
+  deshalb `min(440px, 46vh)`, die Ordnerzeile klebt oben, und die Zahl der
+  Vorlagen steht in der Quellenzeile. Der Deckel `VORLAGEN_MAX` (150) greift
+  praktisch nur beim Suchen über alles.
+- **Preispositionen `baukosten/` sind EINE Liste mit Häkchen** (seit
+  November 2026): eine Zeile je Position, ein `data-opt-wahl` entscheidet,
+  ob sie zählt (`optionZaehlt()` ist nur noch `!!opt.aktiv`). Bis dahin trug
+  jede zusätzlich eine ART (Variante/Bestandteil/Zuschlag) und die Liste war
+  danach in aufklappbare Gruppen geteilt -- man sah nie alle Posten auf
+  einmal, obwohl genau das die Frage ist ("woraus setzt sich der Preis
+  zusammen?"). Das Feld `typ` steht in älteren Dateien noch, wird aber nicht
+  mehr gelesen; `migriere()` hakt einen früheren "bestandteil" an, denn der
+  zählte auch ohne Häkchen. Abgehakte Zeilen bleiben SICHTBAR (Klasse `aus`)
+  samt Betrag -- so sieht man, was eine Zuschaltung kostete. Die Liste ist
+  ein Raster (`.bk-opt-liste > li`, sechs Spalten) und das Fenster dafür
+  860px breit, damit keine Zeile umbricht. Der Kennwert ist die Summe
+  Preis × Menge über alles Angehakte -- und wird NUR nachgeführt, solange
+  `kennwertManuell` falsch ist. Ein von Hand getippter Kennwert setzt das
+  Flag (auch aus der TABELLE, siehe `setzeFeld()`), sonst wäre er beim
+  nächsten Klick auf eine Option wieder weg. Die Option-Felder laufen
+  bewusst NICHT über `setzeFeld()`/`data-feld`, sondern über
+  `data-opt-feld`/`aendereOption()`: sie hängen an keiner Tabellenzeile.
+  `uebernimmOffeneEingabe()` kennt sie trotzdem, sonst ginge ein offenes
+  Preisfeld beim Schliessen verloren.
+- **Das Bearbeitungsfenster ist bewusst knapp gehalten `baukosten/`**: die
+  Preispositionen tragen KEINE Überschrift (die Kopfzeile "Position ·
+  Preis · Menge · Betrag" sagt dasselbe), und der Knopf
+  "Von Hand überschreiben" steht IN der Zeile mit Ausmass/Einheit/Kennwert
+  (`kennwertKnopfHtml()`, viertes Feld im `.bk-panel-dreispalt`). Die
+  früheren Marken "rechnet aus den Preispositionen" / "von Hand gesetzt"
+  sind ersatzlos weg -- grau+schreibgeschützt bzw. gelb umrandet sagt das
+  Feld selbst. Bei "Kosten" steht links neben dem grossen Betrag heller und
+  nicht fett derselbe OHNE MwSt (`panelKostenText()`, `.bk-kosten-netto`);
+  ohne MwSt-Satz entfällt er.
+- **Das Bearbeitungsfenster wird beim Tippen in Preispositionen NICHT neu
+  gebaut** (`aktualisierePanelZahlen()` führt nur Zahlen, Klassen und den
+  Vorlagepreis-Hinweis nach): `renderPanel()` würde den Fokus mitten im
+  Preisfeld wegnehmen. Seit die Liste flach ist, wird sie GAR NICHT mehr neu
+  gezeichnet -- ein Häkchen ändert nichts an der Reihenfolge. Deshalb muss
+  alles, was sich beim Tippen ändern kann, IMMER im Baum stehen und nur
+  ein-/ausgeblendet werden.
+- **Der BKP-Katalog liegt auf NEXTCLOUD, nicht im Repo**: die vollständige
+  Norm SN 506 500:2017 (920 Nummern) ist urheberrechtlich geschützt (CRB)
+  und steht als `_bkp_katalog.json` in `Buero/Admin/App/Baukosten`, neben
+  den Kostenschätzungen. `ladeKatalog()` holt sie nach dem Anmelden und
+  legt sie im `localStorage` ab (Offline). Sie darf NIE ins Repo --
+  `.gitignore` fängt eine Arbeitskopie ab. Format: `{ norm, ..., katalog:
+  [[nr, titel], ...] }`, also dieselbe flache Liste wie `BKP_KATALOG`.
+  Dateien mit `_` am Anfang werden in diesem Ordner nicht als Schätzung
+  aufgelistet (`listFilenames()`), wie `_optionen.json`/`_absender.json` --
+  hier ausserdem `_preisliste.json` und `_praesenz.json`.
+- **`baukosten/bkp.js` ist nur der GRUNDKATALOG** (876 Nummern, Ausgabe
+  2017, aus öffentlichen Quellen zusammengesetzt -- sein Dateikopf sagt
+  woher und was bereinigt wurde). Er gilt im Demomodus (dort bewusst, die
+  Demodaten passen dazu) und beim allerersten Start ohne Netz; dann warnt
+  die Sync-Zeile. Er ist nachweislich ungenauer als die Norm (ihm fehlen
+  57/58/59 und rund 60 Gattungen, dafür hat er die Luzerner 415.1-416.7,
+  die es gar nicht gibt). Änderungen am Katalog gehören auf Nextcloud.
+- **Ohne die Norm wird NICHT migriert** (`katalogIstVollstaendig()`):
+  `migriereAuf2017()` würde sonst Zeilen in eigene Unterkapitel umhängen,
+  bloss weil die Datei gerade fehlt. Sichtbar bleiben sie trotzdem --
+  `unbekannteKnoten()` hängt jede Nummer mit Zeilen in den Baum, notfalls
+  mit Ersatztitel. Dieses Sicherheitsnetz speichert nichts.
+- **Ebene 4, die Gattung** ("211.5 Beton- und Stahlbetonarbeiten"), gehört
+  zum Katalog und ist nicht mehr Büro-Eigenes (seit November 2026, davor
+  lief alles auf der Ausgabe 1991).
+- **Bestehende Schätzungen fängt `migriereAuf2017()` auf** (app.js, läuft
+  aus `migriere()` bei jedem Öffnen, idempotent): Zeilen unter 2017
+  gestrichenen Nummern werden zu eigenen Unterkapiteln mit ihrem alten
+  Titel, eigene Unterteilungen, deren Nummer der Katalog heute selbst führt
+  ("211.1"), rücken auf eine freie Kennung. `BKP_ENTFALLEN_1991` in bkp.js
+  liefert die alten Titel. Nicht erkennbar und deshalb nur in der README
+  dokumentiert: die sechs Nummern mit anderer BEDEUTUNG (113, 245, 248,
+  257, 196/296, 298).
+- **Eigene Unterkapitel `baukosten/` tragen KEINE Nummer**: unterhalb der
+  Gattung hört die Norm auf, dort gliedert das Büro frei ("Wände" >
+  "Innenwände", wie im Printscreen der Preisliste). "+ Unterkapitel" fragt nur
+  nach dem Namen, die Kennung vergibt `naechsteUnterteilung()` -- ab **10**
+  aufwärts, damit sie nie mit einer Gattung (`.0`-`.9`) kollidiert, auch
+  wenn der Katalog wächst. Angezeigt wird sie nirgends: `knotenLabel()` ist
+  die einzige Stelle, die entscheidet, ob eine Nummer vor dem Titel steht
+  (`istEigen()`). Neue Anzeigeorte müssen darüber laufen.
+- **Nummern NICHT lexikografisch vergleichen** (`nummerVergleich()`): der
+  Stamm ist Text ("2" < "21" < "211"), die Abschnitte hinter den Punkten
+  sind ZAHLEN -- sonst landet ".10" vor ".2", und genau dort beginnt die
+  eigene Nummerierung.
+- **Baumtiefe `baukosten/` ist offen**: `knotenEbene()` ist drei Stellen
+  plus eine Ebene je Punkt ("211.5.10" = Ebene 5), `elterNummer()` schneidet
+  entsprechend. "+ Zeile" UND "+ Unterkapitel" gibt es auf JEDER Ebene ab
+  der dreistelligen Position -- in der Tabelle wie in der Kapitelansicht
+  (`kapitelAktionen()`); ein Knoten darf eigene Zeilen und Unterkapitel
+  gleichzeitig haben. Ein neues Unterkapitel entsteht OHNE erste Zeile (nur
+  Gliederung), Löschen nimmt alles darunter mit. Die Einrückung in der
+  Tabelle setzt app.js als Stil statt über feste `bk-indent-*`-Klassen (ab
+  Ebene 6 gedeckelt, sonst läuft die 112px-Spalte über). Nichts darf wieder
+  gegen eine feste maximale Ebene programmiert werden.
+- **Ebenen-Umschalter `baukosten/` ist 1/2/3/4/Alles**, wobei "Alles" den
+  Wert **9** trägt (nicht 4): 4 ist die tiefste Ebene des Katalogs, 9 heisst
+  "auch die eigenen Unterkapitel".
+- **Druck `baukosten/` unterscheidet nach `eigenstaendig()`**, nicht nach
+  Ebene: Katalogknoten (inkl. Gattung) werden immer eigenständig gedruckt,
+  eigene Unterkapitel nur mit der Option. `zeilenDavon()` zieht deshalb nur
+  die Zeilen von Nachfahren hoch, die NICHT selber gedruckt werden -- sonst
+  stünde dieselbe Zeile zweimal da.
+- **Keine Spaltentitel am Bildschirm `baukosten/`**: die Breiten tragen
+  `<col>`-Elemente (`#bkCols`), und die Tabelle braucht dafür zwingend
+  `table-layout: fixed` -- ohne Kopfzeile sind `<col>`-Breiten sonst nur
+  Vorschläge und die `colspan`-Gruppenzeilen ziehen die Spalten krumm.
+  Was in ein Feld gehört, steht als Platzhalter darin (`label` in
+  `spalten()` ist der Platzhaltertext). Der AUSDRUCK behält seine Titel.
+  Achtung bei neuen Zellen: `css/style.css` setzt `td { white-space:
+  nowrap }` -- Text, der umbrechen soll, braucht `white-space: normal`
+  (siehe `.bk-bem-zusammen`).
+- **Layout-Ausnahme `baukosten/`**: als einziges Modul bewusst NICHT im
+  Karten-Layout der übrigen Apps, sondern Kennzahlen oben + dichte Tabelle
+  (nur feine horizontale Trennlinien) + einblendbares Detailfenster rechts
+  — eine Kostenschätzung ist eine sehr lange, zahlenlastige Liste. Die
+  SCHRIFTEN bleiben die gemeinsamen aus `css/style.css`, die Farben
+  stammen aus derselben Palette, werden hier aber kräftiger eingesetzt
+  (Akzentblau für Hauptgruppen, weisse Eingabefelder) — bei 500+ Zeilen
+  gibt durchgehendes Beige zu wenig Struktur. Dort scrollt die SEITE
+  (nicht ein innerer Container): Seitenkopf + Sync-Zeile scrollen weg,
+  der Block darunter klebt oben; seine gemessene Höhe steht in der
+  CSS-Variable `--bk-sticky-h`, an der die Spaltentitel einrasten.
+- **Druckansicht `baukosten/`**: wird als eigene Tabelle nach `#printView`
+  gerendert statt die Bildschirmansicht zu drucken — die Druckregeln (alle
+  Hauptgruppen, aber nur verwendete Positionen; Unterpositionen
+  zusammengefasst) sind bewusst unabhängig von der eingestellten Ansicht.
+  `druckSeite(opt, modul)` rendert eine Seite: ohne Modul die ganze
+  Schätzung, mit Modul dieselbe Tabelle nur mit dessen Zeilen (Option "Je
+  Modul eine eigene Seite"). Der Filter läuft über `summenMit()` und
+  `verwendeteKnoten(filter)` — keine zweite Rendering-Logik.
+- **Prozent-Zeilen `baukosten/`**: eine Unterposition kann statt
+  "Ausmass × Kennwert" ein Prozentsatz der Baukosten sein (fürs
+  Architektenhonorar). Es gibt bewusst nur EINE Bemessungsgrundlage
+  (`BASIS_ART`): BKP 1–9 ohne die Honorargruppen x9x. Prozent-Zeilen zählen
+  NIE in ihre eigene Grundlage — BKP 291 liegt selbst in Hauptgruppe 2,
+  sonst gäbe es einen Zirkelschluss (`basisBetrag()`). Ebenfalls draussen:
+  Hauptgruppe 0.
+- **MwSt UND Rundung `baukosten/` sitzen an GENAU einer Stelle**
+  (`zeilenKosten()`): Kennwerte werden exklusive erfasst, die Kostenspalte
+  und alle Summen zeigen inklusive und auf 100 Fr. gerundet. Alles darunter
+  (`einfacheKosten`, `zeilenNetto`, `basisBetrag`) rechnet netto und
+  ungerundet, alles darüber ist inklusive und gerundet. Der Satz steht
+  pro Schätzung in den Kopfdaten (`data.mwst`, neue Schätzungen 8.1);
+  Dateien ohne das Feld bekommen 0, weil dort die Kennwerte noch inklusive
+  erfasst waren.
+- **JEDE POSITION wird auf 100 Fr. gerundet** (`aufHundert()`, November
+  2026): eine Kostenschätzung ist nie frankengenau, "CHF 616" täuscht eine
+  Genauigkeit vor, die es nicht gibt. Gerundet wird der Betrag INKLUSIVE
+  MwSt -- genau die Zahl der Kostenspalte --, damit sind auch jede
+  Gruppensumme, die Modulsummen, das Gesamttotal und der Ausdruck
+  Vielfache von 100 und das Total ist exakt die Summe der angezeigten
+  Zeilen. Die Bandbreiten-Kachel rundet ebenfalls (sonst stünde "219'075"
+  neben lauter Hunderterzahlen). Eine Zeile unter 50 Fr. wird damit zu 0
+  und zeigt eine leere Kostenzelle -- ausdrücklich so gewünscht, solche
+  Positionen gibt es in einer Baukostenschätzung nicht. Neue Anzeigestellen
+  MÜSSEN über `zeilenKosten()` laufen, sonst stehen gerundete und
+  ungerundete Zahlen nebeneinander.
+- **Zeilen aus der Preisliste werden NICHT gelöscht `baukosten/`**
+  (`ausVorlage()`, November 2026): kein "Zeile löschen" im
+  Bearbeitungsfenster und kein × in der Tabellenzeile; `loescheZeile()`
+  hat denselben Riegel, damit kein anderer Weg daran vorbeiführt.
+  Stattdessen "Vorlage lösen" (`loeseVorlage()`): das entfernt NUR
+  `zeile.vorlage`, Beschrieb/Einheit/Preispositionen bleiben stehen, und
+  danach ist es eine Zeile von Hand wie jede andere. Ohne diesen Ausweg
+  wäre ein Fehlklick auf eine Position der Preisliste für immer in der
+  Datei -- `erfassePreislistePosition()` legt mit EINEM Klick eine Zeile
+  an.
+- **Dasselbe Feld an zwei Orten braucht ZWEI Attribute `baukosten/`**
+  (`modulSelectHtml(zeile, klasse, imPanel)`, November 2026 als Bug
+  gemeldet): die Tabelle liest ihre Felder über `data-feld` plus die
+  umgebende `tr.bk-sub` (`onBodyChange()`), das Bearbeitungsfenster über
+  `data-panel-feld` (`onPanelChange()`) -- dort gibt es keine Zeile darum
+  herum. Das Modul-Dropdown trug an BEIDEN Orten `data-feld`; im Fenster
+  fiel die Auswahl damit durch beide Wege, auch durch
+  `uebernimmOffeneEingabe()` (findet ohne `tr.bk-sub` kein Ziel), und war
+  beim nächsten `renderPanel()` wieder auf "–". Jedes neue Feld, das in
+  beiden Ansichten steht, muss das Attribut vom Ort abhängig setzen.
+- **Module `baukosten/` werden separat ausgewiesen**: ein Modul ist ein
+  separat zu ENTSCHEIDENDER Teilbereich ("Küche ersetzen"), nicht eine
+  Aufteilung der ganzen Schätzung -- der Hauptteil der Kosten trägt kein
+  Modul. Unter der Tabelle steht deshalb das Total der Positionen OHNE
+  Modul, darunter je Modul eine Zeile, zuletzt das Gesamttotal; die
+  Kennzahl-Kacheln stehen in derselben Reihenfolge. Die Beträge im Baum (Positions- und
+  Gruppenzeilen) bleiben dagegen vollständig — die Aufteilung passiert nur
+  im Fuss, in den Kacheln und in den optionalen Modulspalten. Die frühere
+  Unterscheidung "Im Total"/"Zusätzlich" samt violettem "+" ist entfernt;
+  alle Module sind gleich.
