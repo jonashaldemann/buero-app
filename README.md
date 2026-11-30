@@ -2381,10 +2381,49 @@ Gedacht für Teilbereiche, über die separat entschieden oder abgerechnet wird
 (eine Modulseite *ist* schon die Aufteilung), und Module ohne eine einzige
 Zeile bekommen kein Blatt (`druckSeite()` in `baukosten/app.js`).
 
-Querformat A4, mit Titel, Projekt, Genauigkeit, Kostenstand, dem MwSt-Hinweis
-und den "Grundlagen" aus den Kopfdaten als Kopfblock. Die Modulseiten tragen
-denselben Kopf mit dem Zusatz "— Modul Dach" (ohne die "Grundlagen", die
-stehen einmal auf der Gesamtschätzung).
+#### Wie der Ausdruck aussieht
+
+**Schwarz/Weiss und Graustufen** — kein Akzentblau, kein Beige. Und **eine
+einzige Schriftgrösse** (8.6pt) für alles: Spaltentitel, Tabelle, Totalzeile,
+Fusszeile. Unterschieden wird nur über Nudica Light, Nudica Medium und Grau.
+Einzige Ausnahme sind Titel und Gesamtpreis zuoberst (Medium, 15pt). Eine
+Kostenschätzung geht an die Bauherrschaft: dort soll nichts bunt sein und
+nichts wichtiger aussehen, als es ist.
+
+**Ausmass, Einheit und Kennwert erscheinen NIE** — auch nicht bei
+"Unterpositionen einzeln". Je Zeile steht nur der Betrag. Die Kennwerte sind
+Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
+
+- **Kopf**: links der Titel, rechts `CHF <Gesamttotal>`; darunter grau links
+  "Genauigkeit ±25% · 027 – Dachausbau Lindenweg · Kostenstand Oktober 2026",
+  rechts "Bandbreite 219'100 – 365'100" (dieselbe Rechnung wie die Kachel).
+  Dann eine 1.2pt-Linie und die "Grundlagen" aus den Kopfdaten. Genauigkeit
+  und MwSt-Satz stehen je **genau einmal** auf der Seite.
+- **Format**: hochkant — ausser die Bemerkungsspalte ist an **oder** es
+  stehen mehr als zwei Modulspalten. Dann quer. Die Modulseiten folgen dem
+  Format der Gesamtseite.
+- **Spalten**: `BKP | Bezeichnung | [Bemerkungen] | [ohne Modul | je Modul] |
+  Total`. Mit Modulspalten kommt **immer zuerst** die Spalte "ohne Modul"
+  (ohne Spaltentitel), dann je Modul eine. So rechnet jede Zeile von links
+  nach rechts auf — auch die Totalzeile (235'700 + 28'300 + 28'100 =
+  292'100).
+- **Hauptgruppen** stehen auf grauem Band, mit ihrem Anteil am Gesamttotal in
+  Prozent dahinter. Eine **leere** Hauptgruppe steht grau, ohne Band, mit "–"
+  als Total: sie gehört zur Gliederung, hat aber nichts zu sagen.
+  Zweistellige Gruppen sind Medium, drei- und vierstellige Light. Eigene
+  Unterkapitel stehen ohne Nummer und leicht eingerückt.
+- **Zeilenhöhe nach Tiefe**: bei 1-stellig ×1.9, bei 2-stellig ×1.25 — eine
+  Seite mit elf Hauptgruppen soll ruhig gefüllt sein und nicht oben kleben.
+- **Fusszeile** über die `@page`-Randfelder: links Projekt und Titel, rechts
+  "Seite x / y". **Chrome druckt sie, Safari nicht** — WebKit verwirft die
+  Randfelder. In Safari fehlt die Fusszeile also; der Ausdruck ist sonst
+  identisch.
+- Die frühere Aufstellung "Total ohne Module / Modul … / Total" unter der
+  Tabelle entfällt — das steht jetzt in der Totalzeile.
+
+Die Modulseiten tragen denselben Kopf mit dem Zusatz "— Modul Dach", ihr
+eigenes Total und ihre eigene Bandbreite (ohne die "Grundlagen", die stehen
+einmal auf der Gesamtschätzung).
 
 ### Kopfdaten und Varianten
 

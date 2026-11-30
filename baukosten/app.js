@@ -5045,15 +5045,18 @@ function starteDruck() {
 
 // Baut eine EIGENE Tabelle für den Ausdruck statt die Bildschirmansicht zu
 // drucken. Nur so lassen sich die Druckregeln unabhängig von der gerade
-// eingestellten Ansicht umsetzen: alle Hauptgruppen (auch leere), aber nur
-// die verwendeten Positionen -- und die Unterpositionen wahlweise einzeln
-// oder zu einem Beschrieb zusammengefasst (wie es in der alten Excel die
-// TEXTJOIN-Formel in der Positionszeile tat).
+// eingestellten Ansicht umsetzen.
 //
-// druckSeite() rendert eine solche Seite. Ohne Modul ist das die ganze
-// Schätzung; mit Modul dieselbe Tabelle, aber nur mit dessen Zeilen und
-// dessen Summen -- eine vollwertige, für sich lesbare Berechnung des
-// Teilbereichs (Option "Je Modul eine eigene Seite").
+// Der Ausdruck ist SCHWARZ/WEISS und kennt eine einzige Schriftgrösse
+// (siehe @media print): er geht an die Bauherrschaft, nicht ans Büro.
+// Und er zeigt NIE Ausmass, Einheit oder Kennwert -- je Zeile nur den
+// Betrag. Die Kennwerte sind Arbeitsmaterial des Büros und gehen niemanden
+// sonst etwas an; das gilt auch bei "Unterpositionen einzeln".
+//
+// druckSeite() rendert eine Seite. Ohne Modul ist das die ganze Schätzung;
+// mit Modul dieselbe Tabelle, aber nur mit dessen Zeilen und dessen Summen
+// -- eine vollwertige, für sich lesbare Berechnung des Teilbereichs.
+
 // WELCHE Knoten gedruckt werden und was auf ihrer Zeile landet -- einmal
 // definiert, benutzt vom Ausdruck UND vom Fusstext des Druckfensters
 // ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich auseinander.
@@ -5067,7 +5070,7 @@ function druckKnoten(opt, filter) {
   const eigenstaendig = (nr) => istEigen(nr) || katalogStufe(nr) <= opt.tiefe;
   // Was auf der Zeile eines Knotens erscheint: seine eigenen Zeilen plus
   // die aller Nachfahren, die NICHT selber gedruckt werden -- sonst stünde
-  // dieselbe Zeile zweimal da. Geprüft wird über vorfahren(), nicht über
+  // dieselbe Zeile zweimal da. Geprüft wird über `vorfahren()`, nicht über
   // den Nummern-Anfang: seit der Tiefe kann auch ein Knoten OHNE Punkt
   // eingerechnet werden ("211" in "21"), und "211".startsWith("21.") ist
   // falsch.
@@ -5084,146 +5087,201 @@ function druckKnoten(opt, filter) {
   return { verwendet, eigenstaendig, zeilenDavon, knoten };
 }
 
+// Je Knoten die Summe seiner Zeilen pro MODUL -- aufsummiert über den
+// ganzen Ast, genau wie summenMit() es für die Gesamtsumme tut. Damit
+// rechnet jede Zeile des Ausdrucks von links nach rechts auf:
+// ohne Modul + Module = Total.
+function modulAnteileJeKnoten(mods, filter) {
+  const map = {};
+  const leer = () => {
+    const o = {};
+    mods.forEach((m) => (o[m.id] = 0));
+    return o;
+  };
+  Object.keys(offen.positionen || {}).forEach((nr) => {
+    const anteil = leer();
+    let hat = false;
+    zeilenVon(nr).forEach((z) => {
+      if (!filter(z) || !z.modul || anteil[z.modul] === undefined) return;
+      anteil[z.modul] += zeilenKosten(z);
+      hat = true;
+    });
+    if (!hat) return;
+    [nr, ...vorfahren(nr)].forEach((ziel) => {
+      if (!map[ziel]) map[ziel] = leer();
+      mods.forEach((m) => (map[ziel][m.id] += anteil[m.id]));
+    });
+  });
+  return map;
+}
+
+// Quer oder hoch? Hochkant ist der Normalfall; erst die Bemerkungsspalte
+// oder mehr als zwei Modulspalten sprengen die Breite.
+function druckQuer(opt) {
+  return !!opt.bemerkungExtern || (!!opt.modulSpalten && module_().length > 2);
+}
+
 function druckSeite(opt, modul) {
   const filter = modul ? (z) => z.modul === modul.id : () => true;
   const { summen, gesamt } = summenMit(filter);
-  const { verwendet, zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
-  // Modulspalten ergeben nur auf der Gesamtseite Sinn -- eine Modulseite
-  // IST schon die Aufteilung.
+  const { zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
+  // Modulspalten nur auf der Gesamtseite -- eine Modulseite IST schon die
+  // Aufteilung.
   const mods = !modul && opt.modulSpalten ? module_() : [];
-  const betragZelle = (summe) => (summe ? franken(summe) : "");
+  const anteile = mods.length ? modulAnteileJeKnoten(mods, filter) : {};
+  const anteilVon = (nr) => anteile[nr] || {};
 
-  const kopf = [
-    `<th>BKP</th>`,
-    `<th>Bezeichnung</th>`,
-    `<th class="r">Ausmass</th>`,
-    `<th>Einheit</th>`,
-    `<th class="r">${mwstSatz() ? "Kennwert exkl." : "Kennwert"}</th>`,
-    `<th class="r">${mwstSatz() ? "Kosten inkl." : "Kosten"}</th>`,
-    ...mods.map((m) => `<th class="r">${escapeHtml(m.name)}</th>`),
-    ...(opt.bemerkungExtern ? ["<th>Bemerkungen</th>"] : [])
-  ];
-  // Pro Modul die Teilsumme eines Knotens -- für die Modul-Spalten auf den
-  // Gruppen- und Positionszeilen.
-  function modulAnteile(nrPrefix) {
-    const anteile = {};
-    mods.forEach((m) => {
-      anteile[m.id] = 0;
-    });
-    Object.keys(offen.positionen || {}).forEach((nr) => {
-      if (!nr.startsWith(nrPrefix)) return;
-      zeilenVon(nr).forEach((z) => {
-        if (z.modul && anteile[z.modul] !== undefined) anteile[z.modul] += zeilenKosten(z);
-      });
-    });
-    return anteile;
-  }
-  function modulZellen(anteile) {
-    return mods.map((m) => `<td class="r">${anteile[m.id] ? franken(anteile[m.id]) : ""}</td>`).join("");
-  }
+  // BLATT heisst: unter diesem Knoten wird kein KATALOG-Knoten mehr
+  // gedruckt. Nur dort stehen die Bemerkungen -- auf einer Gruppenzeile
+  // stünde derselbe Text ein zweites Mal. Eigene Unterkapitel zählen hier
+  // nicht als Nachfahre: ihre Zeilen stecken nicht in `zeilenDavon()` des
+  // Elterns, also gibt es auch nichts doppelt.
+  const gedruckt = new Set(druckbar.map((k) => k.nr));
+  const keinBlatt = new Set();
+  druckbar.forEach((k) => {
+    if (istEigen(k.nr)) return;
+    const elter = vorfahren(k.nr).find((v) => gedruckt.has(v));
+    if (elter) keinBlatt.add(elter);
+  });
+
+  const geld = (n) => (n ? franken(n) : "");
+  // Mit Modulspalten kommt IMMER ZUERST "ohne Modul" (ohne Spaltentitel),
+  // dann je Modul eine Spalte, dann das Total.
+  const zahlen = (summe, teil, leer) =>
+    (mods.length
+      ? `<td class="r pr-geld">${
+          leer ? "" : geld(summe - mods.reduce((s, m) => s + (teil[m.id] || 0), 0))
+        }</td>` + mods.map((m) => `<td class="r pr-geld">${geld(teil[m.id] || 0)}</td>`).join("")
+      : "") + `<td class="r pr-geld">${leer ? "–" : geld(summe)}</td>`;
+
+  const kopf =
+    `<th class="pr-nr">BKP</th><th>Bezeichnung</th>` +
+    (opt.bemerkungExtern ? `<th style="width:30%">Bemerkungen</th>` : "") +
+    (mods.length
+      ? `<th class="r"></th>` + mods.map((m) => `<th class="r">${escapeHtml(m.name)}</th>`).join("")
+      : "") +
+    `<th class="r">Total</th>`;
 
   let zeilen = "";
   druckbar.forEach((k) => {
     const e = knotenEbene(k.nr);
+    const eigen = istEigen(k.nr);
     const summe = summen[k.nr] || 0;
-    const istVerwendet = verwendet.has(k.nr);
-    const leerKlasse = istVerwendet ? "" : " pr-leer";
-    // Gattungen und eigene Unterkapitel rücken ein, sonst sähen sie aus
-    // wie die dreistellige Position darüber.
-    const einzug = e > 3 ? ` style="padding-left:${(e - 3) * 10}px"` : "";
-    if (e < 3) {
-      zeilen += `<tr class="pr-l${e}${leerKlasse}">
-        <td>${k.eigen ? "" : escapeHtml(k.nr)}</td>
-        <td>${escapeHtml(k.titel)}</td>
-        <td colspan="3"></td>
-        <td class="r">${betragZelle(summe)}</td>
-        ${mods.length ? modulZellen(modulAnteile(k.nr)) : ""}
-        ${opt.bemerkungExtern ? "<td></td>" : ""}
-      </tr>`;
-      return;
-    }
+    const leer = !summe && !eigen;
+    const hg = e === 1 && !eigen;
+    const klasse = hg ? `pr-hg${leer ? " pr-leer" : ""}` : e === 2 && !eigen ? "pr-g2" : "";
+    // Anteil am Gesamttotal, nur auf der Hauptgruppe -- die Frage "wo
+    // steckt das Geld?" beantwortet sich damit auf einen Blick.
+    const anteilText =
+      hg && summe && gesamt
+        ? `<span class="pr-anteil">${Math.round((summe / gesamt) * 100)}%</span>`
+        : "";
+    const eigeneZeilen = zeilenDavon(k.nr);
+    const zeigtBemerkung = (!keinBlatt.has(k.nr) && e >= 3) || eigen;
+    const bemerkung =
+      opt.bemerkungExtern && zeigtBemerkung && !opt.unterpositionen
+        ? eigeneZeilen.map((z) => (z.extern || "").trim()).filter(Boolean).join(" · ")
+        : "";
 
-    // Position, Gattung bzw. ein separat ausgewiesenes eigenes Unterkapitel
-    const posZeilen = zeilenDavon(k.nr);
-    if (opt.unterpositionen && posZeilen.length) {
-      zeilen += `<tr class="pr-pos">
-        <td${einzug}>${k.eigen ? "" : escapeHtml(k.nr)}</td>
-        <td>${escapeHtml(k.titel)}</td>
-        <td colspan="3"></td>
-        <td class="r">${betragZelle(summe)}</td>
-        ${mods.length ? modulZellen(modulAnteile(k.nr)) : ""}
-        ${opt.bemerkungExtern ? "<td></td>" : ""}
-      </tr>`;
-      posZeilen.forEach((z) => {
-        const anteile = {};
-        mods.forEach((m) => {
-          anteile[m.id] = z.modul === m.id ? zeilenKosten(z) : 0;
-        });
-        zeilen += `<tr class="pr-sub">
-          <td></td>
-          <td>${escapeHtml(z.beschrieb || "")}</td>
-          <td class="r">${zahl(rechne(z.ausmass))}${!z.basis && istRechnung(z.ausmass) ? `<div class="pr-formel">${escapeHtml(z.ausmass)}</div>` : ""}</td>
-          <td>${z.basis ? "%" : escapeHtml(z.einheit || "")}</td>
-          <td class="r">${z.basis ? franken(basisBetrag()) : zahl(rechne(z.kennwert))}</td>
-          <td class="r">${zeilenKosten(z) ? franken(zeilenKosten(z)) : ""}</td>
-          ${mods.length ? modulZellen(anteile) : ""}
-          ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(z.extern || "")}</td>` : ""}
-        </tr>`;
-      });
-      return;
-    }
-
-    // Zusammengefasst: ein Beschrieb aus allen Unterpositionen, wie es in
-    // der Excel die TEXTJOIN-Formel tat. Einheit/Ausmass/Kennwert bleiben
-    // leer, sobald mehr als eine Unterposition dahintersteckt -- eine Summe
-    // aus "m²" und "Stk" wäre schlicht falsch.
-    const beschriebe = posZeilen.map((z) => (z.beschrieb || "").trim()).filter(Boolean);
-    const einzeln = posZeilen.length === 1 ? posZeilen[0] : null;
-    const bemerkungen = posZeilen.map((z) => (z.extern || "").trim()).filter(Boolean);
-    // Trennzeichen wie am Bildschirm (bemerkungenZusammen()).
-    zeilen += `<tr class="pr-pos${leerKlasse}">
-      <td${einzug}>${k.eigen ? "" : escapeHtml(k.nr)}</td>
-      <td>${escapeHtml(k.titel)}${beschriebe.length ? `<div class="pr-formel">${escapeHtml(beschriebe.join("; "))}</div>` : ""}</td>
-      <td class="r">${einzeln ? zahl(rechne(einzeln.ausmass)) : ""}</td>
-      <td>${einzeln ? (einzeln.basis ? "%" : escapeHtml(einzeln.einheit || "")) : ""}</td>
-      <td class="r">${einzeln ? (einzeln.basis ? franken(basisBetrag()) : zahl(rechne(einzeln.kennwert))) : ""}</td>
-      <td class="r">${betragZelle(summe)}</td>
-      ${mods.length ? modulZellen(modulAnteile(k.nr)) : ""}
-      ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(bemerkungen.join(", "))}</td>` : ""}
+    zeilen += `<tr class="${klasse}">
+      <td class="pr-nr">${eigen ? "" : escapeHtml(k.nr)}</td>
+      <td style="padding-left:${eigen ? 14 : 5}pt">${escapeHtml(k.titel)}${anteilText}</td>
+      ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(bemerkung)}</td>` : ""}
+      ${zahlen(summe, anteilVon(k.nr), leer)}
     </tr>`;
+
+    if (!opt.unterpositionen) return;
+    eigeneZeilen.forEach((z) => {
+      const kosten = zeilenKosten(z);
+      const teil = {};
+      mods.forEach((m) => (teil[m.id] = z.modul === m.id ? kosten : 0));
+      zeilen += `<tr class="pr-up">
+        <td></td>
+        <td style="padding-left:14pt">${escapeHtml(z.beschrieb || "")}</td>
+        ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(z.extern || "")}</td>` : ""}
+        ${zahlen(kosten, teil, false)}
+      </tr>`;
+    });
   });
 
-  const gesamtModule = mods.length ? modulZellen(modulAnteile("")) : "";
-  zeilen += `<tr class="pr-gesamt">
+  // Die Totalzeile trägt die Aufteilung -- die frühere Aufstellung
+  // ("Total ohne Module / Modul … / Total") unter der Tabelle entfällt
+  // damit, sie sagte dasselbe ein zweites Mal.
+  const gesamtTeil = {};
+  mods.forEach((m) => {
+    gesamtTeil[m.id] = mods.length ? modulGesamt(m.id, filter) : 0;
+  });
+  zeilen += `<tr class="pr-tot">
     <td></td>
     <td>${escapeHtml(modul ? `Total Modul ${modul.name}` : totalBeschriftung())}</td>
-    <td colspan="3"></td>
-    <td class="r">CHF ${franken(gesamt)}</td>
-    ${gesamtModule}
     ${opt.bemerkungExtern ? "<td></td>" : ""}
+    ${
+      mods.length
+        ? `<td class="r">${geld(gesamt - mods.reduce((s, m) => s + gesamtTeil[m.id], 0))}</td>` +
+          mods.map((m) => `<td class="r">${geld(gesamtTeil[m.id])}</td>`).join("")
+        : ""
+    }
+    <td class="r">CHF ${franken(gesamt)}</td>
   </tr>`;
 
-  const meta = [
+  // Kopf: Titel und Gesamtpreis gross, darunter grau die Einordnung.
+  // "Kostenschätzung", die Genauigkeit und der MwSt-Satz stehen je GENAU
+  // EINMAL auf der Seite -- kein zusätzliches Label über dem Preis.
+  const prozent = genauigkeitProzent();
+  const bandbreite =
+    prozent !== null && gesamt
+      ? `Bandbreite ${franken(aufHundert(gesamt * (1 - prozent / 100)))} – ${franken(
+          aufHundert(gesamt * (1 + prozent / 100))
+        )}`
+      : "";
+  const einordnung = [
+    offen.genauigkeit ? `Genauigkeit ${offen.genauigkeit}` : "",
     projektLabel(offen),
-    offen.genauigkeit,
-    offen.kostenstand ? `Kostenstand ${offen.kostenstand}` : "",
-    mwstSatz() ? `Kosten inkl. ${zahl(mwstSatz())}% MwSt` : "Kosten exkl. MwSt"
+    offen.kostenstand ? `Kostenstand ${offen.kostenstand}` : ""
   ]
     .filter(Boolean)
     .join(" · ");
 
   return `<section class="pr-seite">
     <div class="pr-kopf">
-      <h2>${escapeHtml(offen.titel || "")}${modul ? ` — Modul ${escapeHtml(modul.name)}` : ""}</h2>
-      <div class="pr-meta">${escapeHtml(meta)}</div>
-      ${offen.grundlagen && !modul ? `<div class="pr-grundlagen">${escapeHtml(offen.grundlagen)}</div>` : ""}
+      <div class="pr-kopf-gross">
+        <span>${escapeHtml(offen.titel || "")}${
+          modul ? ` — Modul ${escapeHtml(modul.name)}` : ""
+        }</span>
+        <span class="r">CHF ${franken(gesamt)}</span>
+      </div>
+      <div class="pr-kopf-klein"><span>${escapeHtml(einordnung)}</span><span>${escapeHtml(
+        bandbreite
+      )}</span></div>
     </div>
-    <table class="pr-table">
-      <thead><tr>${kopf.join("")}</tr></thead>
+    ${
+      offen.grundlagen && !modul
+        ? `<div class="pr-grundlagen" style="max-width:${druckQuer(opt) ? 70 : 100}%">${escapeHtml(
+            offen.grundlagen
+          )}</div>`
+        : ""
+    }
+    <table class="pr-table" style="--s:${DRUCK_ZEILENHOEHE[opt.tiefe] || 1}">
+      <thead><tr>${kopf}</tr></thead>
       <tbody>${zeilen}</tbody>
     </table>
   </section>`;
 }
+
+// Die Summe eines Moduls über die ganze Schätzung -- für die Totalzeile.
+function modulGesamt(modulId, filter) {
+  let summe = 0;
+  Object.keys(offen.positionen || {}).forEach((nr) => {
+    zeilenVon(nr).forEach((z) => {
+      if (z.modul === modulId && filter(z)) summe += zeilenKosten(z);
+    });
+  });
+  return summe;
+}
+
+// Je flacher die Gliederung, desto höher die Zeilen: eine Seite mit elf
+// Hauptgruppen soll ruhig gefüllt sein und nicht oben kleben.
+const DRUCK_ZEILENHOEHE = { 1: 1.9, 2: 1.25, 3: 1, 4: 1 };
 
 function renderDruck(opt) {
   const seiten = [druckSeite(opt, null)];
@@ -5235,8 +5293,29 @@ function renderDruck(opt) {
       .filter((m) => summen[m.id])
       .forEach((m) => seiten.push(druckSeite(opt, m)));
   }
-  document.getElementById("printView").innerHTML = seiten.join("");
+  // Seitenformat und Fusszeile gehören zum gerechneten Ausdruck, nicht in
+  // die feste Regel: ob hoch oder quer hängt von den Optionen ab. Die
+  // Fusszeile läuft über die @page-Randfelder -- Chromium kann sie und
+  // zählt `counter(pages)` richtig.
+  const quer = druckQuer(opt);
+  const fuss = [projektLabel(offen), offen.titel].filter(Boolean).join(" · ");
+  const stil = `@page {
+      size: A4 ${quer ? "landscape" : "portrait"};
+      margin: ${quer ? "13mm 15mm 15mm 15mm" : "15mm 14mm 16mm 18mm"};
+      @bottom-left { content: "${cssText(fuss)}"; font-family: ${CSS_FONT_LIGHT}; font-size: 8.6pt; color: #8c8c8c; }
+      @bottom-right { content: "Seite " counter(page) " / " counter(pages); font-family: ${CSS_FONT_LIGHT}; font-size: 8.6pt; color: #8c8c8c; }
+    }`;
+  document.getElementById("printView").innerHTML =
+    `<style>${stil}</style>` + seiten.join("");
 }
+
+// Ein Text als CSS-String-Literal: in `content:` darf weder ein
+// Anführungszeichen noch ein Backslash roh stehen, und ein Projektname
+// kann beides enthalten.
+function cssText(text) {
+  return String(text || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+const CSS_FONT_LIGHT = '"Nudica-Light", system-ui, sans-serif';
 
 // ---------- Init ----------
 

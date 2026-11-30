@@ -637,6 +637,50 @@ in die Root-Datei.
   (nicht ein innerer Container): Seitenkopf + Sync-Zeile scrollen weg,
   der Block darunter klebt oben; seine gemessene Höhe steht in der
   CSS-Variable `--bk-sticky-h`, an der die Spaltentitel einrasten.
+- **Der Ausdruck ist SCHWARZ/WEISS und kennt EINE Schriftgrösse** (8.6pt,
+  `@media print` in `baukosten/index.html`, November 2026): unterschieden
+  wird nur über Light/Medium und Grau, einzige Ausnahme sind Titel und
+  Gesamtpreis (15pt). Er geht an die Bauherrschaft, nicht ans Büro.
+- **Ausmass, Einheit und Kennwert kommen NIE in den Ausdruck** -- auch
+  nicht bei "Unterpositionen einzeln". Je Zeile nur `zeilenKosten()`. Die
+  Kennwerte sind Arbeitsmaterial des Büros; wer eine Spalte dazunimmt,
+  bricht diese Zusage. Der Test prüft das ZEILENWEISE (Ausmass/Einheit/
+  Kennwert der Zeile dürfen in ihren Zellen nicht vorkommen) -- über den
+  ganzen Seitentext zu suchen taugt nicht, ein Kennwert kann zufällig wie
+  der Betrag einer anderen Zeile aussehen.
+- **Seitenformat und Fusszeile setzt `renderDruck()`** in ein eigenes
+  `<style>` in `#printView`, NICHT die feste Regel in `index.html`: ob hoch
+  oder quer hängt von den Optionen ab (`druckQuer()`: Bemerkungsspalte ODER
+  mehr als zwei Modulspalten). Deshalb steht im `@media print`-Block
+  bewusst KEIN `@page` -- sonst gewänne die feste Regel.
+  Die Fusszeile läuft über die `@page`-Randfelder (`@bottom-left` /
+  `@bottom-right` mit `counter(page)`): **Chromium kann sie, WebKit
+  verwirft sie** (nachgemessen über `cssRules`). In Safari fehlt die
+  Fusszeile deshalb ersatzlos -- der Ausdruck ist sonst identisch, und das
+  ist besser als eine zweite, selbstgebaute Fusszeile, die bei jedem
+  Seitenumbruch an der falschen Stelle stünde.
+- **`html` trägt den beigen Hintergrund, nicht nur `body`** (`html, body`
+  in `css/style.css`): der Hintergrund des WURZELelements färbt die
+  Seitenleinwand, und `body { background: #fff }` deckte davon nur seinen
+  eigenen Kasten ab -- unter der Tabelle blieb ein beiger Streifen im PDF.
+  Im Druckblock werden deshalb BEIDE zurückgesetzt, samt `height: auto`.
+  Das gelbe Demo-Band (`body > #demoBanner`, von `shared/common.js` als
+  erstes Kind eingefügt) wurde aus demselben Grund mitgedruckt.
+- **Jede Zeile des Ausdrucks rechnet von links nach rechts auf**: mit
+  Modulspalten kommt IMMER ZUERST "ohne Modul" (ohne Spaltentitel), dann je
+  Modul eine Spalte, dann das Total. `modulAnteileJeKnoten()` summiert je
+  Knoten über den ganzen Ast -- genau wie `summenMit()` für die
+  Gesamtsumme, und über `vorfahren()` statt über den Nummern-Anfang
+  (`"211.100".startsWith("211.10")` wäre ein anderer Knoten). Der Test
+  prüft die Aufrechnung in JEDER Zeile.
+- **Unterpositionen werden auf JEDEM Knoten mit Zeilen gezeigt**, nicht nur
+  auf Blättern: ein Knoten darf eigene Zeilen UND gedruckte Unterkapitel
+  haben ("211" hat eine eigene Zeile und das Kapitel "211.1"). Der Entwurf
+  des Nutzers liess die eigenen Zeilen solcher Knoten weg -- dann summieren
+  sich die Detailzeilen nicht mehr auf den Betrag darüber (bei "211"
+  fehlten 4'000 von 18'800). Bewusste Abweichung vom Entwurf: der Prompt
+  sagt ausdrücklich, das Referenzskript sei "nur als Referenz für
+  Masse/Farben -- die Logik in druckSeite() bleibt".
 - **Druckansicht `baukosten/`**: wird als eigene Tabelle nach `#printView`
   gerendert statt die Bildschirmansicht zu drucken — die Druckregeln (alle
   Hauptgruppen, aber nur verwendete Positionen; Unterpositionen

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=64">
+<link rel="stylesheet" href="../css/style.css?v=69">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -818,48 +818,88 @@
      eingestellten Ansicht ausgeben. */
   #printView { display: none; }
 
+  /* ---------- Ausdruck ----------
+     Schwarz/Weiss und Graustufen, und EINE einzige Schriftgrösse (8.6pt)
+     für alles ausser Titel und Gesamtpreis. Unterschieden wird nur über
+     Light/Medium und Grau. Eine Kostenschätzung geht an die Bauherrschaft:
+     dort soll nichts bunt sein und nichts wichtiger aussehen, als es ist.
+     Das SEITENFORMAT (hoch/quer) und die Fusszeile setzt renderDruck()
+     selbst in ein eigenes <style> -- hier steht bewusst kein `@page`,
+     sonst gewänne die feste Regel gegen die gerechnete. */
   @media print {
-    @page { size: A4 landscape; margin: 11mm; }
-    body { background: #fff; display: block; }
-    body > header, body > main, body > .overlay, body > datalist { display: none !important; }
-    #printView { display: block !important; }
+    /* `html, body` in css/style.css tragen `height: 100%` und den beigen
+       `--bg`. Der Hintergrund des WURZELelements färbt die Seitenleinwand,
+       und body deckte davon nur seinen eigenen Kasten weiss ab -- unter der
+       Tabelle blieb ein beiger Streifen stehen. Beide hier zurücksetzen. */
+    html, body { background: #fff; height: auto; }
+    body { display: block; }
+    /* Das gelbe Demo-Band steht als erstes Kind im body und wurde bisher
+       mitgedruckt. */
+    body > header, body > main, body > .overlay, body > datalist,
+    body > #demoBanner { display: none !important; }
 
-    .pr-seite + .pr-seite { break-before: page; padding-top: 2px; }
-    .pr-kopf { margin-bottom: 10px; }
-    .pr-kopf h2 { font-family: var(--font-medium); font-size: 14px; margin: 0 0 2px; font-weight: normal; }
-    .pr-kopf .pr-meta { font-size: 10px; color: #555; }
-    .pr-kopf .pr-grundlagen { font-size: 10px; margin-top: 5px; white-space: pre-wrap; max-width: 60%; }
-
-    table.pr-table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
-    .pr-table th, .pr-table td {
-      padding: 2.5px 5px; text-align: left; border: none;
-      border-bottom: 0.5px solid #D8D3C8; vertical-align: top;
+    #printView {
+      display: block !important;
+      font-family: var(--font-light); color: #1a1a1a;
+      font-size: 8.6pt; line-height: 1.35;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
+    .pr-seite + .pr-seite { break-before: page; }
+
+    .pr-kopf { padding-bottom: 8pt; border-bottom: 1.2pt solid #1a1a1a; margin-bottom: 8pt; }
+    .pr-kopf-gross {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 16pt;
+      font-family: var(--font-medium); font-size: 15pt; line-height: 1.15;
+    }
+    .pr-kopf-klein {
+      display: flex; justify-content: space-between; gap: 16pt;
+      color: #6b6b6b; margin-top: 3pt;
+    }
+    .pr-grundlagen { color: #6b6b6b; margin: 0 0 12pt; white-space: pre-wrap; }
+
+    table.pr-table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
+    .pr-table thead { display: table-header-group; }
     .pr-table thead th {
-      font-family: var(--font-medium); font-weight: normal; font-size: 8.5px;
-      text-transform: uppercase; letter-spacing: 0.3px; color: #555;
-      border-bottom: 0.75px solid #8A8477;
+      font-family: var(--font-light); font-weight: normal; color: #8c8c8c;
+      text-align: left; padding: 0 5pt 4pt; vertical-align: bottom;
+      border-bottom: 0.6pt solid #9a9a9a;
     }
-    .pr-table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .pr-table .pr-l1 td { font-family: var(--font-medium); font-size: 10.5px; padding-top: 7px; border-bottom: 0.5px solid #8A8477; }
-    .pr-table .pr-l2 td { font-family: var(--font-medium); }
-    .pr-table .pr-leer td { color: #8A8477; }
-    .pr-table .pr-sub td { color: #333; }
-    .pr-table .pr-sub td:first-child { padding-left: 16px; }
-    .pr-table .pr-formel { color: #8A8477; font-size: 8px; }
-    /* Die Bemerkungen mehrerer Unterpositionen werden aneinandergereiht und
-       werden dadurch lang -- ohne Umbruch liefe die Spalte über den Rand. */
-    .pr-table .pr-bem { white-space: normal; overflow-wrap: anywhere; max-width: 26%; }
-    .pr-table .pr-teil td { padding-top: 4px; border-bottom: none; }
-    .pr-table .pr-teil:first-of-type td { border-top: 0.75px solid #8A8477; padding-top: 6px; }
-    .pr-table .pr-gesamt td {
-      font-family: var(--font-medium); font-size: 11px; padding-top: 6px;
-      border-top: 0.75px solid #46433C; border-bottom: none;
+    /* css/style.css setzt td { white-space: nowrap } -- die Bezeichnungen
+       müssen hier aber umbrechen dürfen. Zahlen holen es sich mit .r
+       zurück. */
+    .pr-table td {
+      padding: calc(3.2pt * var(--s, 1)) 5pt; vertical-align: top;
+      border-bottom: 0.4pt solid #e2e2e2; white-space: normal;
     }
     .pr-table tr { break-inside: avoid; }
-    .pr-table thead { display: table-header-group; }
+    .pr-table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pr-table .pr-nr { width: 42pt; font-variant-numeric: tabular-nums; }
+    .pr-table .pr-geld { width: 64pt; }
+    .pr-table .pr-bem { overflow-wrap: anywhere; }
 
+    /* Hauptgruppe: graues Band mit Linien. Eine LEERE Hauptgruppe steht
+       ohne Band und grau da -- sie gehört zur Gliederung, aber sie hat
+       nichts zu sagen. */
+    .pr-table tr.pr-hg td {
+      font-family: var(--font-medium); background: #ececec;
+      border-top: 0.6pt solid #9a9a9a; border-bottom: 0.6pt solid #9a9a9a;
+      padding-top: calc(5pt * var(--s, 1)); padding-bottom: calc(4.5pt * var(--s, 1));
+    }
+    .pr-table tr.pr-hg.pr-leer td {
+      background: none; color: #a8a8a8; border-top: none;
+      padding-top: calc(3.2pt * var(--s, 1)); padding-bottom: calc(3.2pt * var(--s, 1));
+    }
+    .pr-table tr.pr-g2 td { font-family: var(--font-medium); }
+    .pr-table tr.pr-up td {
+      color: #6b6b6b; padding-top: 2pt; padding-bottom: 2pt; border-bottom-color: #f0f0f0;
+    }
+    .pr-table tr.pr-tot td {
+      border-bottom: none; border-top: 1.2pt solid #1a1a1a;
+      padding-top: 6pt; font-family: var(--font-medium);
+    }
+    .pr-anteil { color: #8c8c8c; margin-left: 6pt; }
   }
+
 </style>
 </head>
 <body>
@@ -1335,8 +1375,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=64"></script>
-<script src="bkp.js?v=64"></script>
-<script src="app.js?v=64"></script>
+<script src="../shared/common.js?v=69"></script>
+<script src="bkp.js?v=69"></script>
+<script src="app.js?v=69"></script>
 </body>
 </html>
