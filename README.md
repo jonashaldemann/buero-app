@@ -2336,6 +2336,25 @@ Unterscheidung ist weg — alle Module werden gleich behandelt und separat
 ausgewiesen. Bestehende Dateien verlieren das Merkmal beim Öffnen
 (`migriere()`).
 
+### Speichern wird nachgeprüft
+
+Nach jedem Schreiben fragt die App beim Server nach, **wie gross die Datei
+dort wirklich ist**, und vergleicht das mit dem, was sie gesendet hat.
+Stimmt es nicht, gilt das Speichern als gescheitert: der lokale Stand
+bleibt erhalten, der fremde Stand überschreibt ihn nicht, und die
+Sync-Zeile nennt die Zahlen ("unvollständig geschrieben (352 von 587
+Bytes)").
+
+Das ist nötig, weil ein abgebrochener Upload (Netz weg, Tab geschlossen,
+Seite im Hintergrund neu geladen) auf Nextcloud ein **Bruchstück**
+hinterlässt — die Datei ist dann mitten im JSON abgeschnitten. Die
+Server-Antwort allein verrät das nicht: sie kommt erst, wenn die Anfrage
+durch ist.
+
+Aus demselben Grund lädt das **Auto-Update die Seite nicht mehr neu,
+solange ein Speichervorgang unterwegs ist** — vorher konnte eine neu
+ausgelieferte Fassung einen laufenden Upload mitten entzwei schneiden.
+
 ### Wenn eine Datei sich nicht lesen lässt
 
 Sie **verschwindet nicht**. Lässt sich eine Schätzung nicht laden (kaputtes

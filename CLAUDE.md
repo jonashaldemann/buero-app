@@ -21,6 +21,13 @@ Datei im selben Zug anpassen — nicht erst auf Nachfrage warten.
   "Nächste Todos?" / "geh die Todos durch".
 - Jedes Todo wird umgesetzt **und per Playwright getestet**, bevor es als
   erledigt gilt (siehe Testvorgehen unten).
+- **ECHTE DATEIEN SIND TABU** (November 2026, nachdem eine Kostenschätzung
+  auf Nextcloud abgeschnitten wurde): Es wird NIE an einer bestehenden
+  Datei des Nutzers herumprobiert -- weder auf Nextcloud noch in `.temp/`.
+  Zum Testen immer eine EIGENE, unabhängige Datei anlegen (Demomodus oder
+  eine nachgestellte Nextcloud über `page.route`), nie die des Nutzers
+  öffnen, speichern, umbenennen oder löschen. Der Nutzer arbeitet in diesen
+  Dateien, oft gleichzeitig.
 - Nach erfolgreicher Umsetzung: `README.md` aktualisieren (es ist die
   einzige Quelle der Wahrheit für Nutzerverhalten, immer aktuell halten),
   in `claude_todos.txt` die erledigten Zeilen entfernen (bei einem

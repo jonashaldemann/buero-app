@@ -511,6 +511,30 @@ in die Root-Datei.
   gezeichnet -- ein Häkchen ändert nichts an der Reihenfolge. Deshalb muss
   alles, was sich beim Tippen ändern kann, IMMER im Baum stehen und nur
   ein-/ausgeblendet werden.
+- **Nach dem PUT wird die LÄNGE geprüft** (`putFile()`/`dateiLaenge()`,
+  November 2026, nachdem eine Schätzung auf Nextcloud abgeschnitten war):
+  reisst ein PUT mitten im Hochladen ab (Netz weg, Tab zu, Seite neu
+  geladen), behält Nextcloud das BRUCHSTÜCK -- die Datei ist dann irgendwo
+  abgeschnitten und als JSON kaputt. `res.ok` sagt darüber nichts: die
+  Antwort kommt erst, wenn die Anfrage durch ist; reisst sie vorher ab,
+  wird `res.ok` gar nie gelesen. Deshalb danach ein PROPFIND mit
+  `getcontentlength` (ein paar hundert Bytes, nicht die ganze Datei) und
+  Vergleich mit `TextEncoder().encode(text).length`. Stimmt es nicht, wirft
+  `putFile()`: `letzteSpeicherungOk` bleibt falsch, `holeFremdenStand()`
+  überschreibt den lokalen Stand damit NICHT, und die Sync-Zeile nennt die
+  Byte-Zahlen. Liefert der Server keine Länge, wird weder Erfolg behauptet
+  noch Alarm geschlagen -- sonst stünde bei jedem Speichern ein falscher
+  Fehler.
+- **Das Auto-Update lädt NICHT neu, solange geschrieben wird**
+  (`setReloadWaechter()` in `shared/common.js`, `laufendeSchreibvorgaenge`
+  hier): `registerServiceWorkerWithAutoUpdate()` rief
+  `window.location.reload()` bedingungslos, sobald ein neuer Service Worker
+  übernahm -- lief gerade ein PUT, wurde er mitten im Hochladen abgebrochen.
+  Gezählt wird ab dem EINREICHEN in `mutate()`, nicht erst wenn der PUT
+  läuft: auch eine noch wartende Änderung darf nicht verloren gehen. Der
+  Wächter ist auf 30 s gedeckelt, damit ein hängengebliebener Zähler das
+  Update nicht für immer aufhält. Wer in einem ANDEREN Modul im Hintergrund
+  schreibt, sollte denselben Wächter setzen.
 - **Eine Datei, die sich nicht lesen lässt, VERSCHWINDET NICHT**
   (`refreshAlle()`, November 2026 als "meine Berechnung ist weg, obschon das
   json noch im Nextcloud-Ordner liegt" gemeldet): davor machte ein Fehler

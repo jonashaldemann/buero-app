@@ -2770,6 +2770,9 @@ function pingRelPath() {
 // geändert hat, ohne sie zu laden: eine Kostenschätzung sind hunderte
 // Kilobyte, diese Antwort ein paar hundert Bytes. `getlastmodified` steht
 // als Ersatz daneben, falls ein Server keinen ETag liefert.
+const PROPFIND_LAENGE_BODY =
+  '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>';
+
 const PROPFIND_LIST_BODY =
   '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>';
 
@@ -2815,14 +2818,59 @@ async function fetchFile(filename) {
   return text.trim() ? JSON.parse(text) : null;
 }
 
+// Schreiben UND nachsehen, ob wirklich alles angekommen ist.
+//
+// Ein PUT kann mitten im Hochladen abreissen (Netz weg, Tab geschlossen,
+// Seite neu geladen) -- Nextcloud behält dann das BRUCHSTÜCK, und die
+// Datei ist irgendwo abgeschnitten. Genau so ist im November 2026 eine
+// Schätzung verstümmelt worden. `res.ok` sagt darüber NICHTS: die Antwort
+// kommt erst, wenn die Anfrage durch ist; reisst sie vorher ab, wird
+// `res.ok` gar nie gelesen.
+// Deshalb danach ein PROPFIND auf die Datei und die LÄNGE vergleichen --
+// ein paar hundert Bytes statt die ganze Datei nochmals zu holen. Stimmt
+// sie nicht, gilt das Speichern als GESCHEITERT: der lokale Stand bleibt
+// damit erhalten (letzteSpeicherungOk), holeFremdenStand() überschreibt
+// ihn nicht, und die Sync-Zeile sagt es.
 async function putFile(filename, data) {
   const relPath = davPath([...bkSegments(), filename].join("/"));
+  const text = JSON.stringify(data, null, 2);
   const res = await proxyFetch(relPath, {
     method: "PUT",
     headers: { ...authHeader(), "Content-Type": "application/json" },
-    body: JSON.stringify(data, null, 2)
+    body: text
   });
   if (!res.ok) throw new Error(`Speichern fehlgeschlagen (${res.status})`);
+  const gesendet = new TextEncoder().encode(text).length;
+  const liegt = await dateiLaenge(filename);
+  // Liefert der Server keine Länge, wird NICHT behauptet, es sei gut
+  // gegangen -- aber auch nicht Alarm geschlagen: das wäre bei jedem
+  // Speichern ein falscher Fehler. Dann gilt wie früher nur `res.ok`.
+  if (liegt !== null && liegt !== gesendet) {
+    throw new Error(
+      `unvollständig geschrieben (${liegt} von ${gesendet} Bytes) — der lokale Stand ist noch da`
+    );
+  }
+}
+
+// Die Grösse einer Datei auf dem Server, oder null wenn sie sich nicht
+// feststellen lässt.
+async function dateiLaenge(filename) {
+  try {
+    const relPath = davPath([...bkSegments(), filename].join("/"));
+    const res = await proxyFetch(relPath, {
+      method: "PROPFIND",
+      headers: { ...authHeader(), Depth: "0", "Content-Type": "application/xml" },
+      body: PROPFIND_LAENGE_BODY
+    });
+    if (!res.ok) return null;
+    const doc = new DOMParser().parseFromString(await res.text(), "application/xml");
+    const el = doc.getElementsByTagNameNS("DAV:", "getcontentlength")[0];
+    const n = el ? Number(el.textContent.trim()) : NaN;
+    return Number.isFinite(n) ? n : null;
+  } catch (err) {
+    console.warn("Länge konnte nicht geprüft werden:", filename, err);
+    return null;
+  }
 }
 
 async function deleteFile(filename) {
@@ -3126,6 +3174,10 @@ function planeUmbenennen(alterName, neuerName) {
 // ---------- Speichern (Muster wie Offerten/Finanzplanung) ----------
 
 let syncQueue = Promise.resolve();
+// Wie viele Schreibvorgänge gerade unterwegs sind. Das Auto-Update fragt
+// danach, bevor es die Seite neu lädt -- ein Reload mitten im PUT lässt
+// eine abgeschnittene Datei auf Nextcloud zurück (siehe putFile()).
+let laufendeSchreibvorgaenge = 0;
 // Zählt JEDE eigene Änderung. Der Live-Takt darf einen Serverstand nur
 // übernehmen, wenn seither nichts Eigenes dazugekommen ist -- sonst wirft
 // er es weg (siehe holeFremdenStand()).
@@ -3158,7 +3210,15 @@ function mutate(mutateFn, { neuRendern = false } = {}) {
   beschleunigeLive();
   if (neuRendern) render();
   else refreshSummen();
-  syncQueue = syncQueue.then(() => persist(filename, mutateFn));
+  // Ab dem EINREIHEN mitzählen, nicht erst wenn der PUT losläuft: auch
+  // eine noch wartende Änderung darf nicht durch ein Neuladen verloren
+  // gehen, und der Reload-Wächter fragt diesen Zähler ab.
+  laufendeSchreibvorgaenge++;
+  syncQueue = syncQueue
+    .then(() => persist(filename, mutateFn))
+    .finally(() => {
+      laufendeSchreibvorgaenge--;
+    });
   return syncQueue;
 }
 
@@ -3202,7 +3262,10 @@ async function persist(filename, mutateFn) {
   } catch (err) {
     letzteSpeicherungOk = false;
     console.warn("Kostenschätzung konnte nicht gespeichert werden:", err);
-    if (istAktuell()) setSyncLine("Fehler beim Speichern");
+    // Den GRUND zeigen: "Fehler beim Speichern" allein verleitet dazu,
+    // weiterzutippen -- bei einer unvollständig geschriebenen Datei ist
+    // aber Handeln nötig (Fassung in Nextcloud zurückholen).
+    if (istAktuell()) setSyncLine(`Fehler beim Speichern: ${(err && err.message) || err}`);
   }
 }
 
@@ -5617,6 +5680,10 @@ function init() {
   refreshAppData();
   refreshAlle();
 
+  // Nicht neu laden, solange ein Schreibvorgang unterwegs ist -- sonst
+  // bleibt eine abgeschnittene Datei auf Nextcloud liegen (siehe
+  // putFile() und setReloadWaechter() in shared/common.js).
+  setReloadWaechter(() => laufendeSchreibvorgaenge > 0);
   registerServiceWorkerWithAutoUpdate();
 }
 

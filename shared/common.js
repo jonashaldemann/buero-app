@@ -378,13 +378,43 @@ async function ensureFolderPath(segments) {
 // neu laden, damit z.B. beim Geschäftspartner garantiert die neuste Version
 // läuft (wichtig bei Nextcloud-Pfad-Änderungen, sonst schreibt eine alte,
 // weiterlaufende Version an inzwischen verschobene Ordner).
+// Ein Modul kann hier sagen "ich schreibe gerade" -- dann wartet das
+// Auto-Update mit dem Neuladen. Ein `window.location.reload()` bricht eine
+// laufende Anfrage MITTEN IM HOCHLADEN ab, und Nextcloud behält das
+// Bruchstück: die Datei ist dann irgendwo abgeschnitten. Genau so ist im
+// November 2026 eine Kostenschätzung verstümmelt worden, während im
+// Hintergrund eine neue Fassung ausgeliefert wurde.
+let reloadWaechter = null;
+function setReloadWaechter(fn) {
+  reloadWaechter = fn;
+}
+function darfNeuLaden() {
+  try {
+    return !reloadWaechter || !reloadWaechter();
+  } catch (err) {
+    return true;
+  }
+}
+
 function registerServiceWorkerWithAutoUpdate() {
   if (!("serviceWorker" in navigator)) return;
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloading) return;
     reloading = true;
-    window.location.reload();
+    // Erst neu laden, wenn nichts mehr unterwegs ist. Gedeckelt, damit ein
+    // hängengebliebener Wächter das Update nicht für immer aufhält -- nach
+    // 30 Sekunden wird trotzdem geladen (die angezeigte Fassung ist dann
+    // immer noch die alte, aber kein Schreibvorgang läuft so lange).
+    const start = Date.now();
+    const warten = () => {
+      if (darfNeuLaden() || Date.now() - start > 30000) {
+        window.location.reload();
+        return;
+      }
+      setTimeout(warten, 300);
+    };
+    warten();
   });
 
   navigator.serviceWorker
