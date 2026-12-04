@@ -47,6 +47,7 @@ let DAY_WIDTH = 8; // px pro Tag -- veränderlich, siehe Zoom (onScrollWheel())
 const DAY_WIDTH_MIN = 3;
 const DAY_WIDTH_MAX = 32;
 const DAY_HEADER_MIN_WIDTH = 20; // ab dieser Tagesbreite lohnt sich eine eigene Tages-Kopfzeile
+const DAY_GRID_MIN_WIDTH = 10; // ab dieser Tagesbreite wird auch das Tagesraster gezeichnet
 const LABEL_WIDTH = 200; // px, sticky linke Spalte
 
 function stringHash(s) {
@@ -103,15 +104,38 @@ function clampToRange(d) {
   if (d > rangeEndDate) return new Date(rangeEndDate);
   return d;
 }
-function dateToX(iso) {
-  return daysBetween(rangeStartDate, parseISO(iso)) * DAY_WIDTH;
+// EINZIGE Umrechnung Tag -> Pixel, bewusst ganzzahlig: DAY_WIDTH ist nach
+// stufenlosem Zoomen fast nie eine ganze Zahl, und ein Balken bei
+// x=227.4px bekommt vom Browser eine andere Pixelgrenze als die Linie
+// daneben -- gemessen lagen dabei ALLE Balkenkanten und 39 von 40
+// Wochenlinien auf Bruchteilen von Pixeln, was als "um ein Pixel versetzt"
+// sichtbar wird. Breiten werden deshalb immer als Differenz zweier
+// dayToX() berechnet (dayToX(ende+1) - dayToX(start)), nie als n * DAY_WIDTH
+// -- sonst summieren sich die Rundungen über die Breite wieder auf.
+function dayToX(idx) {
+  return Math.round(idx * DAY_WIDTH);
 }
+function dayIndexOf(iso) {
+  return daysBetween(rangeStartDate, parseISO(iso));
+}
+function dateToX(iso) {
+  return dayToX(dayIndexOf(iso));
+}
+// Pixel -> Tagesspalte (Umkehrung von dayToX): Tagesspalte d reicht von
+// dayToX(d) bis dayToX(d+1), ein Klick irgendwo darin gehört zu d.
+function xToDayIndex(x) {
+  return Math.floor(x / DAY_WIDTH);
+}
+// Fenster beginnt am MONTAG der aktuellen Woche (nicht bei "heute"):
+// damit fallen Wochenlinien und Tagesraster immer zusammen, und die erste
+// Spalte ist ein voller Wochenanfang. Die Heute-Linie steht weiterhin auf
+// dem heutigen Tag.
 function computeRange() {
   const now = new Date();
-  rangeStartDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  rangeStartDate = startOfWeek(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   rangeEndDate = addDays(rangeStartDate, 730);
   totalDays = 731;
-  totalWidth = totalDays * DAY_WIDTH;
+  totalWidth = dayToX(totalDays);
 }
 // Montag als Wochenbeginn (wie im Zeiterfassungs-Dashboard).
 function startOfWeek(d) {
@@ -391,7 +415,7 @@ function renderHeader() {
   }
   track.innerHTML = ticks
     .map((m) => {
-      const x = daysBetween(rangeStartDate, m) * DAY_WIDTH;
+      const x = dayToX(daysBetween(rangeStartDate, m));
       return `<div class="tp-month-tick" style="left:${x}px"><span class="tp-month-label">${MONTHS[m.getMonth()]} ${m.getFullYear()}</span></div>`;
     })
     .join("");
@@ -414,7 +438,7 @@ function renderWeekHeader() {
   }
   track.innerHTML = weeks
     .map((monday) => {
-      const x = daysBetween(rangeStartDate, monday) * DAY_WIDTH;
+      const x = dayToX(daysBetween(rangeStartDate, monday));
       const label = `${String(monday.getDate()).padStart(2, "0")}.${String(monday.getMonth() + 1).padStart(2, "0")}.`;
       return `<div class="tp-week-tick" style="left:${x}px"><span class="tp-week-label">${label}</span></div>`;
     })
@@ -437,7 +461,7 @@ function renderDayHeader() {
   let html = "";
   for (let d = 0; d < totalDays; d++) {
     const date = addDays(rangeStartDate, d);
-    html += `<div class="tp-day-tick" style="left:${d * DAY_WIDTH}px; width:${DAY_WIDTH}px;">${date.getDate()}</div>`;
+    html += `<div class="tp-day-tick" style="left:${dayToX(d)}px; width:${dayToX(d + 1) - dayToX(d)}px;">${date.getDate()}</div>`;
   }
   track.innerHTML = html;
 }
@@ -450,10 +474,25 @@ function renderWeekGridOverlay(weeks) {
   layer.style.width = totalWidth + "px";
   layer.innerHTML = weeks
     .map((monday) => {
-      const x = daysBetween(rangeStartDate, monday) * DAY_WIDTH;
+      const x = dayToX(daysBetween(rangeStartDate, monday));
       return `<div class="tp-week-gridline" style="left:${x}px;"></div>`;
     })
-    .join("");
+    .join("") + dayGridlinesHtml();
+}
+
+// Dezentes Tagesraster, sobald ein Tag breit genug ist, dass einzelne Tage
+// überhaupt unterscheidbar sind -- die Wochenlinien bleiben kräftiger.
+// Gezeichnet als 1px breite Fläche GENAU auf der Tagesgrenze (nicht als
+// border-left eines 0px-Elements, das lag im Pixel rechts daneben und damit
+// neben der Balkenkante statt auf ihr).
+function dayGridlinesHtml() {
+  if (DAY_WIDTH < DAY_GRID_MIN_WIDTH) return "";
+  let html = "";
+  for (let d = 0; d < totalDays; d++) {
+    if (weekdayIndexMonday(addDays(rangeStartDate, d)) === 0) continue; // Montag: schon Wochenlinie
+    html += `<div class="tp-day-gridline" style="left:${dayToX(d)}px;"></div>`;
+  }
+  return html;
 }
 
 function isWeekendDate(date) {
@@ -468,11 +507,13 @@ function isWeekendDate(date) {
 // bleibt exakt beim echten Enddatum) -- der Titel steht dadurch immer am
 // linken Rand des sichtbaren Bereichs, nicht vor dessen Anfang.
 function visibleBarRect(entry) {
-  const x = dateToX(entry.start);
-  const w = Math.max(DAY_WIDTH, (daysBetween(parseISO(entry.start), parseISO(entry.ende)) + 1) * DAY_WIDTH);
+  const startIdx = dayIndexOf(entry.start);
+  const endIdx = Math.max(startIdx, dayIndexOf(entry.ende || entry.start));
+  const x = dayToX(startIdx);
+  const rechts = dayToX(endIdx + 1);
   const left = Math.max(0, x);
-  const width = Math.max(DAY_WIDTH, x + w - left);
-  return { left, width, offscreen: x + w <= 0 || x >= totalWidth };
+  const width = Math.max(1, rechts - left);
+  return { left, width, offscreen: rechts <= 0 || x >= totalWidth };
 }
 
 function renderEntryHtml(entry, loc, color) {
@@ -485,7 +526,7 @@ function renderEntryHtml(entry, loc, color) {
     const dayNum = parseISO(entry.start).getDate();
     // dateToX() liefert die LINKE Kante der Tagesspalte -- die Raute soll
     // aber in deren Mitte sitzen, nicht an der Kante kleben.
-    const center = x + DAY_WIDTH / 2;
+    const center = Math.round((x + dayToX(dayIndexOf(entry.start) + 1)) / 2);
     return `<div class="tp-milestone" style="left:${center - 7}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
         <span class="tp-milestone-day">${dayNum}</span>
       </div>
@@ -552,8 +593,8 @@ function attendanceStripesHtml(personKey) {
   const KIND_CLASS = { partial: " tp-attendance-partial", full: " tp-attendance-full", over: " tp-attendance-over" };
   return runs
     .map((r) => {
-      const left = r.start * DAY_WIDTH;
-      const width = (r.end - r.start + 1) * DAY_WIDTH;
+      const left = dayToX(r.start);
+      const width = dayToX(r.end + 1) - left;
       if (r.kind === "weekend") return `<div class="tp-weekend-stripe" style="left:${left}px; width:${width}px;"></div>`;
       const cls = "tp-attendance-stripe" + (KIND_CLASS[r.kind] || "");
       const showLabel = r.kind !== "free" && DAY_WIDTH >= RESTPENSUM_LABEL_MIN_WIDTH;
@@ -691,8 +732,8 @@ function renderVacationOverlay() {
   layer.innerHTML = runs
     .map((r) => {
       const alpha = Math.min(0.16 * r.count, 0.6);
-      const x = r.start * DAY_WIDTH;
-      const w = (r.end - r.start + 1) * DAY_WIDTH;
+      const x = dayToX(r.start);
+      const w = dayToX(r.end + 1) - x;
       return `<div class="tp-vacation-stripe" style="left:${x}px; width:${w}px; background:rgba(60,50,40,${alpha});" title="${r.count} von ${totalPersonen} frei/Ferien"></div>`;
     })
     .join("");
@@ -915,7 +956,7 @@ function onRowsTrackPointerDown(e, track) {
   // Math.floor (nicht .round!): Tagesspalte d umfasst [d*DAY_WIDTH,
   // (d+1)*DAY_WIDTH) -- ein Klick irgendwo in dieser Spalte, auch in ihrer
   // Mitte, muss auf d landen, nicht erst ab deren rechter Hälfte auf d+1.
-  const startDayIdx = clampDayIdx(Math.floor((e.clientX - rect.left) / DAY_WIDTH));
+  const startDayIdx = clampDayIdx(xToDayIndex(e.clientX - rect.left));
 
   let previewEl = null;
   let dragged = false;
@@ -923,7 +964,7 @@ function onRowsTrackPointerDown(e, track) {
   const onMove = (ev) => {
     if (!dragged && Math.abs(ev.clientX - startClientX) < TRACK_DRAG_THRESHOLD_PX) return;
     dragged = true;
-    const curDayIdx = clampDayIdx(Math.floor((ev.clientX - rect.left) / DAY_WIDTH));
+    const curDayIdx = clampDayIdx(xToDayIndex(ev.clientX - rect.left));
     const lo = Math.min(startDayIdx, curDayIdx);
     const hi = Math.max(startDayIdx, curDayIdx);
     if (!previewEl) {
@@ -931,8 +972,8 @@ function onRowsTrackPointerDown(e, track) {
       previewEl.className = "tp-bar tp-bar-preview";
       track.appendChild(previewEl);
     }
-    previewEl.style.left = lo * DAY_WIDTH + "px";
-    previewEl.style.width = (hi - lo + 1) * DAY_WIDTH + "px";
+    previewEl.style.left = dayToX(lo) + "px";
+    previewEl.style.width = dayToX(hi + 1) - dayToX(lo) + "px";
   };
 
   const onUp = (ev) => {
@@ -940,7 +981,7 @@ function onRowsTrackPointerDown(e, track) {
     window.removeEventListener("pointerup", onUp);
     if (previewEl) previewEl.remove();
 
-    const curDayIdx = clampDayIdx(Math.floor((ev.clientX - rect.left) / DAY_WIDTH));
+    const curDayIdx = clampDayIdx(xToDayIndex(ev.clientX - rect.left));
     const lo = Math.min(startDayIdx, curDayIdx);
     const hi = Math.max(startDayIdx, curDayIdx);
 
@@ -982,14 +1023,20 @@ function onRowsPointerDown(e) {
 
   const handleEl = e.target.closest("[data-handle]");
   const mode = entry.typ === "meilenstein" ? "move" : handleEl ? handleEl.dataset.handle : "move";
-  const startX = e.clientX;
+  // Verschoben wird nach dem TAG UNTER DEM CURSOR (Tag beim Anfassen gegen
+  // Tag jetzt), nicht nach gerundeter Pixel-Differenz: mit Math.round() auf
+  // der Differenz sprang ein Balken schon bei einer halben Tagesbreite um
+  // einen ganzen Tag, obwohl der Cursor dieselbe Tagesspalte nie verlassen
+  // hatte (gemessen: 6px bei 11.37px/Tag = ein Tag Sprung).
+  const trackRect = bar.closest(".tp-track").getBoundingClientRect();
+  const grabDayIdx = xToDayIndex(e.clientX - trackRect.left);
   const originalStart = entry.start;
   const originalEnde = entry.ende;
   const durationDays = daysBetween(parseISO(originalStart), parseISO(originalEnde));
   let moved = false;
 
   const onMove = (ev) => {
-    const deltaDays = Math.round((ev.clientX - startX) / DAY_WIDTH);
+    const deltaDays = xToDayIndex(ev.clientX - trackRect.left) - grabDayIdx;
     if (deltaDays !== 0) moved = true;
 
     if (mode === "move") {
@@ -1016,7 +1063,8 @@ function onRowsPointerDown(e) {
       `.tp-bar[data-entry-id="${entryId}"], .tp-milestone[data-entry-id="${entryId}"]`
     );
     if (entry.typ === "meilenstein") {
-      const x = dateToX(entry.start) + DAY_WIDTH / 2;
+      const idx = dayIndexOf(entry.start);
+      const x = Math.round((dayToX(idx) + dayToX(idx + 1)) / 2);
       sameEntryBars.forEach((el) => { el.style.left = x - 7 + "px"; });
     } else {
       const { left, width } = visibleBarRect(entry);

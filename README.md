@@ -1289,9 +1289,11 @@ das auch für bereits offene alte Tabs zuverlässig funktioniert (siehe
 Abschnitt "Bekannte Grenzen"/`registerServiceWorkerWithAutoUpdate()` in
 `shared/common.js`). Die ausführliche Bedienungsanleitung steht nicht mehr
 fest auf der Seite, sondern hinter dem ?-Symbol ("Hilfe") neben Startseite/
-Einstellungen oben rechts. Das Zeitfenster ist immer "heute bis in 2 Jahre" —
-rollend, kein festes Kalenderjahr; beim erneuten Öffnen verschiebt es sich
-also automatisch mit.
+Einstellungen oben rechts. Das Zeitfenster beginnt am **Montag der aktuellen
+Woche** und läuft von dort zwei Jahre — rollend, kein festes Kalenderjahr;
+beim erneuten Öffnen verschiebt es sich also automatisch mit. Dass es an
+einem Montag beginnt, ist Absicht: so fallen Wochenlinien und Tagesraster
+immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
 
 - **Speicherort**: EINE gemeinsame Datei
   `Buero/Admin/App/Timeline/zeitplanung.json` (wie bei den Pendenzen) statt

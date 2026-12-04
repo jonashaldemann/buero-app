@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=28">
+<link rel="stylesheet" href="../css/style.css?v=29">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -43,7 +43,11 @@
   .tp-week-grid-layer, .tp-vacation-layer {
     position: absolute; top: 0; left: 200px; right: 0; bottom: 0; pointer-events: none; z-index: 0;
   }
-  .tp-week-gridline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--border); opacity: 0.6; }
+  /* 1px breite Fläche GENAU auf der Tagesgrenze statt border-left eines
+     0px-Elements -- letzteres liegt im Pixel RECHTS der Grenze und damit
+     neben der Kante eines dort beginnenden Balkens statt auf ihr. */
+  .tp-week-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.75; }
+  .tp-day-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.3; }
   .tp-vacation-stripe { position: absolute; top: 0; bottom: 0; }
   /* Wochenend-Tage ohne Anwesenheit (grau) bzw. Anwesenheitstage laut
      Wochenschema (grün, abgestuft nach Restpensum) -- pro Mitarbeiter-Zeile,
@@ -219,8 +223,9 @@
       <button id="closeHelp" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
     <p class="hint" style="margin-top:0;">
-      Zeitfenster: heute bis in 2 Jahre, Spalten nach Wochen (Montagsdatum im
-      Kopf). Bei Aufgaben legt Ziehen auf leerer Fläche einen neuen Balken an,
+      Zeitfenster: ab dem Montag dieser Woche zwei Jahre, Spalten nach Wochen
+      (Montagsdatum im Kopf), weit genug hineingezoomt zusätzlich ein dezentes
+      Tagesraster. Bei Aufgaben legt Ziehen auf leerer Fläche einen neuen Balken an,
       Klicken einen neuen Meilenstein — auf einen bestehenden Balken ziehen
       verschiebt ihn (an den Rändern ziehen passt nur Start/Ende an), anklicken
       ohne Ziehen öffnet den Bearbeiten-Dialog mit Datumsfeldern. Bei
@@ -351,7 +356,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="../shared/common.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
