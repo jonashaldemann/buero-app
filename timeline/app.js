@@ -8,12 +8,12 @@
      an dem mindestens eine Person "Frei"/"Ferien" hat, wird als heller
      grauer Streifen über ALLE Zeilen gelegt (siehe renderVacationOverlay())
      -- je mehr Personen frei haben, desto dunkler der Streifen.
-   - Projekte (aus derselben zentralen config.json) -- aufklappbar, die
-     Projektzeile selbst zeigt als Übersicht alle Balken/Meilensteine ihrer
-     Aufgaben zusammen.
-     - Aufgaben (frei benannt) -- je Aufgabe eine eigene Zeile, darin
-       beliebig viele Balken (Start+Ende) und/oder Meilensteine (ein Datum,
-       als dicker Punkt) hintereinander.
+   - Projekte (aus derselben zentralen config.json) -- aufklappbar. Balken
+     (Start+Ende) und Termine/Meilensteine (ein Datum, als Raute) liegen
+     DIREKT im Projekt (projekte[].eintraege) und werden automatisch auf so
+     wenige Spuren verteilt, dass sich nichts überdeckt. Eine Ebene
+     "Aufgabe" gibt es seit Dezember 2026 nicht mehr -- alte Dateien werden
+     beim Laden migriert, siehe migriereZeitplan().
 
    Balken/Meilensteine sind direkt mit der Maus verschiebbar (ganzer Balken)
    bzw. an den Enden ziehbar (Start/Ende einzeln) -- ein Klick ohne Ziehen
@@ -67,15 +67,19 @@ function blankZeitplan() {
     //                  ausnahmen:[isoDate,...] (Schema-Tage, die NICHT gelten),
     //                  zusatz:[isoDate,...] (einzelne Tage AUSSERHALB des Schemas, die zusätzlich gelten)} }
     mitarbeiterSchema: {},
-    // [{id,titel,aufgeklappt,aufgaben:[{id,titel,eintraege:[{id,typ,titel,start,ende,pensum?:{personKey:prozent}}]}]}]
-    // pensum nur bei Aufgaben-Einträgen (nicht bei Mitarbeiter-/Ferien-Balken), siehe totalEntryHours().
+    // [{id,titel,aufgeklappt,eintraege:[{id,typ,titel,start,ende,pensum?:{personKey:prozent},gruppe?}]}]
+    // pensum nur bei Projekt-Einträgen (nicht bei Mitarbeiter-/Ferien-Balken), siehe totalEntryHours().
+    // gruppe = Name der FRÜHEREN Aufgabe, nur aufbewahrt, nicht angezeigt.
     projekte: [],
     updatedAt: null,
     updatedBy: null
   };
 }
 
-let zeitplan = loadJSON(LS_KEYS.cache, blankZeitplan());
+// Auch der lokale Zwischenspeicher kann noch im alten Format liegen (er ist
+// beim Start und offline der Ausgangsstand) -- deshalb läuft die Migration
+// über JEDEN geladenen Stand, nicht nur über die Datei von Nextcloud.
+let zeitplan = migriereZeitplan(loadJSON(LS_KEYS.cache, blankZeitplan()));
 let personen = appConfig.mitarbeitende;
 let projectNames = [...new Set(appConfig.projekte.map((p) => p.name))]; // für "+ Projekt"
 
@@ -267,18 +271,16 @@ function totalEntryHours(entry) {
 }
 
 // Summe aller einer Person an einem Tag zugewiesenen Pensum-Prozente, über
-// alle Projekte/Aufgaben hinweg (mehrere sich überschneidende Balken zählen
+// alle Projekte hinweg (mehrere sich überschneidende Balken zählen
 // zusammen).
 function bookedPensumPercent(personKey, iso) {
   let sum = 0;
   zeitplan.projekte.forEach((proj) => {
-    proj.aufgaben.forEach((aufgabe) => {
-      aufgabe.eintraege.forEach((entry) => {
-        const pct = entry.pensum && entry.pensum[personKey];
-        if (!pct) return;
-        const ende = entry.ende || entry.start;
-        if (iso >= entry.start && iso <= ende) sum += pct;
-      });
+    (proj.eintraege || []).forEach((entry) => {
+      const pct = entry.pensum && entry.pensum[personKey];
+      if (!pct) return;
+      const ende = entry.ende || entry.start;
+      if (iso >= entry.start && iso <= ende) sum += pct;
     });
   });
   return sum;
@@ -289,6 +291,47 @@ function bookedPensumPercent(personKey, iso) {
 function restpensumPercent(personKey, iso) {
   if (!isAttendanceDay(personKey, iso)) return null;
   return Math.round(100 - bookedPensumPercent(personKey, iso));
+}
+
+// ---------- Migration: Aufgaben-Ebene -> Einträge direkt im Projekt -----
+//
+// Bis Dezember 2026 lagen Balken/Termine unter projekte[].aufgaben[].eintraege[].
+// Die Aufgabe war fast immer nur eine Wiederholung des Eintragstitels und
+// kostete eine eigene Zeile. Neu liegen die Einträge direkt im Projekt.
+//
+// Die Migration läuft beim LADEN (nicht als einmaliger Lauf von aussen) und
+// ist idempotent: ein bereits migrierter Stand wird nicht nochmals
+// angefasst, und schreibt eine noch offene alte Fassung die Datei im alten
+// Format zurück, wird sie beim nächsten Laden einfach wieder migriert.
+function migriereZeitplan(data) {
+  if (!data || !Array.isArray(data.projekte)) return data;
+  data.projekte.forEach((proj) => {
+    if (!Array.isArray(proj.eintraege)) proj.eintraege = [];
+    const schonDa = new Set(proj.eintraege.map((e) => e.id));
+    (proj.aufgaben || []).forEach((aufgabe) => {
+      (aufgabe.eintraege || []).forEach((entry) => {
+        if (schonDa.has(entry.id)) return;
+        schonDa.add(entry.id);
+        // Der Aufgabenname geht nicht verloren, sondern bleibt unsichtbar am
+        // Eintrag stehen -- bei einigen Aufgaben ("Termine", "Team") gruppiert
+        // er Einträge, die sonst nichts verbindet.
+        if (aufgabe.titel && !entry.gruppe) entry.gruppe = aufgabe.titel;
+        proj.eintraege.push(entry);
+      });
+    });
+    // Leeres Feld bewusst BEHALTEN statt löschen: ein noch offener Tab mit
+    // der alten Fassung ruft proj.aufgaben.forEach() auf und stürzt ohne
+    // das Feld ab. Er zeigt dann zwar keine Einträge mehr an, schreibt beim
+    // Speichern aber proj.eintraege unverändert mit (er stringifyt das ganze
+    // geladene Objekt) -- es geht also nichts verloren, bis das Auto-Update
+    // überall durch ist.
+    proj.aufgaben = [];
+  });
+  return data;
+}
+
+function istAltesFormat(data) {
+  return !!(data && Array.isArray(data.projekte) && data.projekte.some((p) => Array.isArray(p.aufgaben) && p.aufgaben.length));
 }
 
 // ---------- Zentrale Konfiguration (Mitarbeitende + Projekte) ----------
@@ -318,7 +361,29 @@ async function fetchZeitplanFile() {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Status ${res.status}`);
   const text = await res.text();
-  return text.trim() ? JSON.parse(text) : null;
+  return text.trim() ? { data: JSON.parse(text), text } : null;
+}
+
+// Einmalige Sicherungskopie, bevor zum ersten Mal im neuen Format
+// gespeichert wird -- unverändert, Byte für Byte so wie sie auf Nextcloud
+// lag. Scheitert sie, läuft die Migration trotzdem weiter (Nextcloud hat
+// zusätzlich seine eigene Versionierung).
+const ZEITPLANUNG_BACKUP_PREFIX = "zeitplanung_vor-umbau_";
+async function sichereVorMigration(rohtext) {
+  const name = `${ZEITPLANUNG_BACKUP_PREFIX}${toISO(new Date())}.json`;
+  const relPath = davPath([...zeitplanungSegments(), name].join("/"));
+  try {
+    const da = await proxyFetch(relPath, { method: "GET", headers: authHeader() });
+    if (da.ok) return; // heute schon gesichert
+    await proxyFetch(relPath, {
+      method: "PUT",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: rohtext
+    });
+    console.info("Sicherungskopie vor der Migration angelegt:", name);
+  } catch (err) {
+    console.warn("Sicherungskopie vor der Migration fehlgeschlagen:", err);
+  }
 }
 
 async function putZeitplanFile(data) {
@@ -346,9 +411,10 @@ async function refreshZeitplan() {
   line.textContent = "Lädt…";
   try {
     await ensureZeitplanungFolder();
-    const data = await fetchZeitplanFile();
-    if (data) {
-      zeitplan = data;
+    const datei = await fetchZeitplanFile();
+    if (datei) {
+      if (istAltesFormat(datei.data)) await sichereVorMigration(datei.text);
+      zeitplan = migriereZeitplan(datei.data);
       saveJSON(LS_KEYS.cache, zeitplan);
     }
     line.textContent = "Synchronisiert";
@@ -395,8 +461,8 @@ function resolveEintraegeArray(loc) {
     return zeitplan.mitarbeiterEintraege[loc.key];
   }
   const proj = zeitplan.projekte.find((p) => p.id === loc.projektId);
-  const aufgabe = proj.aufgaben.find((a) => a.id === loc.aufgabeId);
-  return aufgabe.eintraege;
+  if (!proj.eintraege) proj.eintraege = [];
+  return proj.eintraege;
 }
 
 // ---------- Rendering ----------
@@ -516,25 +582,105 @@ function visibleBarRect(entry) {
   return { left, width, offscreen: rechts <= 0 || x >= totalWidth };
 }
 
-function renderEntryHtml(entry, loc, color) {
+// ---------- Spuren (automatisches Stapeln im Projekttopf) ----------
+
+const BAR_LANE_H = 28;   // Höhe einer Balkenspur (Balken 22px + Luft)
+const MS_LANE_H = 20;    // Höhe einer Termin-Spur (Raute 14px + Luft)
+const DRAW_LANE_H = 16;  // immer freie Spur unten zum Zeichnen
+const ROW_MIN_H = 34;
+const MS_DIAMOND = 14;
+
+// Stabile Reihenfolge: nach Start, bei Gleichstand nach id -- damit die
+// Spuren beim Bearbeiten nicht unnötig springen.
+function sortiereStabil(liste) {
+  return liste.slice().sort((a, b) =>
+    a.start < b.start ? -1 : a.start > b.start ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  );
+}
+
+// Textbreite für die Kollision von Termin-Beschriftungen. Gemessen mit der
+// echten Schrift der Seite; solange der Webfont noch lädt, ist das eine
+// Schätzung (init() rendert nach document.fonts.ready nochmals).
+let messCtx = null;
+function textBreite(text, cssFont) {
+  if (!messCtx) messCtx = document.createElement("canvas").getContext("2d");
+  messCtx.font = cssFont;
+  return messCtx.measureText(text || "").width;
+}
+function labelFont() {
+  return `11px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+}
+
+// Balken: nach Start sortiert, dann jeweils in die erste Spur, in der nichts
+// überlappt -- aufeinanderfolgende Phasen landen dadurch hintereinander auf
+// EINER Spur, nur zeitlich Überlappendes weicht nach unten aus.
+// Termine: eigene, schmalere Spuren UNTER den Balken, wobei für die
+// Kollision die Raute samt Beschriftung zählt (zwei nahe Termine kommen
+// also untereinander statt übereinander).
+function layoutProjekt(proj) {
+  const eintraege = proj.eintraege || [];
+
+  const balkenSpuren = [];
+  const balken = [];
+  sortiereStabil(eintraege.filter((e) => e.typ !== "meilenstein")).forEach((entry, i) => {
+    const von = dayIndexOf(entry.start);
+    const bis = Math.max(von, dayIndexOf(entry.ende || entry.start));
+    let spur = balkenSpuren.findIndex((s) => s.bis < von);
+    if (spur < 0) spur = balkenSpuren.push({ bis }) - 1;
+    balkenSpuren[spur].bis = bis;
+    balken.push({ entry, spur, folge: i });
+  });
+
+  const font = labelFont();
+  const terminSpuren = [];
+  const termine = [];
+  sortiereStabil(eintraege.filter((e) => e.typ === "meilenstein")).forEach((entry) => {
+    const mitte = meilensteinMitteX(entry);
+    const vonPx = mitte - MS_DIAMOND;
+    const bisPx = mitte + MS_DIAMOND + textBreite(entry.titel, font);
+    let spur = terminSpuren.findIndex((s) => s.bis < vonPx);
+    if (spur < 0) spur = terminSpuren.push({ bis: bisPx }) - 1;
+    terminSpuren[spur].bis = bisPx;
+    termine.push({ entry, spur });
+  });
+
+  const balkenHoehe = balkenSpuren.length * BAR_LANE_H;
+  const hoehe = Math.max(ROW_MIN_H, balkenHoehe + terminSpuren.length * MS_LANE_H + DRAW_LANE_H);
+  return { balken, termine, balkenHoehe, hoehe, zeichenTop: hoehe - DRAW_LANE_H };
+}
+
+// dateToX() liefert die LINKE Kante der Tagesspalte -- die Raute soll aber
+// in deren Mitte sitzen, nicht an der Kante kleben.
+function meilensteinMitteX(entry) {
+  const idx = dayIndexOf(entry.start);
+  return Math.round((dayToX(idx) + dayToX(idx + 1)) / 2);
+}
+
+// opt: {top, kompakt} -- top ist die Spur innerhalb der Zeile, kompakt gilt
+// für das zugeklappte Projekt (flacher, ohne Beschriftungen).
+function renderEntryHtml(entry, loc, color, opt = {}) {
+  const top = opt.top || 0;
   const locAttr = escapeHtml(JSON.stringify(loc));
   const titleAttr = escapeHtml(entry.titel || "");
   const hours = totalEntryHours(entry);
   if (entry.typ === "meilenstein") {
     const x = dateToX(entry.start);
     if (x < 0 || x > totalWidth) return ""; // ausserhalb des sichtbaren Fensters
-    const dayNum = parseISO(entry.start).getDate();
-    // dateToX() liefert die LINKE Kante der Tagesspalte -- die Raute soll
-    // aber in deren Mitte sitzen, nicht an der Kante kleben.
-    const center = Math.round((x + dayToX(dayIndexOf(entry.start) + 1)) / 2);
-    return `<div class="tp-milestone" style="left:${center - 7}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
-        <span class="tp-milestone-day">${dayNum}</span>
-      </div>
-      <div class="tp-milestone-label" style="left:${center + 9}px;">${titleAttr}${hours ? ` · ${hours}h` : ""}</div>`;
+    const center = meilensteinMitteX(entry);
+    const groesse = opt.kompakt ? 10 : MS_DIAMOND;
+    const raute = `<div class="tp-milestone" style="left:${center - groesse / 2}px; top:${top}px; width:${groesse}px; height:${groesse}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
+        ${opt.kompakt ? "" : `<span class="tp-milestone-day">${parseISO(entry.start).getDate()}</span>`}
+      </div>`;
+    if (opt.kompakt) return raute;
+    return raute + `<div class="tp-milestone-label" style="left:${center + MS_DIAMOND}px; top:${top}px;">${titleAttr}</div>`;
   }
   const { left, width, offscreen } = visibleBarRect(entry);
   if (offscreen) return "";
-  return `<div class="tp-bar" style="left:${left}px; width:${width}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}'>
+  const hoehe = opt.kompakt ? 14 : 22;
+  if (opt.kompakt) {
+    return `<div class="tp-bar tp-bar-kompakt" style="left:${left}px; width:${width}px; top:${top}px; height:${hoehe}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}"></div>`;
+  }
+  return `<div class="tp-bar" style="left:${left}px; width:${width}px; top:${top}px; height:${hoehe}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
     <span class="tp-bar-handle" data-handle="left"></span>
     <span class="tp-bar-label">${titleAttr}</span>
     ${hours ? `<span class="tp-bar-hours">${hours}h</span>` : ""}
@@ -542,16 +688,18 @@ function renderEntryHtml(entry, loc, color) {
   </div>`;
 }
 
-// trackLoc (nur bei Mitarbeiter-/Aufgabe-Zeilen, nicht bei der
-// Projekt-Übersichtszeile) macht die leere Fläche der Zeile selbst
-// interaktiv -- Klick erzeugt einen Meilenstein, Ziehen einen Balken, siehe
-// onRowsPointerDown(). Kein "+"-Knopf mehr nötig.
-function renderRowHtml({ labelHtml, trackLoc, items, indent, summary, bgHtml }) {
-  const trackHtml = (bgHtml || "") + items.map(({ entry, loc, color }) => renderEntryHtml(entry, loc, color)).join("");
+// trackLoc (Mitarbeiter-/Projektzeile) macht die leere Fläche der Zeile
+// interaktiv -- Klick erzeugt einen Termin, Ziehen einen Balken, siehe
+// onRowsPointerDown(). zeichenTop markiert die immer freie unterste Spur.
+function renderRowHtml({ labelHtml, trackLoc, items, cls, bgHtml, hoehe, zeichenTop }) {
+  const zeichenSpur = zeichenTop == null ? "" : `<div class="tp-draw-lane" style="top:${zeichenTop}px; height:${DRAW_LANE_H}px;"></div>`;
+  const trackHtml = (bgHtml || "") + zeichenSpur +
+    items.map(({ entry, loc, color, opt }) => renderEntryHtml(entry, loc, color, opt)).join("");
   const locAttr = trackLoc ? ` data-loc='${escapeHtml(JSON.stringify(trackLoc))}'` : "";
-  return `<div class="tp-row${indent ? " tp-row-indent" : ""}${summary ? " tp-row-summary" : ""}">
+  const hoeheStil = hoehe ? `height:${hoehe}px;` : "";
+  return `<div class="tp-row${cls ? " " + cls : ""}" style="${hoeheStil}">
     <div class="tp-label-cell">${labelHtml}</div>
-    <div class="tp-track"${locAttr} style="width:${totalWidth}px">${trackHtml}</div>
+    <div class="tp-track"${locAttr} style="width:${totalWidth}px;${hoeheStil}">${trackHtml}</div>
   </div>`;
 }
 
@@ -604,15 +752,11 @@ function attendanceStripesHtml(personKey) {
     .join("");
 }
 
-function aufgabeTotalHours(aufgabe) {
-  return aufgabe.eintraege.reduce((sum, entry) => sum + totalEntryHours(entry), 0);
-}
 function projektTotalHours(proj) {
-  return proj.aufgaben.reduce((sum, aufgabe) => sum + aufgabeTotalHours(aufgabe), 0);
+  return (proj.eintraege || []).reduce((sum, entry) => sum + totalEntryHours(entry), 0);
 }
 // Nur anzeigen, wenn tatsächlich irgendwo ein Pensum zugewiesen ist --
-// sonst stünde bei jeder Aufgabe/jedem Projekt ohne Pensum eine
-// bedeutungslose "0h".
+// sonst stünde bei jedem Projekt ohne Pensum eine bedeutungslose "0h".
 function hoursBadgeHtml(hours) {
   return hours ? `<span class="tp-row-hours">${hours}h</span>` : "";
 }
@@ -632,11 +776,6 @@ function projectRowLabelHtml(proj, index, count) {
     <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
     <button type="button" class="tp-delete-btn" data-action="delete-projekt" data-projekt="${proj.id}" title="Projekt aus der Zeitplanung entfernen">×</button>`;
 }
-function aufgabeRowLabelHtml(proj, aufgabe) {
-  return `<span class="tp-row-title" data-action="rename-aufgabe" data-projekt="${proj.id}" data-aufgabe="${aufgabe.id}" title="Klicken zum Umbenennen">${escapeHtml(aufgabe.titel)}</span>
-    ${hoursBadgeHtml(aufgabeTotalHours(aufgabe))}
-    <button type="button" class="tp-delete-btn" data-action="delete-aufgabe" data-projekt="${proj.id}" data-aufgabe="${aufgabe.id}" title="Aufgabe entfernen">×</button>`;
-}
 
 function renderRows() {
   const container = document.getElementById("tpRows");
@@ -650,7 +789,7 @@ function renderRows() {
       labelHtml: `<span class="tp-row-title">${escapeHtml(p.name)}</span>
         <button type="button" class="tp-schema-btn" data-action="edit-schema" data-person="${p.key}" title="Wochenschema bearbeiten">🗓</button>`,
       trackLoc: loc,
-      items: eintraege.map((entry) => ({ entry, loc, color: VACATION_COLOR })),
+      items: eintraege.map((entry) => ({ entry, loc, color: VACATION_COLOR, opt: { top: 6 } })),
       bgHtml: attendanceStripesHtml(p.key)
     });
   });
@@ -658,26 +797,33 @@ function renderRows() {
   html += `<div class="tp-section-label">Projekte</div>`;
   zeitplan.projekte.forEach((proj, projIdx) => {
     const color = projectColor(proj.titel);
-    const summaryItems = proj.aufgaben.flatMap((a) =>
-      a.eintraege.map((entry) => ({ entry, loc: { type: "aufgabe", projektId: proj.id, aufgabeId: a.id }, color }))
-    );
-    html += renderRowHtml({ labelHtml: projectRowLabelHtml(proj, projIdx, zeitplan.projekte.length), items: summaryItems, summary: true });
+    const loc = { type: "projekt", projektId: proj.id };
+    const labelHtml = projectRowLabelHtml(proj, projIdx, zeitplan.projekte.length);
 
-    if (proj.aufgeklappt) {
-      proj.aufgaben.forEach((aufgabe) => {
-        const loc = { type: "aufgabe", projektId: proj.id, aufgabeId: aufgabe.id };
-        html += renderRowHtml({
-          labelHtml: aufgabeRowLabelHtml(proj, aufgabe),
-          trackLoc: loc,
-          items: aufgabe.eintraege.map((entry) => ({ entry, loc, color })),
-          indent: true
-        });
+    // Zugeklappt: eine einzige flache Zeile mit allen Einträgen
+    // übereinander, ohne Beschriftungen und ohne Zeichenfläche.
+    if (!proj.aufgeklappt) {
+      html += renderRowHtml({
+        labelHtml,
+        cls: "tp-row-projekt tp-row-kompakt",
+        items: (proj.eintraege || []).map((entry) => ({ entry, loc, color, opt: { top: 10, kompakt: true } }))
       });
-      html += `<div class="tp-row tp-row-indent tp-add-row">
-        <div class="tp-label-cell"><button type="button" class="tp-link-btn" data-action="add-aufgabe" data-projekt="${proj.id}">+ Aufgabe</button></div>
-        <div class="tp-track" style="width:${totalWidth}px"></div>
-      </div>`;
+      return;
     }
+
+    const spuren = layoutProjekt(proj);
+    const items = [
+      ...spuren.balken.map(({ entry, spur }) => ({ entry, loc, color, opt: { top: spur * BAR_LANE_H + 3 } })),
+      ...spuren.termine.map(({ entry, spur }) => ({ entry, loc, color, opt: { top: spuren.balkenHoehe + spur * MS_LANE_H + 3 } }))
+    ];
+    html += renderRowHtml({
+      labelHtml,
+      cls: "tp-row-projekt",
+      trackLoc: loc,
+      items,
+      hoehe: spuren.hoehe,
+      zeichenTop: spuren.zeichenTop
+    });
   });
 
   const already = new Set(zeitplan.projekte.map((p) => p.titel));
@@ -774,7 +920,7 @@ function pensumRowsHtml(pensum) {
 // damit sich die Vorschau beim Tippen sofort aktualisiert.
 function updateEntryHoursPreview() {
   const previewEl = document.getElementById("entryHoursPreview");
-  if (!editingEntryLocation || editingEntryLocation.type !== "aufgabe") { previewEl.textContent = ""; return; }
+  if (!editingEntryLocation || editingEntryLocation.type !== "projekt") { previewEl.textContent = ""; return; }
   const typ = document.getElementById("entryTyp").value;
   const start = document.getElementById("entryStart").value;
   const ende = typ === "meilenstein" ? start : document.getElementById("entryEnde").value || start;
@@ -806,11 +952,11 @@ function openEntryDialog(loc, entryId, prefill) {
     : (prefill && (prefill.ende || prefill.start)) || toISO(addDays(new Date(), 6));
   applyEntryTypVisibility();
 
-  // Pensum nur bei Aufgaben-Einträgen -- Ferien/Frei-Balken der
+  // Pensum nur bei Projekt-Einträgen -- Ferien/Frei-Balken der
   // Mitarbeiter-Zeile sind keine Projektarbeit.
-  const isAufgabe = loc.type === "aufgabe";
-  document.getElementById("entryPensumGroup").style.display = isAufgabe ? "" : "none";
-  document.getElementById("entryPensumRows").innerHTML = isAufgabe ? pensumRowsHtml(entry && entry.pensum) : "";
+  const isProjekt = loc.type === "projekt";
+  document.getElementById("entryPensumGroup").style.display = isProjekt ? "" : "none";
+  document.getElementById("entryPensumRows").innerHTML = isProjekt ? pensumRowsHtml(entry && entry.pensum) : "";
   updateEntryHoursPreview();
 
   document.getElementById("deleteEntryBtn").style.display = entryId ? "" : "none";
@@ -846,7 +992,7 @@ function saveEntryDialog() {
   if (typ === "balken" && ende < start) { resultEl.textContent = "Ende darf nicht vor Start liegen."; resultEl.className = "test-result err"; return; }
 
   let pensum = null;
-  if (editingEntryLocation.type === "aufgabe") {
+  if (editingEntryLocation.type === "projekt") {
     pensum = {};
     document.querySelectorAll("#entryPensumRows .pensum-row").forEach((row) => {
       const pct = Number(row.querySelector(".pensum-pct").value) || 0;
@@ -941,8 +1087,8 @@ function saveSchemaDialog() {
 // Ziehbewegung, auf Tage gerundet), ein einfacher Klick ohne Ziehen einen
 // neuen MEILENSTEIN am angeklickten Tag -- beides öffnet danach den
 // Bearbeiten-Dialog zur Titel-Eingabe/Kontrolle statt sofort zu speichern.
-// Nur auf Zeilen mit data-loc (Mitarbeiter/Aufgabe, nicht die
-// Projekt-Übersichtszeile). Ausnahme Mitarbeiter-Zeile: dort gibt es keine
+// Nur auf Zeilen mit data-loc (Mitarbeiter/Projekt, nicht ein zugeklapptes
+// Projekt). Ausnahme Mitarbeiter-Zeile: dort gibt es keine
 // Meilensteine per Klick -- Ferien/Frei-Balken entstehen bewusst nur per
 // Ziehen (siehe Hinweistext), ein einfacher Klick schaltet stattdessen die
 // Anwesenheit für den angeklickten Tag um (toggleAttendance()).
@@ -1053,19 +1199,14 @@ function onRowsPointerDown(e) {
       entry.ende = toISO(clampToRange(newEnde));
     }
 
-    // Derselbe Eintrag wird doppelt gerendert -- einmal in seiner
-    // Aufgaben-Zeile, einmal (dieselben Daten) in der Projekt-
-    // Übersichtszeile (siehe renderRows()). Ohne diesen querySelectorAll
-    // würde beim Ziehen nur der angefasste Balken live folgen, während sein
-    // Gegenstück in der Projektzeile bis zum Loslassen (renderAll()) auf der
-    // alten Position stehen bliebe -- sichtbar "nach hinten verschoben".
     const sameEntryBars = document.querySelectorAll(
       `.tp-bar[data-entry-id="${entryId}"], .tp-milestone[data-entry-id="${entryId}"]`
     );
     if (entry.typ === "meilenstein") {
-      const idx = dayIndexOf(entry.start);
-      const x = Math.round((dayToX(idx) + dayToX(idx + 1)) / 2);
-      sameEntryBars.forEach((el) => { el.style.left = x - 7 + "px"; });
+      const x = meilensteinMitteX(entry);
+      sameEntryBars.forEach((el) => { el.style.left = x - MS_DIAMOND / 2 + "px"; });
+      const label = bar.nextElementSibling;
+      if (label && label.classList.contains("tp-milestone-label")) label.style.left = x + MS_DIAMOND + "px";
     } else {
       const { left, width } = visibleBarRect(entry);
       sameEntryBars.forEach((el) => {
@@ -1104,40 +1245,9 @@ function onRowsClick(e) {
     scheduleSync();
     return;
   }
-  const addAufgabeBtn = e.target.closest('[data-action="add-aufgabe"]');
-  if (addAufgabeBtn) {
-    const titel = prompt("Titel der neuen Aufgabe:");
-    if (!titel || !titel.trim()) return;
-    const proj = zeitplan.projekte.find((p) => p.id === addAufgabeBtn.dataset.projekt);
-    proj.aufgaben.push({ id: uid(), titel: titel.trim(), eintraege: [] });
-    renderAll();
-    scheduleSync();
-    return;
-  }
-  const renameBtn = e.target.closest('[data-action="rename-aufgabe"]');
-  if (renameBtn) {
-    const proj = zeitplan.projekte.find((p) => p.id === renameBtn.dataset.projekt);
-    const aufgabe = proj.aufgaben.find((a) => a.id === renameBtn.dataset.aufgabe);
-    const neu = prompt("Titel der Aufgabe:", aufgabe.titel);
-    if (neu && neu.trim()) {
-      aufgabe.titel = neu.trim();
-      renderAll();
-      scheduleSync();
-    }
-    return;
-  }
-  const deleteAufgabeBtn = e.target.closest('[data-action="delete-aufgabe"]');
-  if (deleteAufgabeBtn) {
-    if (!confirm("Aufgabe wirklich löschen (inkl. aller Balken/Meilensteine)?")) return;
-    const proj = zeitplan.projekte.find((p) => p.id === deleteAufgabeBtn.dataset.projekt);
-    proj.aufgaben = proj.aufgaben.filter((a) => a.id !== deleteAufgabeBtn.dataset.aufgabe);
-    renderAll();
-    scheduleSync();
-    return;
-  }
   const deleteProjektBtn = e.target.closest('[data-action="delete-projekt"]');
   if (deleteProjektBtn) {
-    if (!confirm("Projekt wirklich aus der Zeitplanung entfernen (inkl. aller Aufgaben)?")) return;
+    if (!confirm("Projekt wirklich aus der Zeitplanung entfernen (inkl. aller Balken und Termine)?")) return;
     zeitplan.projekte = zeitplan.projekte.filter((p) => p.id !== deleteProjektBtn.dataset.projekt);
     renderAll();
     scheduleSync();
@@ -1182,7 +1292,9 @@ function onRowsClick(e) {
 function addProjekt(titel) {
   const clean = (titel || "").trim();
   if (!clean) return;
-  zeitplan.projekte.push({ id: uid(), titel: clean, aufgeklappt: true, aufgaben: [] });
+  // aufgaben: [] ist reines Kompatibilitätsfeld für noch offene alte Tabs,
+  // siehe migriereZeitplan().
+  zeitplan.projekte.push({ id: uid(), titel: clean, aufgeklappt: true, eintraege: [], aufgaben: [] });
   renderAll();
   scheduleSync();
 }
@@ -1275,6 +1387,10 @@ function init() {
   refreshAppData();
   if (isConfigured()) refreshZeitplan();
   else renderAll();
+
+  // Die Spurvergabe der Termine misst die Breite ihrer Beschriftung -- vor
+  // dem Laden des Webfonts fällt sie anders aus als danach.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderAll);
 
   registerServiceWorkerWithAutoUpdate();
 }

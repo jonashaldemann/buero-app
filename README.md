@@ -1328,42 +1328,52 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   - **Projekte** — entweder per Dropdown aus derselben zentralen `projekte.txt`
     wie Zeiterfassung/Pendenzen (siehe Abschnitt "Zentrale Konfiguration"
     oben; Zuordnung/Farbe über den Namen, nicht die Nummer) oder frei benannt
-    über das Textfeld daneben — für Vorhaben, die
-    (noch) nicht in der offiziellen Liste stehen. Auf Klick auf den
-    Projekttitel lässt er sich frei umbenennen (unabhängig davon, ob der neue
-    Name in der zentralen Liste vorkommt); die Pfeile ▲▼ (erscheinen beim
-    Überfahren der Zeile) verschieben ein Projekt in der Liste nach oben/
-    unten. Auf-/zuklappbar; die Projektzeile selbst zeigt dabei immer (auch zugeklappt) alle Balken/
-    Meilensteine ihrer Aufgaben zusammen als **halbtransparente** Übersicht,
-    bewusst ohne Titeltext (reine "Strichcode"-Ansicht) — laufen mehrere
-    Aufgaben gleichzeitig, zeichnet sich das durch die Überlagerung als
-    dunklere Fläche ab.
-    - **Aufgaben** — frei benannt (Klick auf "+ Aufgabe"/auf den Titel zum
-      Umbenennen), je Aufgabe eine eigene Zeile. Eine Aufgabe kann beliebig
-      viele Balken (Start–Ende) und/oder Meilensteine (ein einzelnes Datum,
-      als Raute dargestellt) enthalten, jeweils mit eigenem Titel. Jede
-      Raute zeigt den Tag des Monats direkt in der Raute, in der
-      halbtransparenten Projekt-Übersichtszeile ausgeblendet (reine
-      "Strichcode"-Ansicht). Im Bearbeiten-Dialog lässt sich zusätzlich pro
-      Person ein **Pensum in %** eintragen (ein Meilenstein zählt dabei als
-      eintägiger Balken) — daraus wird automatisch die Gesamtstundenzahl
-      errechnet (Anwesenheitstage der Person im Zeitraum laut Wochenschema
-      × 8h × Pensum, auf ganze Stunden gerundet) und direkt am Balken bzw.
-      neben der Raute angezeigt. Eine Live-Vorschau der Stunden erscheint
-      schon im Dialog, während Daten/Pensum angepasst werden. Zusätzlich
-      steht die **Gesamtstundenzahl** rechtsbündig neben dem Zeilentitel:
-      pro Aufgabe die Summe all ihrer Balken/Meilensteine, pro Projekt die
-      Summe über alle Aufgaben — bleibt weg, wo nirgends ein Pensum
-      zugewiesen ist.
+    über das Textfeld daneben — für Vorhaben, die (noch) nicht in der
+    offiziellen Liste stehen. Auf Klick auf den Projekttitel lässt er sich
+    frei umbenennen; die Pfeile ▲▼ (erscheinen beim Überfahren der Zeile)
+    verschieben ein Projekt nach oben/unten. Auf-/zuklappbar.
 
-      Das **Restpensum** (100% minus die Summe aller an diesem Tag über
-      alle Projekte/Aufgaben hinweg zugewiesenen Pensen) zeigt sich direkt
-      in der Mitarbeiter-Zeile: ein unverplanter Anwesenheitstag bleibt im
-      normalen Grün, mit zunehmender Buchung wird der Tag dunkler eingefärbt
-      und bei Überbuchung (Restpensum <0) rötlich. Die genaue Zahl steht
-      immer als Tooltip zur Verfügung, ab einer gewissen Zoomstufe auch
-      direkt sichtbar im Streifen (`restpensumPercent()`/
-      `attendanceStripesHtml()` in `timeline/app.js`).
+    Balken (Start–Ende) und Termine (ein einzelnes Datum, als Raute) liegen
+    **direkt im Projekt** — eine Ebene "Aufgabe" gibt es seit Dezember 2026
+    nicht mehr (siehe "Migration" unten). Sie werden automatisch auf so wenige
+    **Spuren** verteilt, dass sich nichts überdeckt: aufeinanderfolgende
+    Phasen landen hintereinander auf einer Spur, nur zeitlich Überlappendes
+    weicht eine Spur tiefer aus. Termine bekommen eigene, schmalere Spuren
+    unter den Balken, wobei für die Kollision die Raute **samt Beschriftung**
+    zählt — zwei nahe beieinanderliegende Termine kommen also untereinander
+    statt übereinander. Die Reihenfolge ist stabil (nach Start, bei
+    Gleichstand nach `id`), und während des Ziehens wird **nicht** neu
+    gestapelt, erst beim Loslassen (`layoutProjekt()` in `timeline/app.js`).
+    Unter den belegten Spuren steht immer eine leere, gestrichelt markierte
+    Spur zum Zeichnen — so findet man auch dann Platz, wenn die Spuren darüber
+    voll sind. Zugeklappt zeigt ein Projekt alle Einträge flach auf einer
+    einzigen Zeile, halbtransparent und ohne Beschriftungen.
+
+    Im Bearbeiten-Dialog lässt sich pro Person ein **Pensum in %** eintragen
+    (ein Termin zählt dabei als eintägiger Balken) — daraus wird automatisch
+    die Gesamtstundenzahl errechnet (Anwesenheitstage der Person im Zeitraum
+    laut Wochenschema × 8h × Pensum, auf ganze Stunden gerundet) und am
+    Balken angezeigt, mit Live-Vorschau schon im Dialog. Die **Projektsumme**
+    steht rechtsbündig neben dem Projektnamen und bleibt weg, wo nirgends ein
+    Pensum zugewiesen ist.
+
+    Das **Restpensum** (100% minus die Summe aller an diesem Tag über alle
+    Projekte hinweg zugewiesenen Pensen) zeigt sich direkt in der
+    Mitarbeiter-Zeile (`restpensumPercent()` in `timeline/app.js`).
+- **Migration (Dezember 2026)**: Dateien im alten Format
+  (`projekte[].aufgaben[].eintraege[]`) werden **beim Laden** nach
+  `projekte[].eintraege[]` umgestellt (`migriereZeitplan()`), nicht durch
+  einen einmaligen Lauf von aussen: derselbe Code migriert auch den lokalen
+  Zwischenspeicher und heilt eine Datei wieder, die ein noch offener alter
+  Tab im alten Format zurückgeschrieben hat. Die Migration ist idempotent
+  (gleiche `id`, gleicher Titel, gleiches Pensum; bereits migrierte Einträge
+  werden nicht nochmals angefasst). Der Name der bisherigen Aufgabe bleibt
+  unsichtbar als Feld `gruppe` am Eintrag stehen. Vor dem ersten Speichern im
+  neuen Format legt die App einmalig eine unveränderte Sicherungskopie
+  `zeitplanung_vor-umbau_<Datum>.json` daneben. Gespeichert wird mit einem
+  leeren `aufgaben: []` je Projekt — damit ein noch offener Tab mit der alten
+  Fassung nicht an `proj.aufgaben.forEach()` abstürzt; er zeigt dann zwar
+  keine Einträge, schreibt `eintraege` beim Speichern aber unverändert mit.
 - **Wochenspalten**: der Kopfbereich zeigt zusätzlich zu den Monaten eine
   zweite, feinere Zeile mit einer Spalte pro Woche (Montag als Wochenbeginn,
   beschriftet mit dessen Datum), samt durchgehenden vertikalen Trennlinien

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=29">
+<link rel="stylesheet" href="../css/style.css?v=30">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -73,7 +73,6 @@
     display: flex; align-items: center; min-height: 34px;
     border-bottom: 1px solid var(--border);
   }
-  .tp-row-indent .tp-label-cell { padding-left: 30px; }
   .tp-label-cell {
     flex: 0 0 200px; position: sticky; left: 0; background: var(--surface); z-index: 2;
     display: flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 13px;
@@ -87,7 +86,7 @@
   .tp-row-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-row-title-strong { font-family: var(--font-medium); }
   .tp-row-hours { flex: none; font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
-  .tp-row-title[data-action="rename-aufgabe"], .tp-row-title[data-action="rename-projekt"] { cursor: pointer; }
+  .tp-row-title[data-action="rename-projekt"] { cursor: pointer; }
   .tp-toggle-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 2px; flex: none; font-size: 12px; }
   .tp-delete-btn {
     background: none; border: none; color: var(--text-muted); cursor: pointer; flex: none;
@@ -106,15 +105,22 @@
   .tp-schema-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; flex: none; font-size: 13px; padding: 2px 4px; opacity: 0.55; }
   .tp-schema-btn:hover { opacity: 1; }
 
-  /* Zeilen mit data-loc (Mitarbeiter/Aufgabe) sind auf leerer Fläche
-     interaktiv -- klicken erzeugt einen Meilenstein, ziehen einen Balken,
-     siehe onRowsPointerDown() in app.js. */
+  /* Zeilen mit data-loc (Mitarbeiter/Projekt) sind auf leerer Fläche
+     interaktiv -- klicken erzeugt einen Termin, ziehen einen Balken,
+     siehe onRowsPointerDown() in app.js. Die Höhe setzt renderRowHtml()
+     je nach Anzahl Spuren direkt am Element. */
   .tp-track { position: relative; height: 34px; }
   .tp-track[data-loc] { cursor: crosshair; }
+  /* Immer freie unterste Spur: man findet auch dann Platz zum Zeichnen,
+     wenn die Spuren darüber voll sind. */
+  .tp-draw-lane {
+    position: absolute; left: 0; right: 0; pointer-events: none;
+    border-top: 1px dashed var(--border); opacity: 0.7;
+  }
   .tp-bar-preview { opacity: 0.45; background: var(--text-muted) !important; pointer-events: none; }
 
   .tp-bar {
-    position: absolute; top: 6px; height: 22px; border-radius: 5px;
+    position: absolute; border-radius: 5px;
     display: flex; align-items: center; overflow: hidden; cursor: grab; color: #fff; touch-action: none;
   }
   .tp-bar:active { cursor: grabbing; }
@@ -124,20 +130,22 @@
   .tp-bar-handle[data-handle="left"] { left: 0; }
   .tp-bar-handle[data-handle="right"] { right: 0; }
 
-  .tp-milestone { position: absolute; top: 10px; width: 14px; height: 14px; transform: rotate(45deg); border-radius: 3px; cursor: grab; touch-action: none; }
+  .tp-milestone { position: absolute; transform: rotate(45deg); border-radius: 3px; cursor: grab; touch-action: none; }
   .tp-milestone-day {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     transform: rotate(-45deg); font-size: 7px; font-weight: 700; line-height: 1; color: #fff; pointer-events: none;
   }
-  .tp-milestone-label { position: absolute; top: 8px; font-size: 11px; white-space: nowrap; color: var(--text-muted); pointer-events: none; }
+  .tp-milestone-label { position: absolute; font-size: 11px; line-height: 14px; white-space: nowrap; color: var(--text-muted); pointer-events: none; }
 
-  /* Projekt-Übersichtszeile: alle Balken/Meilensteine der Aufgaben zusammen
-     an derselben Zeilenhöhe -- halbtransparent, damit sich Überlagerungen
-     (mehrere gleichzeitig laufende Aufgaben) als dunklere Fläche abzeichnen,
-     statt dass ein Balken den anderen einfach komplett verdeckt. */
-  .tp-row-summary .tp-bar, .tp-row-summary .tp-milestone { opacity: 0.6; }
-  .tp-row-summary .tp-bar-label, .tp-row-summary .tp-bar-hours, .tp-row-summary .tp-milestone-label,
-  .tp-row-summary .tp-milestone-day { display: none; }
+  /* Zugeklapptes Projekt: alle Einträge flach auf einer Zeile,
+     halbtransparent, damit sich Überlagerungen als dunklere Fläche
+     abzeichnen, statt dass ein Balken den anderen komplett verdeckt. */
+  .tp-row-kompakt .tp-bar, .tp-row-kompakt .tp-milestone { opacity: 0.65; cursor: default; }
+  .tp-bar-kompakt { border-radius: 3px; }
+  /* Der Projektname steht bei mehreren Spuren oben, nicht in der Mitte der
+     ganzen (unterschiedlich hohen) Zeile. */
+  .tp-row-projekt { align-items: stretch; }
+  .tp-row-projekt .tp-label-cell { align-items: flex-start; padding-top: 7px; }
 
   .tp-add-row .tp-label-cell { background: var(--surface); }
   .tp-add-projekt-cell { flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 8px; }
@@ -356,7 +364,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=29"></script>
-<script src="app.js?v=29"></script>
+<script src="../shared/common.js?v=30"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
