@@ -166,15 +166,20 @@ function dateToX(iso) {
 function xToDayIndex(x) {
   return Math.floor(x / DAY_WIDTH);
 }
-// Fenster beginnt am MONTAG der aktuellen Woche (nicht bei "heute"):
-// damit fallen Wochenlinien und Tagesraster immer zusammen, und die erste
-// Spalte ist ein voller Wochenanfang. Die Heute-Linie steht weiterhin auf
-// dem heutigen Tag.
+// Das Fenster reicht von einem JAHR VOR heute bis zwei Jahre danach, jeweils
+// an Montagen ausgerichtet (52 Wochen vor dem Montag der aktuellen Woche bis
+// 730 Tage danach): damit fallen Wochenlinien und Tagesraster immer
+// zusammen. Geladen wird trotzdem bei heute (siehe zeigeHeute()) -- die
+// Vergangenheit liegt links davon, man scrollt nur hin, wenn man sie
+// braucht.
+const TAGE_RUECKBLICK = 364; // 52 Wochen
+const TAGE_VORAUS = 730;
 function computeRange() {
   const now = new Date();
-  rangeStartDate = startOfWeek(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
-  rangeEndDate = addDays(rangeStartDate, 730);
-  totalDays = 731;
+  const montagDieserWoche = startOfWeek(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  rangeStartDate = addDays(montagDieserWoche, -TAGE_RUECKBLICK);
+  rangeEndDate = addDays(montagDieserWoche, TAGE_VORAUS);
+  totalDays = TAGE_RUECKBLICK + TAGE_VORAUS + 1;
   totalWidth = dayToX(totalDays);
 }
 // Montag als Wochenbeginn (wie im Zeiterfassungs-Dashboard).
@@ -195,6 +200,13 @@ function kalenderwoche(d) {
 function weekdayIndexMonday(d) {
   return (d.getDay() + 6) % 7;
 }
+// Tagesindex von HEUTE -- bewusst ohne Uhrzeit: daysBetween() rundet, mit
+// der laufenden Uhrzeit landete "heute" ab Mittag auf morgen.
+function heuteIndex() {
+  const jetzt = new Date();
+  return daysBetween(rangeStartDate, new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate()));
+}
+
 function clampDayIdx(idx) {
   return Math.max(0, Math.min(totalDays - 1, idx));
 }
@@ -1086,20 +1098,18 @@ function renderRows() {
 }
 
 // Rote Heute-Linie durch alle Zeilen (eigene Ebene ÜBER den Balken, aber
-// unter der sticky Namensspalte) plus die Marke in der Kopfzeile.
+// unter der sticky Namensspalte). Sie steht in der MITTE der heutigen
+// Tagesspalte, damit man sie nicht für eine Tagesgrenze hält.
 function renderTodayMarker() {
   const layer = document.getElementById("tpTodayLayer");
-  const kopf = document.getElementById("tpTodayHead");
-  const idx = daysBetween(rangeStartDate, new Date());
+  const idx = heuteIndex();
   if (idx < 0 || idx >= totalDays) {
     layer.innerHTML = "";
-    kopf.innerHTML = "";
     return;
   }
-  const x = dayToX(idx);
+  const x = Math.round((dayToX(idx) + dayToX(idx + 1)) / 2);
   layer.style.width = totalWidth + "px";
   layer.innerHTML = `<div class="tp-today-line" style="left:${x}px;"></div>`;
-  kopf.innerHTML = `<div class="tp-today-pill" style="left:${x}px;">Heute</div>`;
 }
 
 // Der Name des links angeschnittenen Monats wandert mit, statt halb unter
@@ -1123,7 +1133,15 @@ function aktualisiereMonatsBeschriftung() {
   });
 }
 
+// Beim allerersten Aufbau wird auf "heute" gestellt -- erst HIER, nicht
+// schon in init(): dort steht noch keine einzige Zeile, der Inhalt ist
+// entsprechend schmal und ein scrollLeft würde auf 0 gekappt.
+let ersterAufbau = true;
 function renderAll() {
+  // Neu zeichnen (nach dem Speichern, Abgleich oder Auto-Update) darf die
+  // Ansicht nicht verschieben.
+  const scrollEl = document.getElementById("tpScroll");
+  const scrollVorher = scrollEl ? scrollEl.scrollLeft : 0;
   computeRange();
   renderHeader();
   const weeks = renderWeekHeader();
@@ -1131,6 +1149,14 @@ function renderAll() {
   renderRows();
   renderWeekGridOverlay(weeks);
   renderTodayMarker();
+  if (scrollEl) {
+    if (ersterAufbau && document.querySelectorAll("#tpRows .tp-row").length) {
+      ersterAufbau = false;
+      zeigeHeute();
+    } else if (scrollEl.scrollLeft !== scrollVorher) {
+      scrollEl.scrollLeft = scrollVorher;
+    }
+  }
   aktualisiereMonatsBeschriftung();
 }
 
@@ -1636,13 +1662,15 @@ function onScrollWheel(e) {
 
 // ---------- Werkzeugleiste (Heute, feste Zoomstufen) ----------
 
+// Die Namensspalte ist sticky und liegt INNERHALB des Scrollbereichs: Tag d
+// steht genau dann am linken Rand der sichtbaren Zeitachse, wenn
+// scrollLeft === dayToX(d) ist -- OHNE LABEL_WIDTH. Mit dem Zuschlag lag
+// jeder Sprung um 200px daneben ("3 Mt" landete im übernächsten Monat).
 function tagAmLinkenRand() {
-  const scrollEl = document.getElementById("tpScroll");
-  return xToDayIndex(Math.max(0, scrollEl.scrollLeft - LABEL_WIDTH));
+  return clampDayIdx(xToDayIndex(document.getElementById("tpScroll").scrollLeft));
 }
 function scrolleZuTag(idx, abstandPx = 0) {
-  const scrollEl = document.getElementById("tpScroll");
-  scrollEl.scrollLeft = Math.max(0, LABEL_WIDTH + dayToX(idx) - abstandPx);
+  document.getElementById("tpScroll").scrollLeft = Math.max(0, dayToX(idx) - abstandPx);
 }
 function sichtbareBreite() {
   return Math.max(200, document.getElementById("tpScroll").clientWidth - LABEL_WIDTH);
@@ -1678,8 +1706,7 @@ function zoomeAufTag(idx) {
 }
 
 function zeigeHeute() {
-  const idx = daysBetween(rangeStartDate, new Date());
-  scrolleZuTag(Math.max(0, idx), Math.round(sichtbareBreite() * 0.15));
+  scrolleZuTag(Math.max(0, heuteIndex()));
 }
 
 function initToolbar() {
@@ -1737,7 +1764,6 @@ function init() {
   if (isConfigured()) refreshZeitplan();
   else renderAll();
   markiereZoomStufe();
-  zeigeHeute();
 
   // Die Spurvergabe der Termine misst die Breite ihrer Beschriftung -- vor
   // dem Laden des Webfonts fällt sie anders aus als danach.

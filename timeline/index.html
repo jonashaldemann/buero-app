@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=35">
+<link rel="stylesheet" href="../css/style.css?v=37">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -36,18 +36,12 @@
      liefe die rote Linie beim seitlichen Scrollen über die Namen. */
   .tp-today-layer { position: absolute; top: 0; left: 200px; bottom: 0; pointer-events: none; z-index: 1; }
   .tp-today-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #C0462F; opacity: 0.85; }
-  .tp-today-head { position: absolute; left: 200px; right: 0; bottom: 0; height: 0; }
-  .tp-today-pill {
-    position: absolute; bottom: -1px; transform: translateX(-50%);
-    background: #C0462F; color: #fff; font-size: 9px; line-height: 1;
-    padding: 2px 5px; border-radius: 6px; white-space: nowrap;
-  }
+
 
   .tp-scroll { overflow-x: auto; background: var(--surface); border-radius: 14px; padding-bottom: 6px; }
   .tp-inner { position: relative; min-width: max-content; }
 
   .tp-header-row { display: flex; border-bottom: 1px solid var(--border); }
-  .tp-header-tracks { position: relative; }
   /* will-change zwingt die sticky Spalte auf eine eigene Compositing-Ebene
      -- ohne das kann beim Scrollen kurz ein Haarriss entstehen, durch den
      die darunter liegenden Balken/Streifen durchscheinen (bekannter
@@ -304,7 +298,6 @@
           <div class="tp-header-track" id="tpHeaderTrack"></div>
           <div class="tp-week-track" id="tpWeekTrack"></div>
           <div class="tp-day-track" id="tpDayTrack" style="display:none;"></div>
-          <div class="tp-today-head" id="tpTodayHead"></div>
         </div>
       </div>
       <div class="tp-rows-wrap">
@@ -324,11 +317,13 @@
       <button id="closeHelp" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
     <p class="hint" style="margin-top:0;">
-      <b>Zeitfenster</b>: ab dem Montag dieser Woche zwei Jahre. Oben Monate
-      und Kalenderwochen, weit genug hineingezoomt zusätzlich Wochentag und
-      Datum pro Tag. Die rote Linie ist heute. Strg/Cmd + Scrollrad (oder
-      Pinch-Geste) zoomt stufenlos, die Knöpfe 6 Wo … 2 J springen auf feste
-      Stufen, "Heute" scrollt zum heutigen Tag.
+      <b>Zeitfenster</b>: von einem Jahr vor heute bis zwei Jahre danach.
+      Geöffnet wird bei heute (ganz links), die Vergangenheit liegt links
+      davon. Oben Monate und Kalenderwochen, weit genug hineingezoomt
+      zusätzlich Wochentag und Datum pro Tag. Die rote Linie steht im
+      heutigen Tag. Strg/Cmd + Scrollrad (oder Pinch-Geste) zoomt stufenlos,
+      die Knöpfe 6 Wo … 2 J springen auf feste Stufen, "Heute" stellt heute
+      wieder an den linken Rand.
     </p>
     <p class="hint">
       <b>Projekte</b>: Balken und Termine liegen direkt im Projekt und werden
@@ -472,7 +467,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=35"></script>
-<script src="app.js?v=35"></script>
+<script src="../shared/common.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

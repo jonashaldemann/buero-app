@@ -1289,11 +1289,14 @@ das auch für bereits offene alte Tabs zuverlässig funktioniert (siehe
 Abschnitt "Bekannte Grenzen"/`registerServiceWorkerWithAutoUpdate()` in
 `shared/common.js`). Die ausführliche Bedienungsanleitung steht nicht mehr
 fest auf der Seite, sondern hinter dem ?-Symbol ("Hilfe") neben Startseite/
-Einstellungen oben rechts. Das Zeitfenster beginnt am **Montag der aktuellen
-Woche** und läuft von dort zwei Jahre — rollend, kein festes Kalenderjahr;
-beim erneuten Öffnen verschiebt es sich also automatisch mit. Dass es an
-einem Montag beginnt, ist Absicht: so fallen Wochenlinien und Tagesraster
-immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
+Einstellungen oben rechts. Das Zeitfenster reicht von **einem Jahr vor
+heute** (52 Wochen vor dem Montag der aktuellen Woche) bis **zwei Jahre
+danach** — rollend, kein festes Kalenderjahr; beim erneuten Öffnen
+verschiebt es sich also automatisch mit. Dass es an einem Montag beginnt,
+ist Absicht: so fallen Wochenlinien und Tagesraster immer zusammen.
+**Geladen wird trotzdem bei heute**: die Ansicht steht so, dass der heutige
+Tag die erste sichtbare Spalte direkt neben der Namensspalte ist — die
+Vergangenheit liegt links davon, man scrollt nur hin, wenn man sie braucht.
 
 - **Speicherort**: EINE gemeinsame Datei
   `Buero/Admin/App/Timeline/zeitplanung.json` (wie bei den Pendenzen) statt
@@ -1400,8 +1403,9 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   **Kalenderwoche als Zahl** (Montag als Wochenbeginn), samt durchgehenden
   vertikalen Trennlinien über alle Zeilen; ab ca. 10 px pro Tag kommt ein
   dezentes **Tagesraster** dazu, ab ca. 20 px eine dritte Zeile mit dem Datum
-  jedes Tages. Eine rote **Heute-Linie** läuft durch alle Zeilen, mit einer
-  kleinen Marke "Heute" in der Kopfzeile.
+  jedes Tages. Eine rote **Heute-Linie** läuft durch alle Zeilen, und zwar
+  durch die **Mitte** der heutigen Tagesspalte, damit man sie nicht für eine
+  Tagesgrenze hält.
 - **Namensspalte**: links steht eine feste, deckende Spalte von 200 px, die
   beim seitlichen Scrollen stehen bleibt — samt den Abschnittstiteln
   "Mitarbeitende"/"Projekte". Ein langer Projektname kürzt sich mit "…", die
@@ -1412,10 +1416,12 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   auf 443 px — und schob die ganze Zeitspur dieser Zeile nach rechts, wodurch
   die Balken schief sassen.) Der Name des links angeschnittenen Monats wandert
   mit und bleibt am Rand der Zeitachse stehen.
-- **Werkzeugleiste**: Knopf **"Heute"** (scrollt zum heutigen Tag), daneben
-  feste **Zoomstufen** (6 Wo / 3 Mt / 6 Mt / 12 Mt / 2 J — so viele Tage
-  passen dann nebeneinander ins Fenster; der passende Knopf ist auch nach
-  stufenlosem Zoomen hervorgehoben). "Aktualisieren" ist ein kleiner Knopf
+- **Werkzeugleiste**: Knopf **"Heute"** (stellt heute wieder an den linken
+  Rand, wie beim Laden), daneben feste **Zoomstufen** (6 Wo / 3 Mt / 6 Mt /
+  12 Mt / 2 J — so viele Tage passen dann nebeneinander ins Fenster; der
+  passende Knopf ist auch nach stufenlosem Zoomen hervorgehoben). Beim
+  Umschalten bleibt der Tag am linken Rand stehen, und Neuzeichnen (nach
+  Speichern, Abgleich oder Auto-Update) behält die Scrollposition. "Aktualisieren" ist ein kleiner Knopf
   neben der Speicheranzeige rechts.
 - **Projektfarben** sind fest und werden **im Projekt gespeichert** (Feld
   `farbe`): jedes neue Projekt bekommt der Reihe nach die nächste noch freie
