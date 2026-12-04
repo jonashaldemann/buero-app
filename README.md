@@ -1459,7 +1459,9 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   Mitarbeiter-/Projektzeile (ein zugeklapptes Projekt ist nicht
   bearbeitbar) — **ziehen** legt einen neuen Balken an (Start/Ende = Anfang/
   Ende der Ziehbewegung), ein **Klick ohne Ziehen** einen neuen Termin am
-  angeklickten Tag. Beides
+  angeklickten Tag. Während des Ziehens zeigt eine Vorschau in der Spur, in
+  der man angefangen hat, den Zeitraum an ("3.–14.5. · 12 T") und rastet auf
+  ganze Tage ein. Beides
   öffnet danach den Bearbeiten-Dialog zur Titel-Eingabe/Kontrolle, statt
   sofort zu speichern. Kein "+"-Knopf mehr nötig. Der Cursor steht dabei
   direkt im Titelfeld (markiert vorausgewählt), damit man ohne Extra-Klick

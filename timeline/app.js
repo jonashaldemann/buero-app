@@ -1347,10 +1347,36 @@ function saveSchemaDialog() {
 // Anwesenheit für den angeklickten Tag um (toggleAttendance()).
 const TRACK_DRAG_THRESHOLD_PX = 4;
 
+// Die Vorschau liegt in der Spur, in der man zu ziehen begonnen hat --
+// unterhalb der belegten Spuren in der freien Zeichenspur. top/height
+// müssen gesetzt werden: seit dem Umbau stehen sie nicht mehr in der
+// CSS-Regel .tp-bar, sondern inline an jedem Balken -- die Vorschau war
+// deshalb 0px hoch und schlicht unsichtbar.
+const VORSCHAU_H = 22;
+function vorschauTop(loc, yImTrack) {
+  if (loc.type !== "projekt") return 6;
+  const proj = zeitplan.projekte.find((p) => p.id === loc.projektId);
+  if (!proj) return 6;
+  const spuren = layoutProjekt(proj);
+  if (yImTrack < spuren.balkenHoehe) return Math.floor(yImTrack / BAR_LANE_H) * BAR_LANE_H + 3;
+  return Math.max(0, spuren.hoehe - VORSCHAU_H - 3);
+}
+
+// "3.–14.5. · 12 T" bzw. "3.4.–14.5. · 42 T" über Monatsgrenzen hinweg.
+function zeitraumKurz(vonIdx, bisIdx) {
+  const a = addDays(rangeStartDate, vonIdx);
+  const b = addDays(rangeStartDate, bisIdx);
+  const kurz = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+  if (vonIdx === bisIdx) return kurz(a);
+  const gleicherMonat = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return `${gleicherMonat ? `${a.getDate()}.` : kurz(a)}–${kurz(b)} · ${bisIdx - vonIdx + 1} T`;
+}
+
 function onRowsTrackPointerDown(e, track) {
   e.preventDefault();
   const loc = JSON.parse(track.dataset.loc);
   const rect = track.getBoundingClientRect();
+  const spurTop = vorschauTop(loc, e.clientY - rect.top);
   const startClientX = e.clientX;
   // Math.floor (nicht .round!): Tagesspalte d umfasst [d*DAY_WIDTH,
   // (d+1)*DAY_WIDTH) -- ein Klick irgendwo in dieser Spalte, auch in ihrer
@@ -1369,10 +1395,13 @@ function onRowsTrackPointerDown(e, track) {
     if (!previewEl) {
       previewEl = document.createElement("div");
       previewEl.className = "tp-bar tp-bar-preview";
+      previewEl.style.top = spurTop + "px";
+      previewEl.style.height = VORSCHAU_H + "px";
       track.appendChild(previewEl);
     }
     previewEl.style.left = dayToX(lo) + "px";
     previewEl.style.width = dayToX(hi + 1) - dayToX(lo) + "px";
+    previewEl.textContent = zeitraumKurz(lo, hi);
   };
 
   const onUp = (ev) => {

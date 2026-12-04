@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=34">
+<link rel="stylesheet" href="../css/style.css?v=35">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -195,7 +195,10 @@
     position: absolute; left: 0; right: 0; pointer-events: none;
     border-top: 1px dashed var(--border); opacity: 0.7;
   }
-  .tp-bar-preview { opacity: 0.45; background: var(--text-muted) !important; pointer-events: none; }
+  .tp-bar-preview {
+    opacity: 0.6; background: var(--text-muted) !important; pointer-events: none;
+    justify-content: center; font-size: 11px; padding: 0 6px;
+  }
 
   .tp-bar {
     position: absolute; border-radius: 5px;
@@ -331,7 +334,8 @@
       <b>Projekte</b>: Balken und Termine liegen direkt im Projekt und werden
       automatisch so gestapelt, dass sich nichts überdeckt — aufeinander
       folgende Phasen landen hintereinander auf einer Spur. Ziehen auf einer
-      freien Stelle legt einen Balken an, ein Klick einen Termin; unter den
+      freien Stelle legt einen Balken an (die Vorschau zeigt dabei den
+      Zeitraum), ein Klick einen Termin; unter den
       belegten Spuren bleibt dafür immer eine leere Spur frei. Einen
       bestehenden Balken verschiebt man durch Ziehen (an den Rändern ziehen
       passt nur Start oder Ende an), ein Klick ohne Ziehen öffnet den
@@ -468,7 +472,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="../shared/common.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
