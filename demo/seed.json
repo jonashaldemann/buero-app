@@ -119,69 +119,144 @@
           "titel": "Weiterbildung",
           "start": "2026-11-12",
           "ende": "2026-11-13"
+        },
+        {
+          "id": "demo-f3",
+          "titel": "Ferien",
+          "typ": "balken",
+          "start": "2027-02-22",
+          "ende": "2027-03-01"
         }
       ]
     },
-    "mitarbeiterSchema": {},
+    "mitarbeiterSchema": {
+      "an": {
+        "regeln": [
+          {
+            "wochentag": 0,
+            "intervall": 1
+          },
+          {
+            "wochentag": 1,
+            "intervall": 1
+          },
+          {
+            "wochentag": 2,
+            "intervall": 1
+          },
+          {
+            "wochentag": 3,
+            "intervall": 1
+          }
+        ],
+        "ausnahmen": [],
+        "zusatz": []
+      },
+      "tb": {
+        "regeln": [
+          {
+            "wochentag": 0,
+            "intervall": 1
+          },
+          {
+            "wochentag": 3,
+            "intervall": 1
+          },
+          {
+            "wochentag": 4,
+            "intervall": 2,
+            "anker": "2026-12-04"
+          }
+        ],
+        "ausnahmen": [],
+        "zusatz": []
+      }
+    },
     "projekte": [
       {
         "id": "demo-pr1",
         "titel": "014 Wohnhaus Seestrasse",
         "aufgeklappt": true,
-        "aufgaben": [
+        "aufgaben": [],
+        "eintraege": [
           {
-            "id": "demo-a1",
+            "id": "demo-e1",
+            "typ": "balken",
             "titel": "Bauprojekt",
-            "eintraege": [
-              {
-                "id": "demo-e1",
-                "typ": "balken",
-                "titel": "Bauprojekt",
-                "start": "2026-10-05",
-                "ende": "2026-11-20",
-                "pensum": {
-                  "an": 60
-                }
-              }
-            ]
+            "start": "2026-10-05",
+            "ende": "2026-11-20",
+            "pensum": {
+              "an": 60
+            },
+            "gruppe": "Bauprojekt",
+            "budget": 180
           },
           {
-            "id": "demo-a2",
-            "titel": "Baueingabe",
-            "eintraege": [
-              {
-                "id": "demo-e2",
-                "typ": "meilenstein",
-                "titel": "Eingabe Gemeinde",
-                "start": "2026-11-27",
-                "ende": "2026-11-27"
-              }
-            ]
+            "id": "demo-e2",
+            "typ": "meilenstein",
+            "titel": "Eingabe Gemeinde",
+            "start": "2026-11-27",
+            "ende": "2026-11-27",
+            "gruppe": "Baueingabe"
+          },
+          {
+            "id": "demo-e4",
+            "typ": "balken",
+            "titel": "Ausführungsplanung",
+            "start": "2027-01-11",
+            "ende": "2027-03-19",
+            "pensum": {
+              "an": 40,
+              "tb": 20
+            },
+            "budget": 260
+          },
+          {
+            "id": "demo-e5",
+            "typ": "meilenstein",
+            "titel": "Baustart",
+            "start": "2027-04-05",
+            "ende": "2027-04-05"
           }
-        ]
+        ],
+        "farbe": "#C97960"
       },
       {
         "id": "demo-pr2",
         "titel": "021 Werkhof Riedmatt",
         "aufgeklappt": true,
-        "aufgaben": [
+        "aufgaben": [],
+        "eintraege": [
           {
-            "id": "demo-a3",
-            "titel": "Ausschreibung",
-            "eintraege": [
-              {
-                "id": "demo-e3",
-                "typ": "balken",
-                "titel": "Ausschreibung Rohbau",
-                "start": "2026-10-19",
-                "ende": "2026-12-11",
-                "pensum": {
-                  "tb": 40
-                }
-              }
-            ]
+            "id": "demo-e3",
+            "typ": "balken",
+            "titel": "Ausschreibung Rohbau",
+            "start": "2026-10-19",
+            "ende": "2026-12-11",
+            "pensum": {
+              "tb": 40
+            },
+            "gruppe": "Ausschreibung"
+          },
+          {
+            "id": "demo-e6",
+            "typ": "balken",
+            "titel": "Vergaben",
+            "start": "2026-12-14",
+            "ende": "2027-02-12",
+            "pensum": {
+              "tb": 35
+            }
+          },
+          {
+            "id": "demo-e7",
+            "typ": "meilenstein",
+            "titel": "Submission",
+            "start": "2027-02-16",
+            "ende": "2027-02-16"
           }
-        ]
+        ],
+        "farbe": "#8F9A85"
       }
     ],
     "updatedAt": "2026-10-30T16:04:00.000Z",

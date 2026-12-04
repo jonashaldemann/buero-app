@@ -1,4 +1,4 @@
-const CACHE_NAME = "timeline-v31";
+const CACHE_NAME = "timeline-v32";
 const ASSETS = [
   "./",
   "./index.html",

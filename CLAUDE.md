@@ -107,7 +107,8 @@ Die Eckpunkte, die nur EIN Modul betreffen, stehen in dessen eigener
 `CLAUDE.md` -- sie wird geladen, sobald Claude mit Dateien in jenem Ordner
 arbeitet, und kostet sonst nichts: `baukosten/CLAUDE.md`,
 `modellviewer/CLAUDE.md`, `quittung/CLAUDE.md`, `pendenzen/CLAUDE.md`,
-`protokoll/CLAUDE.md`, `finanzplanung/CLAUDE.md`, `adressliste/CLAUDE.md`.
+`protokoll/CLAUDE.md`, `finanzplanung/CLAUDE.md`, `adressliste/CLAUDE.md`,
+`timeline/CLAUDE.md`.
 **Neue modulspezifische Eckpunkte gehören dorthin, nicht hierher** -- hier
 steht nur, was für mehrere Module zugleich gilt.
 

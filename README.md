@@ -1314,17 +1314,39 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
     Über das 🗓-Symbol neben dem Namen lässt sich pro Person ein
     **Wochenschema** hinterlegen (an welchen Wochentagen sie regulär da ist,
     wahlweise "jede Woche" oder "jede 2. Woche" ab einem gewählten
-    Ankerdatum) — die zutreffenden Tage werden in der jeweiligen Zeile
-    grünlich markiert, gelten automatisch fürs ganze (rollende) Jahr und
-    blenden sich an Tagen mit einem Ferien/Frei-Balken von selbst aus.
-    Samstage/Sonntage ohne Anwesenheit sind stattdessen grau hinterlegt (ein
-    Tag ist also immer entweder grünlich oder grau, nie beides). Ein
-    einfacher Klick auf einen Tag in der Mitarbeiter-Zeile schaltet dessen
-    Anwesenheit einzeln um: ein grünlich markierter Tag wird zur
-    **Ausnahme** (z.B. ein einzelner freier Montag ohne eigenen
-    Ferien-Eintrag), ein nicht markierter Tag (z.B. ein Sonntag) wird zum
-    einzelnen **Zusatztag** (ein ausserordentlicher Einsatz ausserhalb des
-    Schemas) — nochmaliges Anklicken macht das jeweils rückgängig.
+    Ankerdatum); in Kurzform steht es unter dem Namen, z.B. "Mo Di · Fr
+    14-tägl.".
+
+    **Anwesenheit als Füllstand** (`anwesenheitHtml()`/`tagInfo()` in
+    `timeline/app.js`): Jeder Anwesenheitstag ist ein helles Feld, das von
+    unten so weit gefüllt ist, wie der Tag **verplant** ist (Summe aller
+    Pensen dieses Tages über alle Projekte, auf 100% gedeckelt). Überbucht
+    wird das Feld rötlich mit rotem Strich oben, ein Zusatztag bekommt einen
+    kleinen blauen Punkt oben rechts, eine Ausnahme einen gestrichelten
+    Rahmen ohne Füllung. Tage ohne Arbeit bleiben leer, Samstag/Sonntag nur
+    leicht getönt. Ferientage bekommen bewusst **kein** eigenes Feld — dort
+    liegt ohnehin der schraffierte Ferienbalken mit seiner Beschriftung.
+
+    Die Darstellung hat **drei Stufen**, umgeschaltet nach der Tagesbreite
+    (`ANWESENHEIT_TAGE_MIN_WIDTH`/`ANWESENHEIT_DETAIL_MIN_WIDTH`):
+
+    | Stufe | ab | Darstellung |
+    |---|---|---|
+    | 1 · Wochen | < 10 px/Tag | eine Zelle je Person und Woche: Füllung/Zahl = Ø verplantes Pensum über die Anwesenheitstage dieser Woche, darunter ein Punkt je Wochentag (gefüllt = anwesend, leer = Ausnahme/Ferien, rot = überbucht; Wochenendtage nur, wenn dort ein Zusatztag liegt) |
+    | 2 · Tage kompakt | 10–24 px/Tag | jeder Tag ein eigenes Feld ohne Zahl, Kopfzeile mit den Initialen der Wochentage |
+    | 3 · Tage im Detail | ab 24 px/Tag | zusätzlich das verplante Pensum als Zahl im Feld (ohne "%"), Kopfzeile mit Wochentag und Datum |
+
+    Die Zahl steht nur, wo tatsächlich etwas verplant ist — ein freier Tag
+    bleibt zahlenfrei. Jedes Feld hat einen Tooltip, der "%" ausschreibt
+    (z.B. "Di 8.12.: 90 % verplant, 0.8 h frei", in der Woche "KW 50: 3
+    Anwesenheitstage, Ø 90 % verplant").
+
+    **Umschalten** (Ausnahme bzw. Zusatztag) geht nur in Stufe 3: ein Klick
+    auf einen Schema-Tag macht ihn zur **Ausnahme** (z.B. ein einzelner
+    freier Montag ohne eigenen Ferien-Eintrag), ein Klick auf einen nicht
+    markierten Tag zum einzelnen **Zusatztag** — nochmaliges Anklicken macht
+    es rückgängig. In Stufe 1 und 2 zoomt ein Klick stattdessen auf diese
+    Stelle hinein, statt blind den falschen Tag zu treffen.
   - **Projekte** — entweder per Dropdown aus derselben zentralen `projekte.txt`
     wie Zeiterfassung/Pendenzen (siehe Abschnitt "Zentrale Konfiguration"
     oben; Zuordnung/Farbe über den Namen, nicht die Nummer) oder frei benannt
@@ -1357,9 +1379,9 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
     steht rechtsbündig neben dem Projektnamen und bleibt weg, wo nirgends ein
     Pensum zugewiesen ist.
 
-    Das **Restpensum** (100% minus die Summe aller an diesem Tag über alle
-    Projekte hinweg zugewiesenen Pensen) zeigt sich direkt in der
-    Mitarbeiter-Zeile (`restpensumPercent()` in `timeline/app.js`).
+    Wie stark eine Person an einem Tag verplant ist, zeigt sich direkt in
+    ihrer Zeile — siehe "Anwesenheit als Füllstand" oben
+    (`bookedPensumPercent()` in `timeline/app.js`).
 - **Migration (Dezember 2026)**: Dateien im alten Format
   (`projekte[].aufgaben[].eintraege[]`) werden **beim Laden** nach
   `projekte[].eintraege[]` umgestellt (`migriereZeitplan()`), nicht durch

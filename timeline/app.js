@@ -51,7 +51,13 @@ const DAY_MS = 86400000;
 let DAY_WIDTH = 8; // px pro Tag -- veränderlich, siehe Zoom (onScrollWheel())
 const DAY_WIDTH_MIN = 1.2; // "2 J" am Stück braucht sehr schmale Tage
 const DAY_WIDTH_MAX = 32;
-const DAY_HEADER_MIN_WIDTH = 20; // ab dieser Tagesbreite lohnt sich eine eigene Tages-Kopfzeile
+// Die drei Stufen der Anwesenheitsdarstellung (und damit auch der
+// Tages-Kopfzeile), umgeschaltet nach der Tagesbreite:
+//   Stufe 1 (< 10px)  eine Zelle pro Woche
+//   Stufe 2 (10-24px) jeder Tag ein Feld, ohne Zahl, Kopfzeile mit Initialen
+//   Stufe 3 (>= 24px) zusätzlich die Zahl im Feld, Kopfzeile Wochentag+Datum
+const ANWESENHEIT_TAGE_MIN_WIDTH = 10;
+const ANWESENHEIT_DETAIL_MIN_WIDTH = 24;
 const DAY_GRID_MIN_WIDTH = 10; // ab dieser Tagesbreite wird auch das Tagesraster gezeichnet
 const LABEL_WIDTH = 200; // px, sticky linke Spalte
 
@@ -275,6 +281,11 @@ function nextOccurrenceIso(wochentag, fromDate) {
   return toISO(d);
 }
 
+function isWeekendDate(date) {
+  const dow = date.getDay();
+  return dow === 0 || dow === 6;
+}
+
 // ---------- Pensum / Stunden pro Balken ----------
 
 const STUNDEN_PRO_TAG = 8;
@@ -335,11 +346,42 @@ function bookedPensumPercent(personKey, iso) {
   return sum;
 }
 
-// Restpensum = 100% minus bereits verplantes Pensum an diesem Tag -- nur an
-// Anwesenheitstagen sinnvoll (sonst null), negativ bei Überbuchung.
-function restpensumPercent(personKey, iso) {
-  if (!isAttendanceDay(personKey, iso)) return null;
-  return Math.round(100 - bookedPensumPercent(personKey, iso));
+// Was ist das für ein Tag? Eine Antwort für die ganze Darstellung der
+// Mitarbeiter-Zeile (siehe anwesenheitHtml()) -- dieselbe Logik wie
+// isAttendanceDay(), aber mit Begründung statt nur ja/nein:
+//   "ferien"     durch einen Ferien/Frei-Balken abgedeckt
+//   "ausnahme"   Schema-Tag, an dem die Person ausnahmsweise fehlt
+//   "anwesend"   Anwesenheitstag (gebucht = verplantes Pensum in %)
+//   "ueber"      Anwesenheitstag mit mehr als 100% verplant
+//   "wochenende" kein Arbeitstag, aber Samstag/Sonntag
+//   "frei"       kein Arbeitstag unter der Woche
+function tagInfo(personKey, iso) {
+  const schema = getSchema(personKey);
+  const date = parseISO(iso);
+  if (isVacationCovered(personKey, iso)) return { art: "ferien" };
+  const patternMatch = schema.regeln.some((r) => matchesRegel(r, date));
+  if (patternMatch && (schema.ausnahmen || []).includes(iso)) return { art: "ausnahme" };
+  const istZusatz = (schema.zusatz || []).includes(iso);
+  if (patternMatch || istZusatz) {
+    const gebucht = Math.round(bookedPensumPercent(personKey, iso));
+    return { art: gebucht > 100 ? "ueber" : "anwesend", gebucht, zusatz: istZusatz };
+  }
+  return { art: isWeekendDate(date) ? "wochenende" : "frei" };
+}
+
+// Wochenschema in Kurzform unter dem Namen, z.B. "Mo Di · Fr 14-tägl."
+function schemaKurzform(personKey) {
+  const regeln = getSchema(personKey).regeln || [];
+  const tage = (intervall) => regeln
+    .filter((r) => (r.intervall || 1) === intervall)
+    .sort((a, b) => a.wochentag - b.wochentag)
+    .map((r) => WEEKDAY_LABELS[r.wochentag]);
+  const jede = tage(1);
+  const zwei = tage(2);
+  const teile = [];
+  if (jede.length) teile.push(jede.join(" "));
+  if (zwei.length) teile.push(`${zwei.join(" ")} 14-tägl.`);
+  return teile.join(" · ");
 }
 
 // ---------- Migration: Aufgaben-Ebene -> Einträge direkt im Projekt -----
@@ -562,22 +604,31 @@ function renderWeekHeader() {
   return weeks;
 }
 
-// Dritte, feinste Kopfzeile mit dem Datum jedes einzelnen Tages -- lohnt
-// sich erst, wenn genug hineingezoomt wurde (siehe onScrollWheel()), sonst
-// wären die Zahlen ohnehin nicht lesbar; bleibt bis dahin leer/versteckt.
+function anwesenheitStufe() {
+  if (DAY_WIDTH < ANWESENHEIT_TAGE_MIN_WIDTH) return 1;
+  return DAY_WIDTH < ANWESENHEIT_DETAIL_MIN_WIDTH ? 2 : 3;
+}
+
+// Dritte, feinste Kopfzeile: in Stufe 2 nur die Initiale des Wochentags, in
+// Stufe 3 Wochentag und Datum. In Stufe 1 (Wochen) bleibt sie weg -- dort
+// wären die Zahlen ohnehin nicht lesbar.
 function renderDayHeader() {
   const track = document.getElementById("tpDayTrack");
-  const show = DAY_WIDTH >= DAY_HEADER_MIN_WIDTH;
-  track.style.display = show ? "" : "none";
-  if (!show) {
+  const stufe = anwesenheitStufe();
+  track.style.display = stufe >= 2 ? "" : "none";
+  if (stufe < 2) {
     track.innerHTML = "";
     return;
   }
   track.style.width = totalWidth + "px";
+  track.style.height = stufe === 3 ? "26px" : "14px";
   let html = "";
   for (let d = 0; d < totalDays; d++) {
     const date = addDays(rangeStartDate, d);
-    html += `<div class="tp-day-tick" style="left:${dayToX(d)}px; width:${dayToX(d + 1) - dayToX(d)}px;">${date.getDate()}</div>`;
+    const wd = WEEKDAY_LABELS[weekdayIndexMonday(date)];
+    const links = dayToX(d);
+    const inhalt = stufe === 3 ? `${wd}<br>${date.getDate()}.` : wd.slice(0, 1);
+    html += `<div class="tp-day-tick${isWeekendDate(date) ? " tp-day-tick-we" : ""}" style="left:${links}px; width:${dayToX(d + 1) - links}px;">${inhalt}</div>`;
   }
   track.innerHTML = html;
 }
@@ -609,11 +660,6 @@ function dayGridlinesHtml() {
     html += `<div class="tp-day-gridline" style="left:${dayToX(d)}px;"></div>`;
   }
   return html;
-}
-
-function isWeekendDate(date) {
-  const dow = date.getDay();
-  return dow === 0 || dow === 6;
 }
 
 // Ein Balken, der schon vor "heute" beginnt (rollendes Fenster -- ein
@@ -733,6 +779,9 @@ function renderEntryHtml(entry, loc, color, opt = {}) {
   const locAttr = escapeHtml(JSON.stringify(loc));
   const titleAttr = escapeHtml(entry.titel || "");
   const hours = totalEntryHours(entry);
+  // Ferien/Frei: schraffiert statt flächig grau, einmal beschriftet -- in
+  // der Personenzeile ist das die einzige Stelle, an der Ferien auftauchen.
+  const ferienKlasse = loc.type === "mitarbeiter" && isFreiTitle(entry.titel) ? " tp-bar-ferien" : "";
   if (entry.typ === "meilenstein") {
     const x = dateToX(entry.start);
     if (x < 0 || x > totalWidth) return ""; // ausserhalb des sichtbaren Fensters
@@ -773,7 +822,7 @@ function renderEntryHtml(entry, loc, color, opt = {}) {
   }
   const stundenHtml = stunden && stundenBreite <= width - 40
     ? `<span class="tp-bar-hours${ueberzogen ? " tp-ueber-budget" : ""}">${stunden}</span>` : "";
-  return `<div class="tp-bar" style="left:${left}px; width:${width}px; top:${top}px; height:22px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
+  return `<div class="tp-bar${ferienKlasse}" style="left:${left}px; width:${width}px; top:${top}px; height:22px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
     <span class="tp-bar-handle" data-handle="left"></span>
     <span class="tp-bar-label">${innenText}</span>
     ${stundenHtml}
@@ -796,53 +845,92 @@ function renderRowHtml({ labelHtml, trackLoc, items, cls, bgHtml, hoehe, zeichen
   </div>`;
 }
 
-// Ab dieser Tagesbreite lohnt sich eine eingeblendete Restpensum-Zahl im
-// Streifen -- darunter wäre der Text ohnehin nicht lesbar (wie bei
-// DAY_HEADER_MIN_WIDTH).
-const RESTPENSUM_LABEL_MIN_WIDTH = 28;
+// Anwesenheit in der Mitarbeiter-Zeile, HINTER den Ferienbalken derselben
+// Zeile (daher als bgHtml, siehe renderRowHtml()). Statt grüner Abstufungen
+// ist jeder Tag ein Feld, dessen Füllung von unten dem verplanten Pensum
+// entspricht (auf 100% gedeckelt). Ferientage bleiben leer -- dort liegt
+// ohnehin der schraffierte Ferienbalken mit seiner Beschriftung, ein
+// zweites Mal schraffieren wäre doppelt.
+const ATT_TOP = 5;
+const ATT_H = 22;
+const ATT_WOCHE_H = 14; // Zelle in Stufe 1, darunter die Wochentagspunkte
 
-// Anwesenheitstage aus dem Wochenschema als dezente Streifen HINTER den
-// Balken/Meilensteinen derselben Zeile (daher als bgHtml vor den Einträgen
-// eingefügt, siehe renderRowHtml()): grau bei Wochenende OHNE Anwesenheit
-// (ersetzt das frühere, zeilenübergreifende Wochenend-Overlay), sonst
-// grünlich gemäss Restpensum -- heller/Standardgrün ohne jede Buchung,
-// dunkler mit zunehmender Buchung, rötlich bei Überbuchung (Restpensum <0).
-// Ab RESTPENSUM_LABEL_MIN_WIDTH erscheint zusätzlich die Restpensum-Zahl im
-// Streifen (nur wenn tatsächlich etwas gebucht ist -- ein unverplanter Tag
-// bleibt bewusst zahlenfrei, siehe Todo "kompakt und grafisch clever").
-function attendanceStripesHtml(personKey) {
-  const runs = [];
-  let cur = null;
-  for (let d = 0; d < totalDays; d++) {
-    const date = addDays(rangeStartDate, d);
-    const iso = toISO(date);
-    let kind = null;
-    let value = null;
-    if (isAttendanceDay(personKey, iso)) {
-      value = restpensumPercent(personKey, iso);
-      kind = value < 0 ? "over" : value === 0 ? "full" : value < 100 ? "partial" : "free";
-    } else if (isWeekendDate(date)) {
-      kind = "weekend";
-    }
-    if (!kind) { if (cur) { runs.push(cur); cur = null; } continue; }
-    const runKey = kind + ":" + value;
-    if (cur && cur.runKey === runKey) cur.end = d;
-    else { if (cur) runs.push(cur); cur = { start: d, end: d, kind, value, runKey }; }
+function tagTooltip(date, info) {
+  const datum = `${WEEKDAY_LABELS[weekdayIndexMonday(date)]} ${date.getDate()}.${date.getMonth() + 1}.`;
+  if (info.art === "ausnahme") return `${datum}: Ausnahme, nicht da`;
+  const frei = ((100 - info.gebucht) / 100) * STUNDEN_PRO_TAG;
+  const rest = frei < 0 ? `${chNumber(-frei)} h über` : `${chNumber(frei)} h frei`;
+  return `${datum}: ${info.gebucht} % verplant, ${rest}${info.zusatz ? " · Zusatztag" : ""}`;
+}
+
+function tagFeldHtml(personKey, d, stufe) {
+  const date = addDays(rangeStartDate, d);
+  const info = tagInfo(personKey, toISO(date));
+  if (info.art === "ferien" || info.art === "frei") return "";
+  const links = dayToX(d);
+  const breite = dayToX(d + 1) - links;
+  if (breite < 2) return "";
+  const stil = `left:${links + 1}px; width:${Math.max(1, breite - 2)}px; top:${ATT_TOP}px; height:${ATT_H}px;`;
+  if (info.art === "wochenende") return `<div class="tp-tag tp-tag-wochenende" style="${stil}"></div>`;
+  if (info.art === "ausnahme") {
+    return `<div class="tp-tag tp-tag-ausnahme" style="${stil}" title="${escapeHtml(tagTooltip(date, info))}"></div>`;
   }
-  if (cur) runs.push(cur);
+  const fuellung = Math.min(100, Math.max(0, info.gebucht));
+  // Ein unverplanter Tag bleibt bewusst zahlenfrei -- eine "0" in jedem
+  // freien Feld wäre nur Rauschen, das helle Feld sagt dasselbe.
+  const zahl = stufe === 3 && breite >= 18 && info.gebucht ? `<span class="tp-tag-zahl">${info.gebucht}</span>` : "";
+  const punkt = info.zusatz && breite >= 8 ? `<span class="tp-tag-zusatz"></span>` : "";
+  return `<div class="tp-tag${info.art === "ueber" ? " tp-tag-ueber" : ""}" style="${stil}" title="${escapeHtml(tagTooltip(date, info))}">
+    <span class="tp-tag-fuell" style="height:${fuellung}%;"></span>${zahl}${punkt}</div>`;
+}
 
-  const KIND_CLASS = { partial: " tp-attendance-partial", full: " tp-attendance-full", over: " tp-attendance-over" };
-  return runs
-    .map((r) => {
-      const left = dayToX(r.start);
-      const width = dayToX(r.end + 1) - left;
-      if (r.kind === "weekend") return `<div class="tp-weekend-stripe" style="left:${left}px; width:${width}px;"></div>`;
-      const cls = "tp-attendance-stripe" + (KIND_CLASS[r.kind] || "");
-      const showLabel = r.kind !== "free" && DAY_WIDTH >= RESTPENSUM_LABEL_MIN_WIDTH;
-      const label = showLabel ? `<span class="tp-restpensum-label" style="left:${width / 2}px;">${r.value}%</span>` : "";
-      return `<div class="${cls}" style="left:${left}px; width:${width}px;" title="Restpensum: ${r.value}%">${label}</div>`;
-    })
-    .join("");
+// Stufe 1: eine Zelle je Person und Woche. Zahl/Füllung zeigen das
+// durchschnittlich verplante Pensum über die ANWESENHEITSTAGE dieser Woche,
+// darunter steht ein Punkt je Wochentag -- so sieht man das Schema (z.B. Fr
+// 14-täglich) schon in der Übersicht.
+function wochenFeldHtml(personKey, startIdx) {
+  const tage = [];
+  for (let i = 0; i < 7 && startIdx + i < totalDays; i++) {
+    const date = addDays(rangeStartDate, startIdx + i);
+    tage.push({ date, info: tagInfo(personKey, toISO(date)) });
+  }
+  const anwesend = tage.filter((t) => t.info.art === "anwesend" || t.info.art === "ueber");
+  const links = dayToX(startIdx);
+  const breite = dayToX(startIdx + tage.length) - links;
+  if (!anwesend.length || breite < 4) return "";
+
+  const schnitt = Math.round(anwesend.reduce((sum, t) => sum + t.info.gebucht, 0) / anwesend.length);
+  const ueber = schnitt > 100;
+  const kw = kalenderwoche(tage[0].date);
+  const tip = `KW ${kw}: ${anwesend.length} Anwesenheitstag${anwesend.length === 1 ? "" : "e"}, Ø ${schnitt} % verplant`;
+  const zelleStil = `left:${links + 1}px; width:${Math.max(1, breite - 2)}px; top:${ATT_TOP}px; height:${ATT_WOCHE_H}px;`;
+  const zahl = breite >= 20 && schnitt ? `<span class="tp-tag-zahl">${schnitt}</span>` : "";
+
+  // Punkte: gefüllt = anwesend, leer = Ausnahme/Ferien, rot = überbucht.
+  // Ein Wochenendtag erscheint nur, wenn dort ein Zusatztag liegt.
+  let punkte = "";
+  if (breite >= 30) {
+    const sichtbar = tage.filter((t) => !isWeekendDate(t.date) || t.info.zusatz);
+    punkte = `<div class="tp-woche-punkte" style="left:${links + 1}px; width:${Math.max(1, breite - 2)}px; top:${ATT_TOP + ATT_WOCHE_H + 1}px;">` +
+      sichtbar.map((t) => {
+        const art = t.info.art === "ueber" ? " tp-punkt-ueber" : (t.info.art === "anwesend" ? " tp-punkt-voll" : "");
+        return `<span class="tp-punkt${art}"></span>`;
+      }).join("") + "</div>";
+  }
+  return `<div class="tp-tag${ueber ? " tp-tag-ueber" : ""}" style="${zelleStil}" title="${escapeHtml(tip)}">
+    <span class="tp-tag-fuell" style="height:${Math.min(100, schnitt)}%;"></span>${zahl}</div>${punkte}`;
+}
+
+function anwesenheitHtml(personKey) {
+  const stufe = anwesenheitStufe();
+  let html = "";
+  if (stufe === 1) {
+    // rangeStartDate ist immer ein Montag, die Wochen beginnen also bei 0.
+    for (let d = 0; d < totalDays; d += 7) html += wochenFeldHtml(personKey, d);
+    return html;
+  }
+  for (let d = 0; d < totalDays; d++) html += tagFeldHtml(personKey, d, stufe);
+  return html;
 }
 
 function projektTotalHours(proj) {
@@ -886,11 +974,14 @@ function renderRows() {
     const loc = { type: "mitarbeiter", key: p.key };
     const eintraege = zeitplan.mitarbeiterEintraege[p.key] || [];
     html += renderRowHtml({
-      labelHtml: `<span class="tp-row-title">${escapeHtml(p.name)}</span>
+      labelHtml: `<span class="tp-person-cell">
+          <span class="tp-row-title">${escapeHtml(p.name)}</span>
+          <span class="tp-person-schema">${escapeHtml(schemaKurzform(p.key))}</span>
+        </span>
         <button type="button" class="tp-schema-btn" data-action="edit-schema" data-person="${p.key}" title="Wochenschema bearbeiten">🗓</button>`,
       trackLoc: loc,
       items: eintraege.map((entry) => ({ entry, loc, color: VACATION_COLOR, opt: { top: 6 } })),
-      bgHtml: attendanceStripesHtml(p.key)
+      bgHtml: anwesenheitHtml(p.key)
     });
   });
 
@@ -1235,7 +1326,11 @@ function onRowsTrackPointerDown(e, track) {
 
     const clickIso = toISO(addDays(rangeStartDate, startDayIdx));
     if (loc.type === "mitarbeiter") {
-      toggleAttendance(loc.key, clickIso);
+      // Umgeschaltet wird nur in der Detailstufe -- in den gröberen Stufen
+      // trifft man den einzelnen Tag gar nicht sicher, dort zoomt ein Klick
+      // stattdessen auf diese Stelle hinein.
+      if (anwesenheitStufe() === 3) toggleAttendance(loc.key, clickIso);
+      else zoomeAufTag(startDayIdx);
       return;
     }
     openEntryDialog(loc, null, { typ: "meilenstein", start: clickIso });
@@ -1476,6 +1571,14 @@ function markiereZoomStufe() {
     btn.classList.toggle("aktiv", beste && Number(btn.dataset.tage) === beste.tage && beste.abstand < 0.2);
   });
 }
+// Auf die Detailstufe hineinzoomen und den angeklickten Tag mittig stellen.
+function zoomeAufTag(idx) {
+  DAY_WIDTH = Math.max(DAY_WIDTH, ANWESENHEIT_DETAIL_MIN_WIDTH + 2);
+  renderAll();
+  markiereZoomStufe();
+  scrolleZuTag(idx, Math.round(sichtbareBreite() / 2));
+}
+
 function zeigeHeute() {
   const idx = daysBetween(rangeStartDate, new Date());
   scrolleZuTag(Math.max(0, idx), Math.round(sichtbareBreite() * 0.15));

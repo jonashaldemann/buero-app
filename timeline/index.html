@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=31">
+<link rel="stylesheet" href="../css/style.css?v=32">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -60,8 +60,9 @@
   .tp-week-track { position: relative; height: 18px; border-top: 1px solid var(--border); }
   .tp-week-tick { position: absolute; top: 2px; bottom: 0; border-left: 1px solid var(--border); padding-left: 3px; }
   .tp-week-label { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
-  .tp-day-track { position: relative; height: 16px; border-top: 1px solid var(--border); }
-  .tp-day-tick { position: absolute; top: 1px; font-size: 9px; color: var(--text-muted); text-align: center; }
+  .tp-day-track { position: relative; height: 14px; border-top: 1px solid var(--border); }
+  .tp-day-tick { position: absolute; top: 1px; font-size: 9px; line-height: 1.25; color: var(--text-muted); text-align: center; }
+  .tp-day-tick-we { opacity: 0.45; }
 
   .tp-rows-wrap { position: relative; }
   .tp-week-grid-layer {
@@ -72,19 +73,45 @@
      neben der Kante eines dort beginnenden Balkens statt auf ihr. */
   .tp-week-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.75; }
   .tp-day-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.3; }
-  /* Wochenend-Tage ohne Anwesenheit (grau) bzw. Anwesenheitstage laut
-     Wochenschema (grün, abgestuft nach Restpensum) -- pro Mitarbeiter-Zeile,
-     siehe attendanceStripesHtml() in app.js. Ein Tag ist immer nur eines
-     von beiden, nie überlagert. */
-  .tp-weekend-stripe { position: absolute; top: 0; bottom: 0; background: rgba(60, 50, 40, 0.08); pointer-events: none; }
-  .tp-attendance-stripe { position: absolute; top: 0; bottom: 0; background: rgba(90, 140, 95, 0.22); pointer-events: none; }
-  .tp-attendance-partial { background: rgba(70, 120, 80, 0.36); }
-  .tp-attendance-full { background: rgba(55, 95, 65, 0.52); }
-  .tp-attendance-over { background: rgba(196, 92, 70, 0.4); }
-  .tp-restpensum-label {
-    position: absolute; top: 50%; transform: translate(-50%, -50%);
-    font-size: 9px; font-weight: 600; color: #33302b; white-space: nowrap; pointer-events: none;
+  /* Anwesenheit pro Mitarbeiter-Zeile (anwesenheitHtml() in app.js): ein
+     helles Feld heisst "anwesend", die Füllung von unten entspricht dem
+     verplanten Pensum. In Stufe 1 ist dasselbe Feld eine ganze Woche, mit
+     einem Punkt je Wochentag darunter. */
+  .tp-tag {
+    position: absolute; border-radius: 3px; overflow: hidden; pointer-events: none;
+    background: rgba(90, 140, 95, 0.13);
+    display: flex; align-items: center; justify-content: center;
   }
+  .tp-tag-fuell { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(70, 120, 80, 0.42); }
+  .tp-tag-zahl { position: relative; font-size: 9px; color: #33302b; white-space: nowrap; }
+  /* Überbucht: rötliches Feld mit rotem Strich oben. */
+  .tp-tag-ueber { background: rgba(196, 92, 70, 0.22); box-shadow: inset 0 2px 0 #C0462F; }
+  .tp-tag-ueber .tp-tag-fuell { background: rgba(196, 92, 70, 0.45); }
+  /* Zusatztag: kleiner blauer Punkt oben rechts. */
+  .tp-tag-zusatz {
+    position: absolute; top: 2px; right: 2px; width: 4px; height: 4px;
+    border-radius: 50%; background: #4F7089;
+  }
+  /* Ausnahme: gestrichelter Rahmen ohne Füllung. Kein Arbeitstag: leer,
+     Wochenende nur leicht getönt. */
+  .tp-tag-ausnahme { background: none; border: 1px dashed var(--border); }
+  .tp-tag-wochenende { background: rgba(60, 50, 40, 0.06); border-radius: 0; }
+
+  .tp-woche-punkte { position: absolute; display: flex; gap: 2px; justify-content: center; pointer-events: none; }
+  .tp-punkt { width: 4px; height: 4px; border-radius: 50%; border: 1px solid rgba(70, 120, 80, 0.55); }
+  .tp-punkt-voll { background: rgba(70, 120, 80, 0.75); }
+  .tp-punkt-ueber { background: #C0462F; border-color: #C0462F; }
+
+  /* Ferien/Frei in der Personenzeile: schraffiert statt flächig grau --
+     die einzige Stelle, an der Ferien noch auftauchen. */
+  .tp-bar-ferien {
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.45) 0 3px, transparent 3px 7px);
+  }
+  .tp-bar-ferien .tp-bar-label { color: #4a443c; }
+
+  /* Name und Wochenschema untereinander in der Namensspalte. */
+  .tp-person-cell { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .tp-person-schema { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .tp-section-label {
     position: relative; z-index: 1;
@@ -266,28 +293,37 @@
       <button id="closeHelp" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
     <p class="hint" style="margin-top:0;">
-      Zeitfenster: ab dem Montag dieser Woche zwei Jahre, Spalten nach Wochen
-      (Montagsdatum im Kopf), weit genug hineingezoomt zusätzlich ein dezentes
-      Tagesraster. Bei Aufgaben legt Ziehen auf leerer Fläche einen neuen Balken an,
-      Klicken einen neuen Meilenstein — auf einen bestehenden Balken ziehen
-      verschiebt ihn (an den Rändern ziehen passt nur Start/Ende an), anklicken
-      ohne Ziehen öffnet den Bearbeiten-Dialog mit Datumsfeldern. Bei
-      Mitarbeitenden entstehen Frei/Ferien-Balken bewusst nur durch Ziehen
-      (immer mehrtägig) — ein einfacher Klick auf einen Tag schaltet stattdessen
-      dessen Anwesenheit um: grünlich markierte Tage (laut Wochenschema, über
-      das 🗓-Symbol beim Namen einstellbar) oder graue Wochenend-Tage lassen
-      sich so einzeln aus- bzw. einschalten (z.B. ein freier Montag oder ein
-      zusätzlicher Einsatz an einem sonst freien Sonntag). Frei/Ferien-Balken
-      (Titel enthält "frei"/"ferien"/"weg"/"abwesend", z.B. auch
-      "Weihnachtsferien") werden zusätzlich über allen Zeilen grau hinterlegt
-      (je mehr Personen frei haben, desto dunkler). Bei Aufgaben-Balken lässt
-      sich zusätzlich pro Person ein Pensum in % eintragen — das daraus
-      errechnete Restpensum (100% minus bereits verplantem Pensum) färbt den
-      jeweiligen Anwesenheitstag in der Mitarbeiter-Zeile dunkler ein (rötlich
-      bei Überbuchung), mit der genauen Zahl als Tooltip und, weit genug
-      gezoomt, direkt eingeblendet. Strg/Cmd + Scrollrad (oder Pinch-Geste)
-      zoomt rein/raus, normales Scrollen bzw. Umschalt+Scrollen bleibt
-      seitliches Verschieben.
+      <b>Zeitfenster</b>: ab dem Montag dieser Woche zwei Jahre. Oben Monate
+      und Kalenderwochen, weit genug hineingezoomt zusätzlich Wochentag und
+      Datum pro Tag. Die rote Linie ist heute. Strg/Cmd + Scrollrad (oder
+      Pinch-Geste) zoomt stufenlos, die Knöpfe 6 Wo … 2 J springen auf feste
+      Stufen, "Heute" scrollt zum heutigen Tag.
+    </p>
+    <p class="hint">
+      <b>Projekte</b>: Balken und Termine liegen direkt im Projekt und werden
+      automatisch so gestapelt, dass sich nichts überdeckt — aufeinander
+      folgende Phasen landen hintereinander auf einer Spur. Ziehen auf einer
+      freien Stelle legt einen Balken an, ein Klick einen Termin; unter den
+      belegten Spuren bleibt dafür immer eine leere Spur frei. Einen
+      bestehenden Balken verschiebt man durch Ziehen (an den Rändern ziehen
+      passt nur Start oder Ende an), ein Klick ohne Ziehen öffnet den
+      Bearbeiten-Dialog. Dort lässt sich pro Person ein <b>Pensum</b> in %
+      eintragen — daraus ergibt sich die Stundenzahl (Anwesenheitstage × 8h ×
+      Pensum) — und wahlweise ein <b>Budget</b> in Stunden: am Balken steht
+      dann "53 / 80 h", rötlich, sobald die geplanten Stunden darüber liegen.
+    </p>
+    <p class="hint">
+      <b>Mitarbeitende</b>: Ferien/Frei entstehen bewusst nur durch Ziehen
+      (immer mehrtägig); erkannt werden sie am Titel ("frei", "ferien", "weg",
+      "abwesend", also auch "Weihnachtsferien") und erscheinen schraffiert in
+      der Zeile der Person. Jeder Anwesenheitstag laut Wochenschema (🗓 beim
+      Namen) ist ein helles Feld, das von unten so weit gefüllt ist, wie der
+      Tag verplant ist; überbucht wird es rötlich mit rotem Strich oben. Ein
+      gestricheltes Feld ist eine Ausnahme (Schema-Tag, an dem die Person
+      fehlt), ein blauer Punkt oben rechts ein Zusatztag. Herausgezoomt steht
+      je Woche eine Zelle mit dem Durchschnitt und einem Punkt je Wochentag.
+      Umschalten (Ausnahme/Zusatztag) geht nur in der feinsten Stufe — in den
+      gröberen zoomt ein Klick stattdessen auf diese Stelle hinein.
     </p>
   </div>
 </div>
@@ -404,7 +440,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=31"></script>
-<script src="app.js?v=31"></script>
+<script src="../shared/common.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
