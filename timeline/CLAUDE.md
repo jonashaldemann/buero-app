@@ -25,6 +25,36 @@ Code zusammensuchen müsste.
   Einträge, die vor diesem Montag enden, werden gar nicht gezeichnet
   (`visibleBarRect().offscreen`) — ein Testbalken muss im Fenster liegen.
 
+## Namensspalte und Scrollen
+
+- **Die Namensspalte ist mit `min-width: 0; max-width: 200px` festgenagelt**
+  (nicht nur `flex: 0 0 200px`): ein Flex-Element hat `min-width: auto` und
+  wächst auf die Mindestbreite seines Inhalts. Genau das hatte sie auf bis zu
+  443 px aufgebläht, sobald Name, "296 / 440 h" und ▲▼× zusammenkamen -- und
+  damit die ganze Zeitspur JENER Zeile nach rechts geschoben, je Projekt um
+  einen anderen Betrag. Die Balken sassen schief, obwohl `dayToX()` stimmte.
+  Wer dort Inhalt ergänzt: er muss in 200 px passen oder sich kürzen (der
+  Name mit "…", die Knöpfe absolut über dem rechten Rand).
+- **Ein Test, der nur innerhalb einer Spur misst, findet das nicht.** Die
+  Prüfung muss ABSOLUT sein: Balkenkante gegen die Tagesposition in der
+  Kopfzeile, über mehrere Zeilen hinweg.
+- **`scrollLeft === dayToX(d)` stellt Tag d an den linken Rand -- ohne
+  `LABEL_WIDTH`.** Die Spalte ist sticky und liegt INNERHALB des
+  Scrollbereichs. Mit dem Zuschlag lag jeder Sprung um 200 px daneben.
+  (`onScrollWheel()` rechnet dagegen in Inhaltskoordinaten, dort gehört die
+  Spaltenbreite dazu.)
+- **`heuteIndex()` rechnet ohne Uhrzeit**: `daysBetween()` rundet, mit der
+  laufenden Uhrzeit landete "heute" ab Mittag auf morgen. Für Tests die Zeit
+  festsetzen (`context.addInitScript` mit ersetztem `Date`).
+- **Auf "heute" gestellt wird beim ersten vollständigen Aufbau** (Flag
+  `ersterAufbau` in `renderAll()`), nicht in `init()`: dort steht noch keine
+  Zeile, der Inhalt ist schmal und ein `scrollLeft` würde auf 0 gekappt.
+  Jedes weitere `renderAll()` behält die Scrollposition.
+- **Balken bekommen `top`/`height` inline**, nicht aus der CSS-Regel
+  `.tp-bar`. Wer ein balkenähnliches Element neu baut (z.B. die
+  Zeichenvorschau), muss beides selbst setzen -- sonst ist es 0 px hoch und
+  schlicht unsichtbar.
+
 ## Datenmodell und Migration
 
 - Balken/Termine liegen **direkt im Projekt** (`projekte[].eintraege[]`).
