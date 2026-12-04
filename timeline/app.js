@@ -1005,16 +1005,18 @@ function projectRowLabelHtml(proj, index, count) {
   return `<button type="button" class="tp-toggle-btn" data-action="toggle-projekt" data-projekt="${proj.id}" title="${proj.aufgeklappt ? "Zuklappen" : "Aufklappen"}">${arrow}</button>
     <span class="tp-row-title tp-row-title-strong" data-action="rename-projekt" data-projekt="${proj.id}" title="Klicken zum Umbenennen">${escapeHtml(proj.titel)}</span>
     ${hoursBadgeHtml(projektTotalHours(proj), projektTotalBudget(proj))}
-    <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="-1" title="Nach oben verschieben"${canUp ? "" : " disabled"}>▲</button>
-    <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
-    <button type="button" class="tp-delete-btn" data-action="delete-projekt" data-projekt="${proj.id}" title="Projekt aus der Zeitplanung entfernen">×</button>`;
+    <span class="tp-row-tools">
+      <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="-1" title="Nach oben verschieben"${canUp ? "" : " disabled"}>▲</button>
+      <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
+      <button type="button" class="tp-delete-btn" data-action="delete-projekt" data-projekt="${proj.id}" title="Projekt aus der Zeitplanung entfernen">×</button>
+    </span>`;
 }
 
 function renderRows() {
   const container = document.getElementById("tpRows");
   let html = "";
 
-  html += `<div class="tp-section-label">Mitarbeitende</div>`;
+  html += `<div class="tp-section-label"><span class="tp-section-sticky">Mitarbeitende</span></div>`;
   personen.forEach((p) => {
     const loc = { type: "mitarbeiter", key: p.key };
     const eintraege = zeitplan.mitarbeiterEintraege[p.key] || [];
@@ -1030,7 +1032,7 @@ function renderRows() {
     });
   });
 
-  html += `<div class="tp-section-label">Projekte</div>`;
+  html += `<div class="tp-section-label"><span class="tp-section-sticky">Projekte</span></div>`;
   zeitplan.projekte.forEach((proj, projIdx) => {
     const color = projectColor(proj);
     const loc = { type: "projekt", projektId: proj.id };
@@ -1100,6 +1102,27 @@ function renderTodayMarker() {
   kopf.innerHTML = `<div class="tp-today-pill" style="left:${x}px;">Heute</div>`;
 }
 
+// Der Name des links angeschnittenen Monats wandert mit, statt halb unter
+// der Namensspalte zu verschwinden -- wie ein Balkentitel, der am Rand
+// stehen bleibt. Die Namensspalte ist sticky und liegt INNERHALB des
+// Scrollbereichs: die linke Kante der sichtbaren Zeitachse entspricht
+// deshalb genau scrollLeft im Koordinatensystem der Spur.
+function aktualisiereMonatsBeschriftung() {
+  const x = document.getElementById("tpScroll").scrollLeft;
+  const ticks = [...document.querySelectorAll("#tpHeaderTrack .tp-month-tick")];
+  ticks.forEach((tick, i) => {
+    const label = tick.firstElementChild;
+    const links = parseFloat(tick.style.left) || 0;
+    const naechste = i + 1 < ticks.length ? parseFloat(ticks[i + 1].style.left) : totalWidth;
+    if (x <= links || x >= naechste) {
+      label.style.transform = "";
+      return;
+    }
+    const platz = naechste - links - label.getBoundingClientRect().width - 10;
+    label.style.transform = `translateX(${Math.max(0, Math.min(x - links, platz))}px)`;
+  });
+}
+
 function renderAll() {
   computeRange();
   renderHeader();
@@ -1108,6 +1131,7 @@ function renderAll() {
   renderRows();
   renderWeekGridOverlay(weeks);
   renderTodayMarker();
+  aktualisiereMonatsBeschriftung();
 }
 
 // ---------- Bearbeiten-Dialog (Balken/Meilenstein) ----------
@@ -1653,6 +1677,7 @@ function init() {
   document.getElementById("tpRows").addEventListener("change", onRowsChange);
   document.getElementById("tpRows").addEventListener("keydown", onRowsKeyDown);
   document.getElementById("tpScroll").addEventListener("wheel", onScrollWheel, { passive: false });
+  document.getElementById("tpScroll").addEventListener("scroll", aktualisiereMonatsBeschriftung, { passive: true });
 
   document.getElementById("closeEntryDialog").addEventListener("click", closeEntryDialog);
   document.getElementById("cancelEntryBtn").addEventListener("click", closeEntryDialog);

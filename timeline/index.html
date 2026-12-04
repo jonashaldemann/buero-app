@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=33">
+<link rel="stylesheet" href="../css/style.css?v=34">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
@@ -52,11 +52,21 @@
      -- ohne das kann beim Scrollen kurz ein Haarriss entstehen, durch den
      die darunter liegenden Balken/Streifen durchscheinen (bekannter
      Browser-Effekt bei position:sticky + schnellem Scrollen). */
-  .tp-corner { flex: 0 0 200px; position: sticky; left: 0; background: var(--surface); z-index: 4; will-change: transform; }
+  /* min-width/max-width sind nötig, nicht Zierde: ein Flex-Element hat
+     min-width:auto und wächst sonst auf die Mindestbreite seines Inhalts.
+     Genau das hatte die Namensspalte der Projektzeilen auf bis zu 443px
+     aufgebläht (Name + "296 / 440 h" + ▲▼×) und damit die ganze Zeitspur
+     dieser Zeile nach rechts geschoben -- die Balken sassen schief. */
+  .tp-corner {
+    flex: 0 0 200px; min-width: 0; max-width: 200px;
+    position: sticky; left: 0; background: var(--surface); z-index: 4; will-change: transform;
+  }
   .tp-header-tracks { display: flex; flex-direction: column; }
   .tp-header-track { position: relative; height: 22px; }
   .tp-month-tick { position: absolute; top: 4px; bottom: 0; border-left: 1px solid var(--border); padding-left: 4px; }
-  .tp-month-label { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  /* inline-block, damit das translateX von aktualisiereMonatsBeschriftung()
+     greift (ein inline-Element lässt sich nicht verschieben). */
+  .tp-month-label { display: inline-block; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .tp-week-track { position: relative; height: 18px; border-top: 1px solid var(--border); }
   .tp-week-tick { position: absolute; top: 2px; bottom: 0; border-left: 1px solid var(--border); padding-left: 3px; }
   .tp-week-label { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
@@ -114,17 +124,27 @@
   .tp-person-schema { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .tp-section-label {
-    position: relative; z-index: 1;
-    padding: 10px 12px 4px; font-family: var(--font-medium); font-size: 12px; color: var(--text-muted);
+    position: relative; z-index: 2;
+    padding: 10px 0 4px; font-family: var(--font-medium); font-size: 12px; color: var(--text-muted);
     background: var(--surface);
   }
+  /* Der Text bleibt beim seitlichen Scrollen links stehen (sonst las man
+     "arbeitende" / "ekte", während die Namen darunter stehen blieben). */
+  .tp-section-sticky {
+    position: sticky; left: 0; display: inline-block;
+    padding: 0 12px; background: var(--surface);
+  }
+  /* align-items: stretch (nicht center): sonst füllt die Namenszelle die
+     Zeile nicht ganz aus und durch die Lücken oben/unten sah man beim
+     Scrollen Raster und Balken der Zeitachse durchscheinen. */
   .tp-row {
     position: relative; z-index: 1;
-    display: flex; align-items: center; min-height: 34px;
+    display: flex; align-items: stretch; min-height: 34px;
     border-bottom: 1px solid var(--border);
   }
   .tp-label-cell {
-    flex: 0 0 200px; position: sticky; left: 0; background: var(--surface); z-index: 2;
+    flex: 0 0 200px; min-width: 0; max-width: 200px;
+    position: sticky; left: 0; background: var(--surface); z-index: 2;
     display: flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 13px;
     will-change: transform;
   }
@@ -133,22 +153,30 @@
   .tp-label-cell::after {
     content: ""; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; background: var(--surface);
   }
-  .tp-row-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-row-title-strong { font-family: var(--font-medium); }
   .tp-row-hours { flex: none; font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+  /* ▲▼× liegen über dem rechten Rand der Spalte und brauchen erst beim
+     Überfahren Platz -- so bleiben Name (gekürzt mit "…") und Stundenangabe
+     in den 200px, ohne dass die Knöpfe abgeschnitten werden. */
+  .tp-row-tools {
+    position: absolute; right: 4px; top: 5px;
+    display: flex; align-items: center; gap: 2px;
+    padding-left: 8px; background: var(--surface);
+    opacity: 0; transition: opacity 0.1s;
+  }
+  .tp-label-cell:hover .tp-row-tools, .tp-row-tools:focus-within { opacity: 1; }
   .tp-row-title[data-action="rename-projekt"] { cursor: pointer; }
   .tp-toggle-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 2px; flex: none; font-size: 12px; }
   .tp-delete-btn {
     background: none; border: none; color: var(--text-muted); cursor: pointer; flex: none;
-    opacity: 0; transition: opacity 0.1s; font-size: 15px; line-height: 1; padding: 2px 4px;
+    font-size: 15px; line-height: 1; padding: 2px 4px;
   }
-  .tp-label-cell:hover .tp-delete-btn { opacity: 1; }
   .tp-delete-btn:active { color: #B5654C; }
   .tp-move-btn {
     background: none; border: none; color: var(--text-muted); cursor: pointer; flex: none;
-    opacity: 0; transition: opacity 0.1s; font-size: 10px; line-height: 1; padding: 2px 3px;
+    font-size: 10px; line-height: 1; padding: 2px 3px;
   }
-  .tp-label-cell:hover .tp-move-btn { opacity: 1; }
   .tp-move-btn:active { color: var(--accent-primary); }
   .tp-move-btn[disabled] { opacity: 0.25 !important; cursor: default; }
   .tp-link-btn { background: none; border: none; color: var(--accent-primary); font-size: 13px; cursor: pointer; padding: 6px 0; }
@@ -440,7 +468,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=33"></script>
-<script src="app.js?v=33"></script>
+<script src="../shared/common.js?v=34"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

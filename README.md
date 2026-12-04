@@ -1402,6 +1402,16 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   dezentes **Tagesraster** dazu, ab ca. 20 px eine dritte Zeile mit dem Datum
   jedes Tages. Eine rote **Heute-Linie** läuft durch alle Zeilen, mit einer
   kleinen Marke "Heute" in der Kopfzeile.
+- **Namensspalte**: links steht eine feste, deckende Spalte von 200 px, die
+  beim seitlichen Scrollen stehen bleibt — samt den Abschnittstiteln
+  "Mitarbeitende"/"Projekte". Ein langer Projektname kürzt sich mit "…", die
+  Stundenangabe bleibt immer ganz sichtbar, und ▲▼× erscheinen beim
+  Überfahren über dem rechten Rand der Spalte. (Die Breite ist mit
+  `min-width: 0; max-width: 200px` festgenagelt: als Flex-Element wuchs die
+  Spalte vorher auf die Mindestbreite ihres Inhalts — mit Stundenbudget bis
+  auf 443 px — und schob die ganze Zeitspur dieser Zeile nach rechts, wodurch
+  die Balken schief sassen.) Der Name des links angeschnittenen Monats wandert
+  mit und bleibt am Rand der Zeitachse stehen.
 - **Werkzeugleiste**: Knopf **"Heute"** (scrollt zum heutigen Tag), daneben
   feste **Zoomstufen** (6 Wo / 3 Mt / 6 Mt / 12 Mt / 2 J — so viele Tage
   passen dann nebeneinander ins Fenster; der passende Knopf ist auch nach
