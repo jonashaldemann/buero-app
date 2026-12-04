@@ -1423,6 +1423,16 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   dem Projektnamen die Summe "geplant / Budget" — rötlich, sobald die
   geplanten Stunden darüber liegen. Das Projektbudget summiert nur Balken,
   bei denen ein Budget gesetzt ist. Ohne Budget bleibt alles wie bisher.
+
+  Budgets, die früher von Hand **in den Titel** geschrieben wurden
+  ("Vorprojekt (ca. 80h)", "Baueingabe (25)", "… (offeriert 40h)"), werden
+  **einmalig** ins Feld übernommen und aus dem Titel entfernt
+  (`uebernimmTitelBudgets()` in `timeline/app.js`). Das Muster ist bewusst
+  eng: eine Klammer am Titelende mit einer Zahl und wahlweise "h" — Klammern
+  wie "(abzuklären)", "(3-4 Mt.)" oder "(2 Besuche)" bleiben unangetastet,
+  ebenso Termine. Danach merkt sich die Datei das in
+  `budgetsAusTitelnUebernommen`, womit eine Stundenangabe, die später jemand
+  selbst in einen Titel tippt, stehen bleibt.
 - **Zoom**: **Strg/Cmd + Scrollrad** (bzw. Zwei-Finger-Pinch am Trackpad) auf
   dem Zeitplan zoomt stufenlos rein/raus, um den Tag unter dem Mauszeiger
   herum — normales Scrollen bzw. Umschalt+Scrollen bleibt dem Browser fürs

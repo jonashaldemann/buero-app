@@ -260,7 +260,8 @@
       }
     ],
     "updatedAt": "2026-10-30T16:04:00.000Z",
-    "updatedBy": "Demo"
+    "updatedBy": "Demo",
+    "budgetsAusTitelnUebernommen": true
   },
   "Buero/Admin/App/Finanzplanung/2026.json": {
     "jahr": 2026,

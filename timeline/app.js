@@ -419,7 +419,52 @@ function migriereZeitplan(data) {
     proj.aufgaben = [];
   });
   weiseProjektfarbenZu(data.projekte);
+  uebernimmTitelBudgets(data);
   return data;
+}
+
+// Stundenangabe am ENDE des Titels in Klammern, z.B. "Vorprojekt (ca. 80h)",
+// "Baueingabe (25)", "Ausschreibung (offeriert 40h)". Bewusst eng gefasst:
+// "(abzuklären)" oder "(3-4 Mt.)" passen NICHT und bleiben unangetastet.
+const BUDGET_IM_TITEL = /^(.*?)\s*\(\s*(?:ca\.?|rund|offeriert|budget)?\s*(\d{1,4})\s*(h|std\.?|stunden)?\s*\)\s*$/i;
+
+// Liefert {titel, budget}, wenn aus dem Titel eines Balkens ein Budget
+// herausgelöst werden kann -- sonst null.
+function budgetAusTitel(entry) {
+  if (!entry || entry.typ === "meilenstein" || entry.budget) return null;
+  const treffer = BUDGET_IM_TITEL.exec(entry.titel || "");
+  if (!treffer) return null;
+  const [, rest, zahl, einheit] = treffer;
+  const stunden = Number(zahl);
+  // Ohne ausgeschriebene Einheit nur kleine Zahlen: "(2026)" ist eine
+  // Jahrzahl, kein Budget.
+  if (!stunden || (!einheit && stunden > 1000)) return null;
+  if (!rest.trim()) return null; // der Titel darf nicht leer werden
+  return { titel: rest.trim(), budget: stunden };
+}
+
+// EINMALIGE Übernahme der von Hand in die Titel geschriebenen Budgets ins
+// Feld `budget` (Dezember 2026, vom Nutzer so entschieden). Danach merkt
+// sich die Datei das in `budgetsAusTitelnUebernommen` -- was jemand später
+// selbst in einen Titel schreibt, bleibt damit stehen.
+function uebernimmTitelBudgets(data) {
+  if (data.budgetsAusTitelnUebernommen) return;
+  data.projekte.forEach((proj) => {
+    (proj.eintraege || []).forEach((entry) => {
+      const treffer = budgetAusTitel(entry);
+      if (!treffer) return;
+      entry.titel = treffer.titel;
+      entry.budget = treffer.budget;
+    });
+  });
+  data.budgetsAusTitelnUebernommen = true;
+}
+
+function hatTitelBudgets(data) {
+  if (!data || data.budgetsAusTitelnUebernommen || !Array.isArray(data.projekte)) return false;
+  return data.projekte.some((p) =>
+    [...(p.eintraege || []), ...(p.aufgaben || []).flatMap((a) => a.eintraege || [])].some(budgetAusTitel)
+  );
 }
 
 function istAltesFormat(data) {
@@ -505,7 +550,7 @@ async function refreshZeitplan() {
     await ensureZeitplanungFolder();
     const datei = await fetchZeitplanFile();
     if (datei) {
-      if (istAltesFormat(datei.data)) await sichereVorMigration(datei.text);
+      if (istAltesFormat(datei.data) || hatTitelBudgets(datei.data)) await sichereVorMigration(datei.text);
       zeitplan = migriereZeitplan(datei.data);
       saveJSON(LS_KEYS.cache, zeitplan);
     }

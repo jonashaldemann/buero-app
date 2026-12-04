@@ -62,11 +62,14 @@ Code zusammensuchen müsste.
   schraffierte Ferienbalken mit seiner Beschriftung, ein zweites Mal
   schraffieren wäre doppelt.
 
-## Offen
+## Entschieden
 
-- **Stundenbudgets aus bestehenden Titeln**: acht Balkentitel tragen die
-  Stundenzahl noch in Klammern im Titel ("… (ca. 80h)", "… (25)"). Das Feld
-  `budget` und der Dialog sind da, die Übernahme aus den Titeln ist bewusst
-  **nicht** passiert — der Nutzer hat die Frage (automatisch übernehmen und
-  Titel kürzen / von Hand nachtragen) noch nicht entschieden. Titel nicht
-  ungefragt verändern.
+- **Stundenbudgets aus bestehenden Titeln**: einmalig automatisch übernommen
+  (Dezember 2026, vom Nutzer so entschieden) -- acht Balkentitel trugen die
+  Stundenzahl in Klammern. `uebernimmTitelBudgets()` setzt `budget` und
+  kürzt den Titel, `BUDGET_IM_TITEL` ist dabei bewusst eng gefasst
+  ("(abzuklären)", "(3-4 Mt.)", "(2026)" passen nicht). Danach steht
+  `budgetsAusTitelnUebernommen: true` in der Datei und es passiert nie
+  wieder -- was jemand später selbst in einen Titel schreibt, bleibt stehen.
+  **Diese Stelle nicht "allgemeiner" machen**: sie darf Titel nur dieses
+  eine Mal verändern.
