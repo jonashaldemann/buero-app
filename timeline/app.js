@@ -4,10 +4,11 @@
 
    Zeilen von oben nach unten:
    - Mitarbeitende (aus der zentralen config.json, siehe shared/common.js) --
-     hier werden Ferien/Frei eingetragen (immer grau dargestellt). Jeder Tag,
-     an dem mindestens eine Person "Frei"/"Ferien" hat, wird als heller
-     grauer Streifen über ALLE Zeilen gelegt (siehe renderVacationOverlay())
-     -- je mehr Personen frei haben, desto dunkler der Streifen.
+     hier werden Ferien/Frei eingetragen (immer grau dargestellt). Ferien
+     erscheinen NUR in der Zeile der betreffenden Person -- die früheren
+     zeilenübergreifenden Ferienstreifen sind weg, sie verdeckten die
+     Projektbalken, ohne etwas zu sagen, was nicht auch in der
+     Personenzeile steht.
    - Projekte (aus derselben zentralen config.json) -- aufklappbar. Balken
      (Start+Ende) und Termine/Meilensteine (ein Datum, als Raute) liegen
      DIREKT im Projekt (projekte[].eintraege) und werden automatisch auf so
@@ -39,25 +40,54 @@ const ZEITPLANUNG_FILENAME = "zeitplanung.json";
 // shared/common.js, refreshAppConfig()) -- Projekte werden hier wie in
 // Zeiterfassung/Pendenzen über den NAMEN identifiziert/eingefärbt, nicht
 // über die Nummer (siehe README, "Zentrale Konfiguration").
-const PROJECT_COLOR_PALETTE = ["#4F7089", "#8F9A85", "#C97960", "#626F68", "#8C8171", "#7A95A6"];
+// Feste Palette: die Farbe eines Projekts wird beim Anlegen der Reihe nach
+// vergeben und IM PROJEKT gespeichert (Feld "farbe"). Vorher kam sie aus
+// einem Namens-Hash -- dabei bekamen zwei Projekte leicht fast dieselbe
+// Farbe, und ein Umbenennen färbte das Projekt um.
+const PROJECT_COLOR_PALETTE = ["#C97960", "#8F9A85", "#4F7089", "#8C8171", "#626F68", "#7A95A6"];
 const VACATION_COLOR = "#B7AFA0";
 
 const DAY_MS = 86400000;
 let DAY_WIDTH = 8; // px pro Tag -- veränderlich, siehe Zoom (onScrollWheel())
-const DAY_WIDTH_MIN = 3;
+const DAY_WIDTH_MIN = 1.2; // "2 J" am Stück braucht sehr schmale Tage
 const DAY_WIDTH_MAX = 32;
 const DAY_HEADER_MIN_WIDTH = 20; // ab dieser Tagesbreite lohnt sich eine eigene Tages-Kopfzeile
 const DAY_GRID_MIN_WIDTH = 10; // ab dieser Tagesbreite wird auch das Tagesraster gezeichnet
 const LABEL_WIDTH = 200; // px, sticky linke Spalte
 
-function stringHash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
+// Feste Zoomstufen der Werkzeugleiste: so viele Tage sollen nebeneinander
+// ins Fenster passen. Cmd + Scrollrad zoomt daneben weiterhin stufenlos.
+const ZOOM_STUFEN = [
+  { label: "6 Wo", tage: 42 },
+  { label: "3 Mt", tage: 92 },
+  { label: "6 Mt", tage: 183 },
+  { label: "12 Mt", tage: 365 },
+  { label: "2 J", tage: 730 }
+];
+
+// Jedem Projekt ohne eigene Farbe die nächste noch freie aus der Palette
+// geben (läuft beim Laden, siehe migriereZeitplan()).
+function weiseProjektfarbenZu(projekte) {
+  const benutzt = new Set(projekte.map((p) => p.farbe).filter(Boolean));
+  projekte.forEach((proj, i) => {
+    if (proj.farbe) return;
+    proj.farbe = PROJECT_COLOR_PALETTE.find((c) => !benutzt.has(c)) ||
+      PROJECT_COLOR_PALETTE[i % PROJECT_COLOR_PALETTE.length];
+    benutzt.add(proj.farbe);
+  });
 }
-function projectColor(name) {
-  if (!name) return "#8C8171";
-  return PROJECT_COLOR_PALETTE[stringHash(name) % PROJECT_COLOR_PALETTE.length];
+function projectColor(proj) {
+  return (proj && proj.farbe) || PROJECT_COLOR_PALETTE[0];
+}
+// Aufeinanderfolgende Balken desselben Projekts wechseln leicht in der
+// Tönung, damit die Grenze zwischen zwei Phasen sichtbar bleibt.
+function mischeMitWeiss(hex, anteil) {
+  const n = parseInt(hex.slice(1), 16);
+  const kanal = (v) => Math.round(v + (255 - v) * anteil);
+  return `rgb(${kanal((n >> 16) & 255)}, ${kanal((n >> 8) & 255)}, ${kanal(n & 255)})`;
+}
+function balkenFarbe(basis, folge) {
+  return folge % 2 === 0 ? basis : mischeMitWeiss(basis, 0.18);
 }
 
 function blankZeitplan() {
@@ -146,6 +176,14 @@ function startOfWeek(d) {
   const diff = (d.getDay() + 6) % 7;
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
 }
+// Kalenderwoche nach ISO 8601 (Woche 1 ist die mit dem ersten Donnerstag).
+function kalenderwoche(d) {
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); // Donnerstag dieser Woche
+  const jahresStart = new Date(t.getFullYear(), 0, 4);
+  return 1 + Math.round((daysBetween(startOfWeek(jahresStart), startOfWeek(t))) / 7);
+}
+
 // 0=Montag..6=Sonntag (dieselbe Zählweise wie startOfWeek()), passend zu
 // den Wochenschema-Regeln (mitarbeiterSchema).
 function weekdayIndexMonday(d) {
@@ -262,6 +300,17 @@ function personHoursForEntry(entry, personKey, pct) {
   return attendanceDaysInRange(personKey, entry.start, entry.ende || entry.start) * STUNDEN_PRO_TAG * (pct / 100);
 }
 
+// Optionales Stundenbudget eines Balkens (ganze Stunden). Fehlt das Feld,
+// verhält sich alles wie bisher. Termine haben kein Budget.
+function entryBudget(entry) {
+  const b = Number(entry && entry.budget);
+  return entry && entry.typ !== "meilenstein" && b > 0 ? Math.round(b) : 0;
+}
+// "53 h" bzw. "53 / 80 h", sobald ein Budget gesetzt ist.
+function stundenText(geplant, budget) {
+  return budget ? `${geplant} / ${budget} h` : `${geplant} h`;
+}
+
 // Gesamtstunden eines Balkens/Meilensteins über alle zugewiesenen Personen,
 // auf ganze Stunden gerundet (siehe Todo: "+/-1h gerundet").
 function totalEntryHours(entry) {
@@ -327,6 +376,7 @@ function migriereZeitplan(data) {
     // überall durch ist.
     proj.aufgaben = [];
   });
+  weiseProjektfarbenZu(data.projekte);
   return data;
 }
 
@@ -487,7 +537,7 @@ function renderHeader() {
     .join("");
 }
 
-// Wochenspalten: eine dünne Kopfzeile mit dem Montagsdatum jeder Woche, plus
+// Wochenspalten: eine dünne Kopfzeile mit der Kalenderwoche als Zahl, plus
 // -- über renderWeekGridOverlay() -- durchgehende vertikale Trennlinien
 // über alle Zeilen. Die allererste (meist unvollständige) Woche ab "heute"
 // bekommt bewusst keine eigene Beschriftung/Linie, weil ihr Montag vor dem
@@ -505,7 +555,7 @@ function renderWeekHeader() {
   track.innerHTML = weeks
     .map((monday) => {
       const x = dayToX(daysBetween(rangeStartDate, monday));
-      const label = `${String(monday.getDate()).padStart(2, "0")}.${String(monday.getMonth() + 1).padStart(2, "0")}.`;
+      const label = kalenderwoche(monday);
       return `<div class="tp-week-tick" style="left:${x}px"><span class="tp-week-label">${label}</span></div>`;
     })
     .join("");
@@ -628,7 +678,13 @@ function layoutProjekt(proj) {
     let spur = balkenSpuren.findIndex((s) => s.bis < von);
     if (spur < 0) spur = balkenSpuren.push({ bis }) - 1;
     balkenSpuren[spur].bis = bis;
-    balken.push({ entry, spur, folge: i });
+    // Platz bis zum nächsten Balken derselben Spur: wird erst gesetzt, wenn
+    // dieser nächste feststeht (die Liste ist nach Start sortiert).
+    if (balkenSpuren[spur].letzter) balkenSpuren[spur].letzter.platzRechts = dayToX(von) - dayToX(balkenSpuren[spur].letzterBis + 1);
+    const eintragSpur = { entry, spur, folge: i, platzRechts: Infinity };
+    balkenSpuren[spur].letzter = eintragSpur;
+    balkenSpuren[spur].letzterBis = bis;
+    balken.push(eintragSpur);
   });
 
   const font = labelFont();
@@ -656,8 +712,22 @@ function meilensteinMitteX(entry) {
   return Math.round((dayToX(idx) + dayToX(idx + 1)) / 2);
 }
 
-// opt: {top, kompakt} -- top ist die Spur innerhalb der Zeile, kompakt gilt
-// für das zugeklappte Projekt (flacher, ohne Beschriftungen).
+// Soviele ganze WÖRTER wie passen, plus "…" -- ein Titel wird nicht mehr
+// mitten im Wort abgeschnitten, wenn es sich vermeiden lässt.
+function kuerzeAufWortgrenze(titel, maxBreite, font) {
+  const woerter = (titel || "").split(" ");
+  let text = "";
+  for (const w of woerter) {
+    const versuch = text ? `${text} ${w}` : w;
+    if (textBreite(versuch + " …", font) > maxBreite) break;
+    text = versuch;
+  }
+  return text ? `${text} …` : "";
+}
+
+// opt: {top, kompakt, platzRechts} -- top ist die Spur innerhalb der Zeile,
+// kompakt gilt für das zugeklappte Projekt (flacher, ohne Beschriftungen),
+// platzRechts ist der freie Platz bis zum nächsten Balken derselben Spur.
 function renderEntryHtml(entry, loc, color, opt = {}) {
   const top = opt.top || 0;
   const locAttr = escapeHtml(JSON.stringify(loc));
@@ -676,16 +746,39 @@ function renderEntryHtml(entry, loc, color, opt = {}) {
   }
   const { left, width, offscreen } = visibleBarRect(entry);
   if (offscreen) return "";
-  const hoehe = opt.kompakt ? 14 : 22;
   if (opt.kompakt) {
-    return `<div class="tp-bar tp-bar-kompakt" style="left:${left}px; width:${width}px; top:${top}px; height:${hoehe}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}"></div>`;
+    return `<div class="tp-bar tp-bar-kompakt" style="left:${left}px; width:${width}px; top:${top}px; height:14px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}"></div>`;
   }
-  return `<div class="tp-bar" style="left:${left}px; width:${width}px; top:${top}px; height:${hoehe}px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
+
+  // Stunden und Titel teilen sich die Balkenbreite. Passt der Titel nicht
+  // hinein, steht er rechts neben dem Balken -- sofern dort Platz ist,
+  // sonst bleibt nur der Tooltip (title-Attribut).
+  const font = labelFont();
+  const budget = entryBudget(entry);
+  const stunden = hours || budget ? stundenText(hours, budget) : "";
+  const stundenBreite = stunden ? textBreite(stunden, font) + 10 : 0;
+  const ueberzogen = budget && hours > budget;
+  const platzInnen = width - 14 - (stundenBreite <= width - 40 ? stundenBreite : 0);
+  const vollBreite = textBreite(entry.titel, font);
+  let innenText = "";
+  let aussenHtml = "";
+  if (vollBreite <= platzInnen) innenText = titleAttr;
+  else if ((opt.platzRechts || 0) >= vollBreite + 12) {
+    aussenHtml = `<div class="tp-bar-aussen-label" style="left:${left + width + 6}px; top:${top}px;">${titleAttr}</div>`;
+  } else {
+    // Passt nicht einmal ein ganzes Wort, bleibt die harte Kürzung per CSS
+    // ("…" am Ende) -- immer noch besser als gar keine Beschriftung.
+    const gekuerzt = kuerzeAufWortgrenze(entry.titel, platzInnen, font);
+    innenText = gekuerzt ? escapeHtml(gekuerzt) : titleAttr;
+  }
+  const stundenHtml = stunden && stundenBreite <= width - 40
+    ? `<span class="tp-bar-hours${ueberzogen ? " tp-ueber-budget" : ""}">${stunden}</span>` : "";
+  return `<div class="tp-bar" style="left:${left}px; width:${width}px; top:${top}px; height:22px; background:${color};" data-entry-id="${entry.id}" data-loc='${locAttr}' title="${titleAttr}">
     <span class="tp-bar-handle" data-handle="left"></span>
-    <span class="tp-bar-label">${titleAttr}</span>
-    ${hours ? `<span class="tp-bar-hours">${hours}h</span>` : ""}
+    <span class="tp-bar-label">${innenText}</span>
+    ${stundenHtml}
     <span class="tp-bar-handle" data-handle="right"></span>
-  </div>`;
+  </div>${aussenHtml}`;
 }
 
 // trackLoc (Mitarbeiter-/Projektzeile) macht die leere Fläche der Zeile
@@ -755,10 +848,17 @@ function attendanceStripesHtml(personKey) {
 function projektTotalHours(proj) {
   return (proj.eintraege || []).reduce((sum, entry) => sum + totalEntryHours(entry), 0);
 }
-// Nur anzeigen, wenn tatsächlich irgendwo ein Pensum zugewiesen ist --
-// sonst stünde bei jedem Projekt ohne Pensum eine bedeutungslose "0h".
-function hoursBadgeHtml(hours) {
-  return hours ? `<span class="tp-row-hours">${hours}h</span>` : "";
+// Das Budget summiert NUR Balken, bei denen eines gesetzt ist -- sonst
+// stünde die geplante Summe des ganzen Projekts einem Teilbudget gegenüber.
+function projektTotalBudget(proj) {
+  return (proj.eintraege || []).reduce((sum, entry) => sum + entryBudget(entry), 0);
+}
+// Nur anzeigen, wenn tatsächlich irgendwo ein Pensum oder Budget zugewiesen
+// ist -- sonst stünde bei jedem Projekt eine bedeutungslose "0h".
+function hoursBadgeHtml(hours, budget) {
+  if (!hours && !budget) return "";
+  const ueber = budget && hours > budget;
+  return `<span class="tp-row-hours${ueber ? " tp-ueber-budget" : ""}">${stundenText(hours, budget)}</span>`;
 }
 
 // hoursBadgeHtml() steht bewusst NACH dem Titel (nicht davor): der Titel
@@ -771,7 +871,7 @@ function projectRowLabelHtml(proj, index, count) {
   const canDown = index < count - 1;
   return `<button type="button" class="tp-toggle-btn" data-action="toggle-projekt" data-projekt="${proj.id}" title="${proj.aufgeklappt ? "Zuklappen" : "Aufklappen"}">${arrow}</button>
     <span class="tp-row-title tp-row-title-strong" data-action="rename-projekt" data-projekt="${proj.id}" title="Klicken zum Umbenennen">${escapeHtml(proj.titel)}</span>
-    ${hoursBadgeHtml(projektTotalHours(proj))}
+    ${hoursBadgeHtml(projektTotalHours(proj), projektTotalBudget(proj))}
     <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="-1" title="Nach oben verschieben"${canUp ? "" : " disabled"}>▲</button>
     <button type="button" class="tp-move-btn" data-action="move-projekt" data-projekt="${proj.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
     <button type="button" class="tp-delete-btn" data-action="delete-projekt" data-projekt="${proj.id}" title="Projekt aus der Zeitplanung entfernen">×</button>`;
@@ -796,7 +896,7 @@ function renderRows() {
 
   html += `<div class="tp-section-label">Projekte</div>`;
   zeitplan.projekte.forEach((proj, projIdx) => {
-    const color = projectColor(proj.titel);
+    const color = projectColor(proj);
     const loc = { type: "projekt", projektId: proj.id };
     const labelHtml = projectRowLabelHtml(proj, projIdx, zeitplan.projekte.length);
 
@@ -813,7 +913,9 @@ function renderRows() {
 
     const spuren = layoutProjekt(proj);
     const items = [
-      ...spuren.balken.map(({ entry, spur }) => ({ entry, loc, color, opt: { top: spur * BAR_LANE_H + 3 } })),
+      ...spuren.balken.map(({ entry, spur, folge, platzRechts }) => ({
+        entry, loc, color: balkenFarbe(color, folge), opt: { top: spur * BAR_LANE_H + 3, platzRechts }
+      })),
       ...spuren.termine.map(({ entry, spur }) => ({ entry, loc, color, opt: { top: spuren.balkenHoehe + spur * MS_LANE_H + 3 } }))
     ];
     html += renderRowHtml({
@@ -845,44 +947,21 @@ function renderRows() {
   container.innerHTML = html;
 }
 
-function renderVacationOverlay() {
-  const layer = document.getElementById("tpVacationLayer");
-  layer.style.width = totalWidth + "px";
-
-  const counts = new Array(totalDays).fill(0);
-  personen.forEach((p) => {
-    (zeitplan.mitarbeiterEintraege[p.key] || []).forEach((e) => {
-      if (!isFreiTitle(e.titel)) return;
-      const s = clampToRange(parseISO(e.start));
-      const en = clampToRange(parseISO(e.ende || e.start));
-      const startIdx = daysBetween(rangeStartDate, s);
-      const endIdx = daysBetween(rangeStartDate, en);
-      for (let d = startIdx; d <= endIdx; d++) counts[d]++;
-    });
-  });
-
-  const totalPersonen = Math.max(personen.length, 1);
-  const runs = [];
-  let cur = null;
-  for (let d = 0; d < totalDays; d++) {
-    const c = counts[d];
-    if (c === 0) {
-      if (cur) { runs.push(cur); cur = null; }
-      continue;
-    }
-    if (cur && cur.count === c) cur.end = d;
-    else { if (cur) runs.push(cur); cur = { start: d, end: d, count: c }; }
+// Rote Heute-Linie durch alle Zeilen (eigene Ebene ÜBER den Balken, aber
+// unter der sticky Namensspalte) plus die Marke in der Kopfzeile.
+function renderTodayMarker() {
+  const layer = document.getElementById("tpTodayLayer");
+  const kopf = document.getElementById("tpTodayHead");
+  const idx = daysBetween(rangeStartDate, new Date());
+  if (idx < 0 || idx >= totalDays) {
+    layer.innerHTML = "";
+    kopf.innerHTML = "";
+    return;
   }
-  if (cur) runs.push(cur);
-
-  layer.innerHTML = runs
-    .map((r) => {
-      const alpha = Math.min(0.16 * r.count, 0.6);
-      const x = dayToX(r.start);
-      const w = dayToX(r.end + 1) - x;
-      return `<div class="tp-vacation-stripe" style="left:${x}px; width:${w}px; background:rgba(60,50,40,${alpha});" title="${r.count} von ${totalPersonen} frei/Ferien"></div>`;
-    })
-    .join("");
+  const x = dayToX(idx);
+  layer.style.width = totalWidth + "px";
+  layer.innerHTML = `<div class="tp-today-line" style="left:${x}px;"></div>`;
+  kopf.innerHTML = `<div class="tp-today-pill" style="left:${x}px;">Heute</div>`;
 }
 
 function renderAll() {
@@ -892,7 +971,7 @@ function renderAll() {
   renderDayHeader();
   renderRows();
   renderWeekGridOverlay(weeks);
-  renderVacationOverlay();
+  renderTodayMarker();
 }
 
 // ---------- Bearbeiten-Dialog (Balken/Meilenstein) ----------
@@ -900,6 +979,9 @@ function renderAll() {
 function applyEntryTypVisibility() {
   const typ = document.getElementById("entryTyp").value;
   document.getElementById("entryEndeGroup").style.display = typ === "meilenstein" ? "none" : "";
+  // Ein Termin hat kein Stundenbudget.
+  document.getElementById("entryBudgetRow").style.display =
+    typ === "meilenstein" || !editingEntryLocation || editingEntryLocation.type !== "projekt" ? "none" : "";
 }
 
 function pensumRowsHtml(pensum) {
@@ -932,7 +1014,12 @@ function updateEntryHoursPreview() {
     if (pct > 0) total += attendanceDaysInRange(row.dataset.person, start, ende) * STUNDEN_PRO_TAG * (pct / 100);
   });
   const rounded = Math.round(total);
-  previewEl.textContent = rounded ? `≈ ${rounded}h gesamt (Anwesenheitstage × 8h × Pensum)` : "";
+  const budget = Math.round(Number(document.getElementById("entryBudget").value) || 0);
+  if (!rounded && !budget) { previewEl.textContent = ""; previewEl.classList.remove("tp-ueber-budget"); return; }
+  previewEl.textContent = budget
+    ? `≈ ${rounded} / ${budget} h (geplant / Budget)`
+    : `≈ ${rounded}h gesamt (Anwesenheitstage × 8h × Pensum)`;
+  previewEl.classList.toggle("tp-ueber-budget", !!budget && rounded > budget);
 }
 
 // prefill (nur relevant für neue Einträge, entryId=null): {typ, start, ende}
@@ -946,6 +1033,8 @@ function openEntryDialog(loc, entryId, prefill) {
   document.getElementById("entryDialogTitle").textContent = entryId ? "Eintrag bearbeiten" : "Neuer Eintrag";
   document.getElementById("entryTitel").value = entry ? entry.titel : (loc.type === "mitarbeiter" ? "Ferien" : "");
   document.getElementById("entryTyp").value = entry ? entry.typ : (prefill && prefill.typ) || "balken";
+
+  document.getElementById("entryBudget").value = entry && entry.budget ? entry.budget : "";
   document.getElementById("entryStart").value = entry ? entry.start : (prefill && prefill.start) || toISO(new Date());
   document.getElementById("entryEnde").value = entry
     ? entry.ende || entry.start
@@ -991,6 +1080,8 @@ function saveEntryDialog() {
   if (!start) { resultEl.textContent = "Bitte ein Startdatum angeben."; resultEl.className = "test-result err"; return; }
   if (typ === "balken" && ende < start) { resultEl.textContent = "Ende darf nicht vor Start liegen."; resultEl.className = "test-result err"; return; }
 
+  const budget = Math.max(0, Math.round(Number(document.getElementById("entryBudget").value) || 0));
+
   let pensum = null;
   if (editingEntryLocation.type === "projekt") {
     pensum = {};
@@ -1005,9 +1096,11 @@ function saveEntryDialog() {
     const e = arr.find((x) => x.id === editingEntryId);
     Object.assign(e, { titel, typ, start, ende });
     if (pensum) e.pensum = pensum; else delete e.pensum;
+    if (budget && typ !== "meilenstein") e.budget = budget; else delete e.budget;
   } else {
     const neu = { id: uid(), titel, typ, start, ende };
     if (pensum) neu.pensum = pensum;
+    if (budget && typ !== "meilenstein") neu.budget = budget;
     arr.push(neu);
   }
   closeEntryDialog();
@@ -1285,16 +1378,15 @@ function onRowsClick(e) {
 
 // Projekt hinzufügen -- entweder per Auswahl aus der zentralen Liste oder
 // frei benannt (z.B. für Vorhaben, die noch nicht in der offiziellen
-// Projektliste stehen). Beide Wege landen in derselben Struktur; ein frei
-// benanntes Projekt bekommt seine Farbe wie überall sonst per Namens-Hash
-// (siehe projectColor()), unabhängig davon, ob der Name in der zentralen
-// Liste vorkommt.
+// Projektliste stehen). Beide Wege landen in derselben Struktur und
+// bekommen die nächste freie Farbe der Palette fest zugewiesen.
 function addProjekt(titel) {
   const clean = (titel || "").trim();
   if (!clean) return;
   // aufgaben: [] ist reines Kompatibilitätsfeld für noch offene alte Tabs,
   // siehe migriereZeitplan().
   zeitplan.projekte.push({ id: uid(), titel: clean, aufgeklappt: true, eintraege: [], aufgaben: [] });
+  weiseProjektfarbenZu(zeitplan.projekte);
   renderAll();
   scheduleSync();
 }
@@ -1343,9 +1435,62 @@ function onScrollWheel(e) {
   if (DAY_WIDTH === oldDayWidth) return;
 
   renderAll();
+  markiereZoomStufe();
 
   const newCursorXInContent = LABEL_WIDTH + dayUnderCursor * DAY_WIDTH;
   scrollEl.scrollLeft += newCursorXInContent - cursorXInContent;
+}
+
+// ---------- Werkzeugleiste (Heute, feste Zoomstufen) ----------
+
+function tagAmLinkenRand() {
+  const scrollEl = document.getElementById("tpScroll");
+  return xToDayIndex(Math.max(0, scrollEl.scrollLeft - LABEL_WIDTH));
+}
+function scrolleZuTag(idx, abstandPx = 0) {
+  const scrollEl = document.getElementById("tpScroll");
+  scrollEl.scrollLeft = Math.max(0, LABEL_WIDTH + dayToX(idx) - abstandPx);
+}
+function sichtbareBreite() {
+  return Math.max(200, document.getElementById("tpScroll").clientWidth - LABEL_WIDTH);
+}
+// Feste Zoomstufe: so viele Tage nebeneinander, wie der Knopf verspricht.
+// Der Tag am linken Rand bleibt dabei stehen.
+function setzeZoomStufe(tage) {
+  const linkerTag = tagAmLinkenRand();
+  DAY_WIDTH = Math.max(DAY_WIDTH_MIN, Math.min(DAY_WIDTH_MAX, sichtbareBreite() / tage));
+  renderAll();
+  scrolleZuTag(linkerTag);
+  markiereZoomStufe();
+}
+// Der Knopf, dessen Zeitraum am ehesten der aktuellen Tagesbreite
+// entspricht, wird hervorgehoben -- auch nach stufenlosem Zoomen.
+function markiereZoomStufe() {
+  const tageSichtbar = sichtbareBreite() / DAY_WIDTH;
+  let beste = null;
+  ZOOM_STUFEN.forEach((stufe) => {
+    const abstand = Math.abs(Math.log(stufe.tage / tageSichtbar));
+    if (!beste || abstand < beste.abstand) beste = { tage: stufe.tage, abstand };
+  });
+  document.querySelectorAll("#tpZoomGroup .tp-zoom-btn").forEach((btn) => {
+    btn.classList.toggle("aktiv", beste && Number(btn.dataset.tage) === beste.tage && beste.abstand < 0.2);
+  });
+}
+function zeigeHeute() {
+  const idx = daysBetween(rangeStartDate, new Date());
+  scrolleZuTag(Math.max(0, idx), Math.round(sichtbareBreite() * 0.15));
+}
+
+function initToolbar() {
+  const gruppe = document.getElementById("tpZoomGroup");
+  gruppe.innerHTML = ZOOM_STUFEN.map((z) =>
+    `<button type="button" class="tp-zoom-btn" data-tage="${z.tage}">${z.label}</button>`
+  ).join("");
+  gruppe.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tp-zoom-btn");
+    if (btn) setzeZoomStufe(Number(btn.dataset.tage));
+  });
+  document.getElementById("todayBtn").addEventListener("click", zeigeHeute);
 }
 
 function init() {
@@ -1369,6 +1514,7 @@ function init() {
   document.getElementById("entryStart").addEventListener("input", updateEntryHoursPreview);
   document.getElementById("entryEnde").addEventListener("input", updateEntryHoursPreview);
   document.getElementById("entryPensumRows").addEventListener("input", updateEntryHoursPreview);
+  document.getElementById("entryBudget").addEventListener("input", updateEntryHoursPreview);
   document.getElementById("refreshBtn").addEventListener("click", refreshZeitplan);
 
   document.getElementById("closeSchemaDialog").addEventListener("click", closeSchemaDialog);
@@ -1384,9 +1530,12 @@ function init() {
   });
   setInterval(refreshAppData, 60000);
 
+  initToolbar();
   refreshAppData();
   if (isConfigured()) refreshZeitplan();
   else renderAll();
+  markiereZoomStufe();
+  zeigeHeute();
 
   // Die Spurvergabe der Termine misst die Breite ihrer Beschriftung -- vor
   // dem Laden des Webfonts fällt sie anders aus als danach.

@@ -1302,14 +1302,14 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   - **Mitarbeitende** (aus `mitarbeitende` in der zentralen `config.json`,
     siehe Abschnitt "Zentrale Konfiguration" oben) — hier Ferien/Frei
     eintragen (Balken immer grau). Frei/Ferien-Balken entstehen bewusst nur
-    durch **Ziehen** (immer mehrtägig, kein Meilenstein per Klick wie bei
-    Aufgaben). Jeder Tag, an dem mindestens eine Person einen Balken hat,
-    dessen Titel **"ferien"**, **"frei"**, **"weg"** oder **"abwesend"**
-    enthält (als Teilstring, nicht nur exakt — erkennt also auch z.B.
-    "Weihnachtsferien"), bekommt einen hellgrauen Streifen über **alle**
-    Zeilen hinweg — je mehr Personen an diesem Tag frei haben, desto dunkler
-    der Streifen (`isFreiTitle()`/`renderVacationOverlay()` in
-    `timeline/app.js`).
+    durch **Ziehen** (immer mehrtägig, kein Termin per Klick wie bei
+    Projekten). Erkannt werden sie am Titel: **"ferien"**, **"frei"**,
+    **"weg"** oder **"abwesend"** als Teilstring, nicht nur exakt — also auch
+    z.B. "Weihnachtsferien" (`isFreiTitle()` in `timeline/app.js`). Sie
+    erscheinen **nur in der Zeile der betreffenden Person**; die früheren
+    zeilenübergreifenden Ferienstreifen über alle Zeilen sind weg, sie
+    verdeckten die Projektbalken, ohne etwas zu zeigen, was nicht auch in der
+    Personenzeile steht.
 
     Über das 🗓-Symbol neben dem Namen lässt sich pro Person ein
     **Wochenschema** hinterlegen (an welchen Wochentagen sie regulär da ist,
@@ -1374,35 +1374,60 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   leeren `aufgaben: []` je Projekt — damit ein noch offener Tab mit der alten
   Fassung nicht an `proj.aufgaben.forEach()` abstürzt; er zeigt dann zwar
   keine Einträge, schreibt `eintraege` beim Speichern aber unverändert mit.
-- **Wochenspalten**: der Kopfbereich zeigt zusätzlich zu den Monaten eine
-  zweite, feinere Zeile mit einer Spalte pro Woche (Montag als Wochenbeginn,
-  beschriftet mit dessen Datum), samt durchgehenden vertikalen Trennlinien
-  über alle Zeilen. Samstage/Sonntage sind nur in den Mitarbeiter-Zeilen
-  markiert (grau ohne, grünlich mit Anwesenheit laut Wochenschema — siehe
-  oben), nicht mehr pauschal über alle Zeilen hinweg.
+- **Kopfzeile**: Monate, darunter eine feinere Zeile mit der
+  **Kalenderwoche als Zahl** (Montag als Wochenbeginn), samt durchgehenden
+  vertikalen Trennlinien über alle Zeilen; ab ca. 10 px pro Tag kommt ein
+  dezentes **Tagesraster** dazu, ab ca. 20 px eine dritte Zeile mit dem Datum
+  jedes Tages. Eine rote **Heute-Linie** läuft durch alle Zeilen, mit einer
+  kleinen Marke "Heute" in der Kopfzeile.
+- **Werkzeugleiste**: Knopf **"Heute"** (scrollt zum heutigen Tag), daneben
+  feste **Zoomstufen** (6 Wo / 3 Mt / 6 Mt / 12 Mt / 2 J — so viele Tage
+  passen dann nebeneinander ins Fenster; der passende Knopf ist auch nach
+  stufenlosem Zoomen hervorgehoben). "Aktualisieren" ist ein kleiner Knopf
+  neben der Speicheranzeige rechts.
+- **Projektfarben** sind fest und werden **im Projekt gespeichert** (Feld
+  `farbe`): jedes neue Projekt bekommt der Reihe nach die nächste noch freie
+  Farbe aus der Palette. Vorher kam die Farbe aus einem Namens-Hash — dabei
+  sahen zwei Projekte fast gleich aus, und Umbenennen färbte um.
+  Aufeinanderfolgende Balken desselben Projekts wechseln leicht in der
+  Tönung, damit die Grenze zwischen zwei Phasen sichtbar bleibt.
+- **Balkentitel**: passt der Titel nicht in den Balken, steht er rechts
+  **neben** dem Balken, sofern dort Platz bis zum nächsten Balken derselben
+  Spur ist; sonst wird er an einer **Wortgrenze** gekürzt (nicht mitten im
+  Wort), und wenn nicht einmal ein ganzes Wort passt, bleibt der Tooltip.
+- **Stundenbudget pro Balken** (optional, Feld `budget`, ganze Stunden;
+  Termine haben keines): im Bearbeiten-Dialog unter dem Pensum einzutragen.
+  Ist eines gesetzt, steht am Balken "53 / 80 h" statt nur "53 h" und neben
+  dem Projektnamen die Summe "geplant / Budget" — rötlich, sobald die
+  geplanten Stunden darüber liegen. Das Projektbudget summiert nur Balken,
+  bei denen ein Budget gesetzt ist. Ohne Budget bleibt alles wie bisher.
 - **Zoom**: **Strg/Cmd + Scrollrad** (bzw. Zwei-Finger-Pinch am Trackpad) auf
-  dem Zeitplan zoomt rein/raus, um den Tag unter dem Mauszeiger herum —
-  normales Scrollen bzw. Umschalt+Scrollen bleibt dem Browser fürs native
-  seitliche Verschieben überlassen. Weit genug hineingezoomt erscheint eine
-  dritte Kopfzeile mit dem Datum jedes einzelnen Tages
-  (`DAY_HEADER_MIN_WIDTH` in `timeline/app.js`).
+  dem Zeitplan zoomt stufenlos rein/raus, um den Tag unter dem Mauszeiger
+  herum — normales Scrollen bzw. Umschalt+Scrollen bleibt dem Browser fürs
+  native seitliche Verschieben überlassen. Alle Positionen laufen über eine
+  einzige, ganzzahlige Umrechnung (`dayToX()` in `timeline/app.js`): Balken,
+  Raster und Kopfzeile liegen damit bei jeder Zoomstufe auf derselben
+  Tagesgrenze.
 - Beginnt ein Balken vor "heute" (im rollenden Fenster kann das mit der Zeit
   passieren), bleibt sein Titel am linken Rand des sichtbaren Bereichs
   stehen, statt vor dessen Anfang zu verschwinden — die linke Kante wird
   dafür bei der Darstellung auf den Fensteranfang geklemmt, das rechte Ende
   (echtes Enddatum) bleibt unverändert (`visibleBarRect()`).
-- **Neue Balken/Meilensteine anlegen**: direkt auf der leeren Fläche einer
-  Mitarbeiter-/Aufgabe-Zeile (nicht der Projekt-Übersichtszeile) — **ziehen**
-  legt einen neuen Balken an (Start/Ende = Anfang/Ende der Ziehbewegung), ein
-  **Klick ohne Ziehen** einen neuen Meilenstein am angeklickten Tag. Beides
+- **Neue Balken/Termine anlegen**: direkt auf der leeren Fläche einer
+  Mitarbeiter-/Projektzeile (ein zugeklapptes Projekt ist nicht
+  bearbeitbar) — **ziehen** legt einen neuen Balken an (Start/Ende = Anfang/
+  Ende der Ziehbewegung), ein **Klick ohne Ziehen** einen neuen Termin am
+  angeklickten Tag. Beides
   öffnet danach den Bearbeiten-Dialog zur Titel-Eingabe/Kontrolle, statt
   sofort zu speichern. Kein "+"-Knopf mehr nötig. Der Cursor steht dabei
   direkt im Titelfeld (markiert vorausgewählt), damit man ohne Extra-Klick
   lostippen kann — beim Bearbeiten eines bestehenden Eintrags nicht, um den
   vorhandenen Titel nicht versehentlich zu überschreiben.
-- **Bearbeiten**: ein bestehender Balken/Meilenstein lässt sich direkt mit
+- **Bearbeiten**: ein bestehender Balken/Termin lässt sich direkt mit
   der Maus verschieben (ganzen Balken ziehen) bzw. an den Enden ziehen
-  (Start/Ende einzeln anpassen, auf ganze Tage gerundet) — ein Klick **ohne**
+  (Start/Ende einzeln anpassen) — verschoben wird nach dem **Tag unter dem
+  Cursor**, der Balken bewegt sich also genau dann, wenn der Cursor eine
+  Tagesgrenze überquert — ein Klick **ohne**
   Ziehen öffnet stattdessen den Bearbeiten-Dialog mit Datumsfeldern (Titel,
   Typ, Start, Ende). Balken lassen sich nicht über das sichtbare
   Jahresfenster hinaus ziehen.
@@ -1412,10 +1437,9 @@ immer zusammen. Die rote Heute-Linie steht weiterhin auf dem heutigen Tag.
   siehe "Bekannte Grenzen" unten). Wird erst am Ende einer Aktion
   synchronisiert (z.B. beim Loslassen nach dem Ziehen), nicht bei jeder
   Zwischenposition.
-- **Erster Wurf**: Projekt-/Aufgaben-Verwaltung ist bewusst einfach gehalten
-  (u.a. "+ Aufgabe"/Aufgabe-umbenennen über ein simples `prompt()`-Fenster
-  statt eines eigenen Dialogs) — gedacht zum Ausprobieren, danach gezielt
-  verfeinern.
+- **Erster Wurf**: die Projektverwaltung ist bewusst einfach gehalten
+  (Umbenennen über ein simples `prompt()`-Fenster statt eines eigenen
+  Dialogs) — gedacht zum Ausprobieren, danach gezielt verfeinern.
 
 ---
 

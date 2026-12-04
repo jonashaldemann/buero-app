@@ -10,20 +10,44 @@
 <link rel="apple-touch-icon" href="../icons/timeline-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=30">
+<link rel="stylesheet" href="../css/style.css?v=31">
 <style>
   /* Zeitplanung ist ein reines Desktop-/Breitbild-Werkzeug (horizontaler
      Zeitbalken über ein Jahr) -- deutlich breiter als die sonst
      mobile-first begrenzten 480px. */
   main { max-width: 100%; padding: 0 16px 24px; }
 
-  .tp-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .tp-toolbar .sync-line { margin-top: 0; }
+  .tp-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  /* Die globalen Knopfstile sind auf volle Breite ausgelegt (mobile-first),
+     hier braucht es kleine Knöpfe nebeneinander. */
+  .tp-toolbar .sync-line { margin-top: 0; margin-left: auto; }
+  .tp-today-btn, .tp-zoom-btn, .tp-refresh-btn {
+    font-family: var(--font-light); font-size: 12px; line-height: 1;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 7px; padding: 7px 11px; cursor: pointer;
+  }
+  .tp-zoom-group { display: flex; gap: 4px; }
+  .tp-zoom-btn { border-radius: 6px; padding: 7px 9px; color: var(--text-muted); }
+  .tp-zoom-btn.aktiv { background: var(--surface-2); color: var(--text); font-family: var(--font-medium); }
+  .tp-refresh-btn { padding: 6px 9px; font-size: 14px; color: var(--text-muted); }
+
+  /* Heute-Linie: eigene Ebene ÜBER den Balken (z-index 1, wie .tp-row, aber
+     später im DOM), aber UNTER der sticky Namensspalte (z-index 2) -- sonst
+     liefe die rote Linie beim seitlichen Scrollen über die Namen. */
+  .tp-today-layer { position: absolute; top: 0; left: 200px; bottom: 0; pointer-events: none; z-index: 1; }
+  .tp-today-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #C0462F; opacity: 0.85; }
+  .tp-today-head { position: absolute; left: 200px; right: 0; bottom: 0; height: 0; }
+  .tp-today-pill {
+    position: absolute; bottom: -1px; transform: translateX(-50%);
+    background: #C0462F; color: #fff; font-size: 9px; line-height: 1;
+    padding: 2px 5px; border-radius: 6px; white-space: nowrap;
+  }
 
   .tp-scroll { overflow-x: auto; background: var(--surface); border-radius: 14px; padding-bottom: 6px; }
   .tp-inner { position: relative; min-width: max-content; }
 
   .tp-header-row { display: flex; border-bottom: 1px solid var(--border); }
+  .tp-header-tracks { position: relative; }
   /* will-change zwingt die sticky Spalte auf eine eigene Compositing-Ebene
      -- ohne das kann beim Scrollen kurz ein Haarriss entstehen, durch den
      die darunter liegenden Balken/Streifen durchscheinen (bekannter
@@ -40,7 +64,7 @@
   .tp-day-tick { position: absolute; top: 1px; font-size: 9px; color: var(--text-muted); text-align: center; }
 
   .tp-rows-wrap { position: relative; }
-  .tp-week-grid-layer, .tp-vacation-layer {
+  .tp-week-grid-layer {
     position: absolute; top: 0; left: 200px; right: 0; bottom: 0; pointer-events: none; z-index: 0;
   }
   /* 1px breite Fläche GENAU auf der Tagesgrenze statt border-left eines
@@ -48,7 +72,6 @@
      neben der Kante eines dort beginnenden Balkens statt auf ihr. */
   .tp-week-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.75; }
   .tp-day-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: 0.3; }
-  .tp-vacation-stripe { position: absolute; top: 0; bottom: 0; }
   /* Wochenend-Tage ohne Anwesenheit (grau) bzw. Anwesenheitstage laut
      Wochenschema (grün, abgestuft nach Restpensum) -- pro Mitarbeiter-Zeile,
      siehe attendanceStripesHtml() in app.js. Ein Tag ist immer nur eines
@@ -126,6 +149,15 @@
   .tp-bar:active { cursor: grabbing; }
   .tp-bar-label { font-size: 11px; padding: 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .tp-bar-hours { font-size: 10px; opacity: 0.85; padding: 0 7px 0 2px; white-space: nowrap; flex-shrink: 0; pointer-events: none; }
+  /* Geplante Stunden über dem Budget -- am Balken (heller Grund) wie in der
+     Projektzeile und in der Dialog-Vorschau (dunkler Text). */
+  .tp-bar-hours.tp-ueber-budget { color: #FFD9CE; opacity: 1; font-family: var(--font-medium); }
+  .tp-row-hours.tp-ueber-budget, .hint.tp-ueber-budget { color: #B5654C; }
+  /* Titel eines zu kurzen Balkens: rechts daneben statt abgeschnitten. */
+  .tp-bar-aussen-label {
+    position: absolute; font-size: 11px; line-height: 22px; white-space: nowrap;
+    color: var(--text); pointer-events: none;
+  }
   .tp-bar-handle { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
   .tp-bar-handle[data-handle="left"] { left: 0; }
   .tp-bar-handle[data-handle="right"] { right: 0; }
@@ -200,8 +232,10 @@
 
 <main>
   <div class="tp-toolbar">
-    <button id="refreshBtn" class="btn-secondary">Aktualisieren</button>
+    <button id="todayBtn" type="button" class="tp-today-btn">Heute</button>
+    <div class="tp-zoom-group" id="tpZoomGroup"></div>
     <span class="sync-line" id="syncLine">&nbsp;</span>
+    <button id="refreshBtn" type="button" class="tp-refresh-btn" title="Aktualisieren" aria-label="Aktualisieren">⟳</button>
   </div>
 
   <div class="tp-scroll" id="tpScroll">
@@ -212,12 +246,13 @@
           <div class="tp-header-track" id="tpHeaderTrack"></div>
           <div class="tp-week-track" id="tpWeekTrack"></div>
           <div class="tp-day-track" id="tpDayTrack" style="display:none;"></div>
+          <div class="tp-today-head" id="tpTodayHead"></div>
         </div>
       </div>
       <div class="tp-rows-wrap">
         <div class="tp-week-grid-layer" id="tpWeekGridLayer"></div>
-        <div class="tp-vacation-layer" id="tpVacationLayer"></div>
         <div id="tpRows"></div>
+        <div class="tp-today-layer" id="tpTodayLayer"></div>
       </div>
     </div>
   </div>
@@ -325,6 +360,11 @@
     <div id="entryPensumGroup" class="form-group">
       <label>Pensum pro Person</label>
       <div id="entryPensumRows"></div>
+      <div class="pensum-row" id="entryBudgetRow">
+        <span class="pensum-name">Budget</span>
+        <input type="number" class="pensum-pct" id="entryBudget" min="0" step="5" placeholder="–">
+        <span class="pensum-unit">h</span>
+      </div>
       <p class="hint" id="entryHoursPreview" style="margin-top:4px;"></p>
     </div>
 
@@ -364,7 +404,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="../shared/common.js?v=31"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
