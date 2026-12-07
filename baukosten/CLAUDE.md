@@ -613,6 +613,53 @@ in die Root-Datei.
   Tabelle setzt app.js als Stil statt über feste `bk-indent-*`-Klassen (ab
   Ebene 6 gedeckelt, sonst läuft die 112px-Spalte über). Nichts darf wieder
   gegen eine feste maximale Ebene programmiert werden.
+- **Der AUFBAU einer Schätzung** (`data.aufbau`, Dezember 2026):
+  `"detailliert"` (der volle Katalog, bisheriges Verhalten) oder `"grob"`
+  (nur die einstelligen Hauptgruppen 0-9, darunter frei erfasste
+  Kennwert-Zeilen -- Detailgrad einer Vorstudie). `migriere()` setzt alles,
+  was nicht genau `"grob"` ist, auf `"detailliert"`: eine bestehende Datei
+  ohne das Feld bleibt damit exakt, wie sie ist, und ein Tippfehler nimmt
+  nie den Baum weg.
+  **NICHT "Vorlage" nennen** -- das Wort gehört den Positionen der
+  Preisliste (`oeffneVorlagenWahl()`, `zeile.vorlage`); in Oberfläche und
+  Code heisst es "Aufbau".
+  Der Unterschied läuft über ZWEI Stellen, nicht über verstreute
+  Ebenen-Schranken: `alleKnoten()` (im groben Aufbau nur die einstelligen
+  Katalogknoten, keine Gliederung der Preisliste) und `darfZeilenTragen(nr)`
+  -- im detaillierten Aufbau `knotenEbene(nr) >= 3`, im groben
+  `knotenEbene(nr) === 1`. Jede neue "wo darf erfasst werden"-Frage gehört
+  dorthin, nicht nochmals als `knotenEbene(...) < 3` in den Code.
+  `ladePreislisteBeiBedarf()` und `vorlagenMoeglich()` steigen im groben
+  Aufbau aus -- die 6 MB wären vollständig umsonst.
+- **Ob eine vorhandene Zeile ANGEZEIGT wird, hängt nie an der Ebene**
+  (`renderTabelle()`, Dezember 2026): bis dahin zeigte die Tabelle die
+  eigenen Zeilen eines Knotens nur ab `knotenEbene >= 3`. Eine Zeile auf
+  einer Haupt- oder Elementgruppe war damit unsichtbar und zählte trotzdem
+  ins Total -- im groben Aufbau wäre das JEDE Zeile, und nach einem Wechsel
+  Grob -> Detailliert verschwänden alle bisherigen. Die Schranke gilt nur
+  noch für die "+"-Knöpfe.
+- **Der Aufbau lässt sich nur in EINE Richtung frei wechseln**
+  (`uebernimmKopfDialog()`, `grobHindernisse()`): Grob -> Detailliert immer,
+  Detailliert -> Grob nur, solange unterhalb der Hauptgruppen nichts steht.
+  Umgehängt wird NICHTS -- wohin eine Zeile aus "211.5" gehört, darf die App
+  nicht raten. Der Dialog bleibt bei der Ablehnung offen und speichert
+  nichts.
+- **Im groben Aufbau ist der Ebenen-Umschalter weg, die Kapitelansicht
+  bleibt**: der Baum ist genau eine Ebene tief, jede Stufe ausser "Alles"
+  klappte die Zeilen unter den Hauptgruppen zu (`setzeEbene()` erzwingt
+  darum 9). Die Kapitelansicht dagegen rechnet ohnehin über
+  `alleKnoten()`/`kinderMap()` und zeigt die zehn Hauptgruppen zum
+  Hineingehen -- sie auszublenden wäre der zusätzliche Sonderfall gewesen,
+  nicht sie zu behalten. Im Ausdruck ist `tiefe` fest 1
+  (`druckOptionenLesen()`), der Umschalter im Druckfenster ist ausgeblendet.
+- **`basisBetrag()` brauchte für den groben Aufbau KEINE Änderung**: die
+  bestehende Regel schliesst `nr[0] === "0"` und `nr[1] === "9"` aus -- bei
+  einer einstelligen Nummer gibt es kein `nr[1]`, womit dort genau "jede
+  Zeile ausser Prozent-Zeilen und Hauptgruppe 0" in die Grundlage zählt. Das
+  ist der Vorschlag, den der Nutzer selbst als Variante genannt hatte.
+  Einziger Rest: ein Honorar, das im groben Aufbau NICHT als Prozent-Zeile,
+  sondern als feste Zeile in Gruppe 2 steht, zählt in seine eigene
+  Grundlage. Mit einer Prozent-Zeile (dem Normalfall) passiert das nicht.
 - **Ebenen-Umschalter `baukosten/` ist 1/2/3/4/Alles**, wobei "Alles" den
   Wert **9** trägt (nicht 4): 4 ist die tiefste Ebene des Katalogs, 9 heisst
   "auch die eigenen Unterkapitel".

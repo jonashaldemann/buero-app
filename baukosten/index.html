@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=81">
+<link rel="stylesheet" href="../css/style.css?v=82">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -1049,6 +1049,11 @@
       <select id="neuProjekt"></select>
       <label>Titel</label>
       <input type="text" id="neuTitel" placeholder="z.B. Grobkostenschätzung Variante Mini">
+      <label>Aufbau</label>
+      <select id="neuAufbau">
+        <option value="detailliert">Detailliert — voller BKP-Katalog</option>
+        <option value="grob">Grob — nur Hauptgruppen 0–9</option>
+      </select>
       <div class="two-col">
         <div>
           <label>Genauigkeit</label>
@@ -1064,6 +1069,16 @@
       <button id="neuAbbrechenBtn" class="btn-secondary">Abbrechen</button>
       <button id="neuErstellenBtn" class="btn-primary">Erstellen</button>
     </div>
+    <p class="hint">
+      Der <strong>Aufbau</strong> bestimmt, worauf die Schätzung beruht.
+      <strong>Detailliert</strong> ist der volle BKP-Katalog bis zur Gattung,
+      darunter die Gliederung der Preisliste — der Detailgrad einer
+      Kostenschätzung. <strong>Grob</strong> sind nur die einstelligen
+      Hauptgruppen 0–9; darunter werden einzelne Zeilen frei erfasst,
+      typischerweise über Kennwerte (z.B. "Gebäudevolumen nach SIA 416 ·
+      4'500 m³ × 850.–") — der übliche Detailgrad in Vorstudien. Der Aufbau
+      lässt sich später in den Kopfdaten noch wechseln.
+    </p>
   </div>
 </div>
 
@@ -1079,6 +1094,11 @@
       <select id="kopfProjekt"></select>
       <label>Titel</label>
       <input type="text" id="kopfTitel">
+      <label>Aufbau</label>
+      <select id="kopfAufbau">
+        <option value="detailliert">Detailliert — voller BKP-Katalog</option>
+        <option value="grob">Grob — nur Hauptgruppen 0–9</option>
+      </select>
       <div class="two-col">
         <div>
           <label>Genauigkeit</label>
@@ -1111,6 +1131,12 @@
       Oben erscheinen die Kacheln in derselben Reihenfolge; im Ausdruck
       lassen sich Modulspalten, die Aufstellung und eine eigene Seite je
       Modul dazuschalten.
+      <br><br>
+      Der <strong>Aufbau</strong> lässt sich von <em>Grob</em> jederzeit auf
+      <em>Detailliert</em> umstellen — die erfassten Zeilen bleiben auf ihrer
+      Hauptgruppe stehen und zählen unverändert mit. Umgekehrt geht es nur,
+      solange unterhalb der Hauptgruppen nichts erfasst ist: wohin eine Zeile
+      aus "211.5" gehörte, rät die App nicht.
       <br><br>
       Der <strong>MwSt-Satz</strong> gilt für die ganze Schätzung: Kennwerte
       werden exklusive erfasst, die Kostenspalte und alle Summen zeigen den
@@ -1146,7 +1172,7 @@
     <!-- NUR dieser Teil scrollt: Kopf und Fusszeile stehen fest, sonst
          rutscht das Fenster unten aus dem Bild (siehe .bk-druck unten). -->
     <div class="bk-druck-body">
-      <div class="bk-druck-zeile">
+      <div class="bk-druck-zeile" id="druckTiefeBlock">
         <span class="bk-druck-label">Gliederungstiefe<button type="button" class="bk-hilfe" data-hilfe="Bis zu welcher Stelle der BKP-Nummer eine eigene Zeile gedruckt wird: 2 zeigt 10, 11, 12 …, 3 bis 111, 112 …, 4 bis 112.1. Was tiefer liegt — auch eigene Unterkapitel ohne Nummer — wird in die gewählte Stufe eingerechnet, das Total bleibt gleich.">?</button></span>
         <div class="bk-seg bk-druck-seg" id="druckTiefeSeg">
           <button type="button" data-tiefe="1">1<i>0–9</i></button>
@@ -1381,8 +1407,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=81"></script>
-<script src="bkp.js?v=81"></script>
-<script src="app.js?v=81"></script>
+<script src="../shared/common.js?v=82"></script>
+<script src="bkp.js?v=82"></script>
+<script src="app.js?v=82"></script>
 </body>
 </html>

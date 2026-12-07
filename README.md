@@ -1595,6 +1595,35 @@ weiter**, ohne Nummern — siehe "Eigene Unterkapitel".
 - **Speicherort**: eine Kostenschätzung = eine JSON-Datei auf Nextcloud
   (`Buero/Admin/App/Baukosten/<Projekt> <Titel>.json`), Liste + Editor wie
   bei den Offerten/Protokollen.
+- **Aufbau: "Detailliert" oder "Grob"** (Feld `aufbau`, beim Anlegen zu
+  wählen und in den Kopfdaten zu wechseln) — worauf die Schätzung beruht:
+  - **Detailliert** ist das Übliche: der volle BKP-Katalog bis zur Gattung,
+    darunter die Gliederung der Preisliste. Schätzungen ohne das Feld (alle
+    bestehenden) gelten als detailliert und verhalten sich unverändert.
+  - **Grob** sind nur die einstelligen **Hauptgruppen 0–9**. Darunter werden
+    einzelne Zeilen frei erfasst, typischerweise über Kennwerte
+    ("Gebäudevolumen nach SIA 416 · 4'500 m³ × 850.–") — der übliche
+    Detailgrad in einer **Vorstudie**. "+ Zeile" gibt es dort direkt auf der
+    Hauptgruppe, eigene Unterkapitel und die Vorlagen der Preisliste
+    entfallen (die 6 MB werden gar nicht erst geladen). Der
+    Ebenen-Umschalter ist ausgeblendet — der Baum ist eine Ebene tief; die
+    **Kapitelansicht** bleibt und zeigt die zehn Hauptgruppen zum
+    Hineingehen. Häkchen, Fragen, Fortschritt, Module, MwSt und Rundung
+    funktionieren unverändert, nur eben auf den Hauptgruppen. Im Ausdruck
+    ist die Gliederungstiefe fest 1 (der Umschalter fällt weg);
+    "Unterpositionen einzeln" zeigt die erfassten Zeilen.
+  - **Prozent-Zeilen** (Honorar) rechnen auch im groben Aufbau auf "BKP 1–9
+    ohne Honorargruppen x9x". Weil dort alles direkt auf der Hauptgruppe
+    liegt, heisst das in der Praxis: **jede Zeile ausser Prozent-Zeilen und
+    Hauptgruppe 0** zählt in die Grundlage — die Regel ist dieselbe, nur
+    greift der x9x-Teil nicht mehr.
+  - **Wechseln**: Grob → Detailliert geht immer; die Zeilen bleiben auf
+    ihrer Hauptgruppe stehen, sind im vollen Baum weiterhin sichtbar und
+    zählen unverändert. Detailliert → Grob nur, solange unterhalb der
+    Hauptgruppen **nichts** erfasst ist (keine Zeilen, keine eigenen
+    Unterkapitel) — sonst lehnt die App mit einer Meldung ab und hängt
+    nichts automatisch um. In der Liste trägt eine grobe Schätzung die Marke
+    "Grober Aufbau".
 - **Der BKP-Katalog ist für alle Schätzungen derselbe**, die Datei einer
   Schätzung enthält nur, was tatsächlich erfasst wurde. Dadurch bleiben die
   Dateien klein, und eine Korrektur am Katalog gilt sofort für alle

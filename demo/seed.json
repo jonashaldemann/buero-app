@@ -3006,5 +3006,131 @@
     "hochgeladen": "2026-11-10",
     "von": "Anna"
   },
-  "Buero/Admin/App/Modellviewer/dachausbau-lindenweg/haus.gltf": "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Buero-App Demomodell\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,1,2]}],\"nodes\":[{\"mesh\":0,\"name\":\"wand\"},{\"mesh\":1,\"name\":\"dach\"},{\"mesh\":2,\"name\":\"glas\"}],\"meshes\":[{\"name\":\"wand\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"material\":0}]},{\"name\":\"dach\",\"primitives\":[{\"attributes\":{\"POSITION\":2,\"NORMAL\":3},\"material\":1}]},{\"name\":\"glas\",\"primitives\":[{\"attributes\":{\"POSITION\":4,\"NORMAL\":5},\"material\":2}]}],\"materials\":[{\"name\":\"Verputz\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.9,0.88,0.84,1],\"metallicFactor\":0,\"roughnessFactor\":0.9},\"doubleSided\":true},{\"name\":\"Ziegel\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.33,0.24,0.21,1],\"metallicFactor\":0,\"roughnessFactor\":0.75},\"doubleSided\":true},{\"name\":\"Glas\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.13,0.17,0.2,1],\"metallicFactor\":0.1,\"roughnessFactor\":0.15},\"doubleSided\":true}],\"buffers\":[{\"byteLength\":1584,\"uri\":\"data:application/octet-stream;base64,AACgwAAAAAAAAGBAAACgQAAAAAAAAGBAAACgQAAAgEAAAGBAAACgwAAAAAAAAGBAAACgQAAAgEAAAGBAAACgwAAAgEAAAGBAAACgQAAAAAAAAGDAAACgwAAAAAAAAGDAAACgwAAAgEAAAGDAAACgQAAAAAAAAGDAAACgwAAAgEAAAGDAAACgQAAAgEAAAGDAAACgQAAAAAAAAGBAAACgQAAAAAAAAGDAAACgQAAAgEAAAGDAAACgQAAAAAAAAGBAAACgQAAAgEAAAGDAAACgQAAAgEAAAGBAAACgwAAAAAAAAGDAAACgwAAAAAAAAGBAAACgwAAAgEAAAGBAAACgwAAAAAAAAGDAAACgwAAAgEAAAGBAAACgwAAAgEAAAGDAAACgwAAAAAAAAGDAAACgQAAAAAAAAGDAAACgQAAAAAAAAGBAAACgwAAAAAAAAGDAAACgQAAAAAAAAGBAAACgwAAAAAAAAGBAAACgwAAAgEAAAGBAAACgwAAAgEAAAGDAAACgwDMz00AAAAAAAACgQAAAgEAAAGDAAACgQAAAgEAAAGBAAACgQDMz00AAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAZmauwAAAcEDNzHxAZmauQAAAcEDNzHxAZmauQDMz00AAAAAAZmauwAAAcEDNzHxAZmauQDMz00AAAAAAZmauwDMz00AAAAAAZmauQAAAcEDNzHzAZmauwAAAcEDNzHzAZmauwDMz00AAAAAAZmauQAAAcEDNzHzAZmauwDMz00AAAAAAZmauQDMz00AAAAAAAAAAgGiaTz8kyhU/AAAAgGiaTz8kyhU/AAAAgGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/ZmZmwJqZmT+uR2FAzczMv5qZmT+uR2FAzczMvzMzM0CuR2FAZmZmwJqZmT+uR2FAzczMvzMzM0CuR2FAZmZmwDMzM0CuR2FAzczMP5qZmT+uR2FAZmZmQJqZmT+uR2FAZmZmQDMzM0CuR2FAzczMP5qZmT+uR2FAZmZmQDMzM0CuR2FAzczMPzMzM0CuR2FAZmZmvwAAAACuR2FAZmZmPwAAAACuR2FAZmZmPzMzE0CuR2FAZmZmvwAAAACuR2FAZmZmPzMzE0CuR2FAZmZmvzMzE0CuR2FAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/\"}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":432,\"target\":34962},{\"buffer\":0,\"byteOffset\":432,\"byteLength\":432,\"target\":34962},{\"buffer\":0,\"byteOffset\":864,\"byteLength\":144,\"target\":34962},{\"buffer\":0,\"byteOffset\":1008,\"byteLength\":144,\"target\":34962},{\"buffer\":0,\"byteOffset\":1152,\"byteLength\":216,\"target\":34962},{\"buffer\":0,\"byteOffset\":1368,\"byteLength\":216,\"target\":34962}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":36,\"type\":\"VEC3\",\"min\":[-5.0,0,-3.5],\"max\":[5.0,6.6,3.5]},{\"bufferView\":1,\"componentType\":5126,\"count\":36,\"type\":\"VEC3\"},{\"bufferView\":2,\"componentType\":5126,\"count\":12,\"type\":\"VEC3\",\"min\":[-5.45,3.75,-3.95],\"max\":[5.45,6.6,3.95]},{\"bufferView\":3,\"componentType\":5126,\"count\":12,\"type\":\"VEC3\"},{\"bufferView\":4,\"componentType\":5126,\"count\":18,\"type\":\"VEC3\",\"min\":[-3.6,0.0,3.52],\"max\":[3.6,2.8,3.52]},{\"bufferView\":5,\"componentType\":5126,\"count\":18,\"type\":\"VEC3\"}]}"
+  "Buero/Admin/App/Modellviewer/dachausbau-lindenweg/haus.gltf": "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Buero-App Demomodell\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,1,2]}],\"nodes\":[{\"mesh\":0,\"name\":\"wand\"},{\"mesh\":1,\"name\":\"dach\"},{\"mesh\":2,\"name\":\"glas\"}],\"meshes\":[{\"name\":\"wand\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"material\":0}]},{\"name\":\"dach\",\"primitives\":[{\"attributes\":{\"POSITION\":2,\"NORMAL\":3},\"material\":1}]},{\"name\":\"glas\",\"primitives\":[{\"attributes\":{\"POSITION\":4,\"NORMAL\":5},\"material\":2}]}],\"materials\":[{\"name\":\"Verputz\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.9,0.88,0.84,1],\"metallicFactor\":0,\"roughnessFactor\":0.9},\"doubleSided\":true},{\"name\":\"Ziegel\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.33,0.24,0.21,1],\"metallicFactor\":0,\"roughnessFactor\":0.75},\"doubleSided\":true},{\"name\":\"Glas\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.13,0.17,0.2,1],\"metallicFactor\":0.1,\"roughnessFactor\":0.15},\"doubleSided\":true}],\"buffers\":[{\"byteLength\":1584,\"uri\":\"data:application/octet-stream;base64,AACgwAAAAAAAAGBAAACgQAAAAAAAAGBAAACgQAAAgEAAAGBAAACgwAAAAAAAAGBAAACgQAAAgEAAAGBAAACgwAAAgEAAAGBAAACgQAAAAAAAAGDAAACgwAAAAAAAAGDAAACgwAAAgEAAAGDAAACgQAAAAAAAAGDAAACgwAAAgEAAAGDAAACgQAAAgEAAAGDAAACgQAAAAAAAAGBAAACgQAAAAAAAAGDAAACgQAAAgEAAAGDAAACgQAAAAAAAAGBAAACgQAAAgEAAAGDAAACgQAAAgEAAAGBAAACgwAAAAAAAAGDAAACgwAAAAAAAAGBAAACgwAAAgEAAAGBAAACgwAAAAAAAAGDAAACgwAAAgEAAAGBAAACgwAAAgEAAAGDAAACgwAAAAAAAAGDAAACgQAAAAAAAAGDAAACgQAAAAAAAAGBAAACgwAAAAAAAAGDAAACgQAAAAAAAAGBAAACgwAAAAAAAAGBAAACgwAAAgEAAAGBAAACgwAAAgEAAAGDAAACgwDMz00AAAAAAAACgQAAAgEAAAGDAAACgQAAAgEAAAGBAAACgQDMz00AAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAZmauwAAAcEDNzHxAZmauQAAAcEDNzHxAZmauQDMz00AAAAAAZmauwAAAcEDNzHxAZmauQDMz00AAAAAAZmauwDMz00AAAAAAZmauQAAAcEDNzHzAZmauwAAAcEDNzHzAZmauwDMz00AAAAAAZmauQAAAcEDNzHzAZmauwDMz00AAAAAAZmauQDMz00AAAAAAAAAAgGiaTz8kyhU/AAAAgGiaTz8kyhU/AAAAgGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhU/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/AAAAAGiaTz8kyhW/ZmZmwJqZmT+uR2FAzczMv5qZmT+uR2FAzczMvzMzM0CuR2FAZmZmwJqZmT+uR2FAzczMvzMzM0CuR2FAZmZmwDMzM0CuR2FAzczMP5qZmT+uR2FAZmZmQJqZmT+uR2FAZmZmQDMzM0CuR2FAzczMP5qZmT+uR2FAZmZmQDMzM0CuR2FAzczMPzMzM0CuR2FAZmZmvwAAAACuR2FAZmZmPwAAAACuR2FAZmZmPzMzE0CuR2FAZmZmvwAAAACuR2FAZmZmPzMzE0CuR2FAZmZmvzMzE0CuR2FAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/\"}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":432,\"target\":34962},{\"buffer\":0,\"byteOffset\":432,\"byteLength\":432,\"target\":34962},{\"buffer\":0,\"byteOffset\":864,\"byteLength\":144,\"target\":34962},{\"buffer\":0,\"byteOffset\":1008,\"byteLength\":144,\"target\":34962},{\"buffer\":0,\"byteOffset\":1152,\"byteLength\":216,\"target\":34962},{\"buffer\":0,\"byteOffset\":1368,\"byteLength\":216,\"target\":34962}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":36,\"type\":\"VEC3\",\"min\":[-5.0,0,-3.5],\"max\":[5.0,6.6,3.5]},{\"bufferView\":1,\"componentType\":5126,\"count\":36,\"type\":\"VEC3\"},{\"bufferView\":2,\"componentType\":5126,\"count\":12,\"type\":\"VEC3\",\"min\":[-5.45,3.75,-3.95],\"max\":[5.45,6.6,3.95]},{\"bufferView\":3,\"componentType\":5126,\"count\":12,\"type\":\"VEC3\"},{\"bufferView\":4,\"componentType\":5126,\"count\":18,\"type\":\"VEC3\",\"min\":[-3.6,0.0,3.52],\"max\":[3.6,2.8,3.52]},{\"bufferView\":5,\"componentType\":5126,\"count\":18,\"type\":\"VEC3\"}]}",
+  "Buero/Admin/App/Baukosten/021 Werkhof Riedmatt Vorstudie Grobkosten.json": {
+    "id": "demo-schaetzung-2",
+    "aufbau": "grob",
+    "titel": "Vorstudie Grobkosten",
+    "projekt": "021",
+    "projektName": "Werkhof Riedmatt",
+    "genauigkeit": "±25%",
+    "kostenstand": "November 2026",
+    "mwst": 8.1,
+    "grundlagen": "Grobkostenschätzung über Kennwerte auf Stufe Vorstudie: Gebäudevolumen nach SIA 416, Umgebungsfläche nach Situationsplan. Kennwerte aus vergleichbaren Bauten des Büros, Preisstand November 2026.",
+    "module": [],
+    "positionen": {
+      "1": [
+        {
+          "id": "demo-g1",
+          "beschrieb": "Rückbau bestehender Anbau",
+          "ausmass": "180",
+          "einheit": "m³",
+          "kennwert": "60",
+          "modul": "",
+          "intern": "",
+          "extern": "Abbruch inkl. Entsorgung",
+          "basis": ""
+        },
+        {
+          "id": "demo-g2",
+          "beschrieb": "Baustelleneinrichtung, Anschlüsse",
+          "ausmass": "1",
+          "einheit": "pauschal",
+          "kennwert": "45000",
+          "modul": "",
+          "intern": "",
+          "extern": "",
+          "basis": ""
+        }
+      ],
+      "2": [
+        {
+          "id": "demo-g3",
+          "beschrieb": "Gebäudevolumen nach SIA 416",
+          "ausmass": "4500",
+          "einheit": "m³",
+          "kennwert": "850",
+          "modul": "",
+          "intern": "",
+          "extern": "Kennwert Werkhofbauten, einfacher Ausbaustandard",
+          "basis": ""
+        },
+        {
+          "id": "demo-g4",
+          "beschrieb": "Mehrkosten Hallenboden befahrbar",
+          "ausmass": "620",
+          "einheit": "m²",
+          "kennwert": "180",
+          "modul": "",
+          "intern": "",
+          "extern": "",
+          "basis": ""
+        },
+        {
+          "id": "demo-g5",
+          "beschrieb": "Honorare Planung (Richtwert)",
+          "ausmass": "12",
+          "einheit": "",
+          "kennwert": "",
+          "modul": "",
+          "intern": "",
+          "extern": "12% der Baukosten BKP 1–9",
+          "basis": "bkp19ohneHonorar"
+        }
+      ],
+      "4": [
+        {
+          "id": "demo-g6",
+          "beschrieb": "Umgebung, Vorplatz und Zufahrt",
+          "ausmass": "850",
+          "einheit": "m²",
+          "kennwert": "180",
+          "modul": "",
+          "intern": "",
+          "extern": "",
+          "basis": ""
+        }
+      ],
+      "5": [
+        {
+          "id": "demo-g7",
+          "beschrieb": "Baunebenkosten (Bewilligungen, Versicherungen, Gebühren)",
+          "ausmass": "1",
+          "einheit": "pauschal",
+          "kennwert": "38000",
+          "modul": "",
+          "intern": "",
+          "extern": "",
+          "basis": ""
+        }
+      ],
+      "9": [
+        {
+          "id": "demo-g8",
+          "beschrieb": "Ausstattung Werkstatt und Büro",
+          "ausmass": "320",
+          "einheit": "m²",
+          "kennwert": "150",
+          "modul": "",
+          "intern": "",
+          "extern": "",
+          "basis": ""
+        }
+      ]
+    },
+    "eigenePositionen": [],
+    "haken": {
+      "4": [
+        "AN"
+      ]
+    },
+    "fragen": {
+      "2": {
+        "von": "TB",
+        "text": "Kennwert 850.–/m³ noch mit der Bauleitung gegenprüfen"
+      }
+    },
+    "updatedAt": "2026-11-18T09:12:00.000Z",
+    "updatedBy": "Demo"
+  }
 }

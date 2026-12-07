@@ -158,8 +158,10 @@ function setzePreisliste(baum) {
 // übernommenen Optionen stehen in der Schätzung und rechnen weiter.
 function ladePreislisteBeiBedarf() {
   // Wie beim Katalog: im Demomodus bewusst nichts -- die Preise des Büros
-  // haben in einer Demositzung nichts verloren.
-  if (istDemo() || !isConfigured() || !navigator.onLine) return;
+  // haben in einer Demositzung nichts verloren. Im groben Aufbau ebenso:
+  // dort gibt es weder die Gliederung noch Vorlagen, die 6 MB wären
+  // vollständig umsonst geladen.
+  if (istDemo() || !isConfigured() || !navigator.onLine || istGrob()) return;
   if (preislistePromise) return;
   preislisteFehler = "";
   preislistePromise = (async () => {
@@ -386,6 +388,13 @@ function istPositionsKnoten(nr) {
 // In einer Position selbst gibt es stattdessen "+ Zeile".
 function ergaenzenKnoepfe(nr) {
   const n = escapeHtml(nr);
+  // Grober Aufbau: auf der Hauptgruppe gibt es nur "+ Zeile" -- eigene
+  // Unterkapitel braucht es dort (vorerst) nicht.
+  if (istGrob()) {
+    return darfZeilenTragen(nr)
+      ? `<button type="button" class="bk-add-btn" data-action="add-zeile" data-nr="${n}" title="Weitere Zeile in dieser Hauptgruppe, z.B. &quot;Gebäudevolumen nach SIA 416&quot;">+ Zeile</button>`
+      : "";
+  }
   if (istPositionsKnoten(nr)) {
     return `<button type="button" class="bk-add-btn" data-action="add-zeile" data-nr="${n}" title="Weitere Zeile in dieser Position, z.B. &quot;EG&quot; und &quot;OG&quot;">+ Zeile</button>`;
   }
@@ -591,6 +600,35 @@ function mitHaken(bisher, ich, an) {
 // Betrag inklusive -- der Bauherr will wissen, was er am Schluss zahlt.
 // Der Satz gehört zur Schätzung (Kostenstand!), nicht ins Programm, und
 // steht deshalb in den Kopfdaten; 8.1% ist nur der Startwert.
+// ---------- Aufbau: worauf eine Schätzung beruht ----------
+//
+// "detailliert" ist das Bisherige: der volle BKP-Katalog bis zur Gattung,
+// darunter die Gliederung der Preisliste. "grob" ist der Detailgrad einer
+// Vorstudie: nur die einstelligen Hauptgruppen 0-9, darunter frei erfasste
+// Zeilen über Kubik-/Quadratmeter-Kennwerte.
+// NICHT "Vorlage" nennen -- das Wort gehört den Positionen der Preisliste
+// (oeffneVorlagenWahl(), zeile.vorlage).
+const AUFBAU_DETAIL = "detailliert";
+const AUFBAU_GROB = "grob";
+const AUFBAU_LABEL = { [AUFBAU_DETAIL]: "Detailliert", [AUFBAU_GROB]: "Grob (nur Hauptgruppen)" };
+
+function istGrob(data) {
+  const quelle = data || offen;
+  return !!quelle && quelle.aufbau === AUFBAU_GROB;
+}
+
+// Auf welchen Knoten dürfen eigene Zeilen angelegt werden? Im detaillierten
+// Aufbau erst ab der dreistelligen Position -- darüber gibt die Norm die
+// Gliederung vor. Im groben Aufbau genau umgekehrt: dort IST die
+// Hauptgruppe der Ort, an dem erfasst wird.
+// ACHTUNG: das steuert nur die "+"-Knöpfe. Ob vorhandene Zeilen ANGEZEIGT
+// werden, hängt nie davon ab (sonst wären Zeilen nach einem Wechsel des
+// Aufbaus unsichtbar und zählten trotzdem ins Total).
+function darfZeilenTragen(nr) {
+  if (!nr) return false;
+  return istGrob() ? knotenEbene(nr) === 1 : knotenEbene(nr) >= 3;
+}
+
 const MWST_DEFAULT = 8.1;
 
 const DRUCK_DEFAULTS = {
@@ -1087,7 +1125,14 @@ function knotenLabel(nr) {
 // sortiert (siehe nummerVergleich()).
 function alleKnoten() {
   const eigene = (offen && offen.eigenePositionen) || [];
-  const knoten = katalogListe.map(([nr, titel]) => ({ nr, titel, eigen: false }));
+  // Grober Aufbau: der Baum besteht nur aus den Hauptgruppen 0-9. Keine
+  // tieferen Katalognummern, keine Gliederung der Preisliste (die wird gar
+  // nicht erst geladen, siehe ladePreislisteBeiBedarf()). Die eigenen
+  // Kapitel und das Sicherheitsnetz unbekannteKnoten() bleiben: sie hängen
+  // an tatsächlich erfassten Zeilen, und die dürfen nie unsichtbar werden.
+  const grob = istGrob();
+  const katalog = grob ? katalogListe.filter(([nr]) => knotenEbene(nr) === 1) : katalogListe;
+  const knoten = katalog.map(([nr, titel]) => ({ nr, titel, eigen: false }));
   const belegt = new Set(knoten.map((k) => k.nr));
   const ergaenze = (nr, titel, extra) => {
     if (belegt.has(nr)) return;
@@ -1095,6 +1140,11 @@ function alleKnoten() {
     knoten.push({ nr, titel, eigen: true, ...extra });
   };
   eigene.forEach((p) => ergaenze(p.nr, p.titel));
+  if (grob) {
+    Object.entries(unbekannteKnoten()).forEach(([nr, titel]) => ergaenze(nr, titel));
+    knoten.sort((a, b) => nummerVergleich(a.nr, b.nr));
+    return knoten;
+  }
   // Die Gliederung aus der Preisliste. Ein Kapitel, das unter demselben
   // Elter schon denselben TITEL trägt, wird nicht doppelt angehängt: es ist
   // dasselbe, nur bereits in der Schätzung festgehalten (und behält dann
@@ -1341,11 +1391,13 @@ function kinderVon(nr) {
   return liste;
 }
 
-// Auf jedem Knoten ab der dreistelligen Position lassen sich BEIDES anlegen:
-// eigene Zeilen und eigene Unterkapitel ("Wände", darunter "Innenwände" …).
-// Auf Haupt- und Elementgruppen nicht -- deren Gliederung gibt die Norm vor.
+// Was sich hier anlegen lässt, entscheidet darfZeilenTragen(): im
+// detaillierten Aufbau ab der dreistelligen Position eigene Zeilen UND
+// eigene Unterkapitel ("Wände" › "Innenwände") -- auf Haupt- und
+// Elementgruppen nicht, deren Gliederung gibt die Norm vor. Im groben
+// Aufbau genau auf der Hauptgruppe und nur "+ Zeile".
 function kapitelAktionen() {
-  if (!kapitelKnoten || knotenEbene(kapitelKnoten) < 3) return "";
+  if (!darfZeilenTragen(kapitelKnoten)) return "";
   // Ein eigenes Unterkapitel lässt sich auch hier löschen -- sonst bliebe
   // ein leeres (z.B. nach einem abgebrochenen Anlegen) in der
   // Kapitelansicht für immer stehen.
@@ -1607,7 +1659,14 @@ function renderList() {
         </li>`;
       }
       const d = eintrag.data;
-      const meta = [projektLabel(d), d.genauigkeit, d.kostenstand ? `Stand ${d.kostenstand}` : ""]
+      // Welcher Aufbau gilt, steht dezent in der Metazeile -- aber nur beim
+      // groben: detailliert ist der Normalfall und braucht keine Marke.
+      const meta = [
+        projektLabel(d),
+        d.genauigkeit,
+        d.kostenstand ? `Stand ${d.kostenstand}` : "",
+        d.aufbau === AUFBAU_GROB ? "Grober Aufbau" : ""
+      ]
         .filter(Boolean)
         .join(" · ");
       return `<li>
@@ -1851,7 +1910,7 @@ function onFrageHover(e) {
 // Positionszeile im Ausdruck. Nur die EXTERNEN Bemerkungen: Notizen sind
 // Arbeitsmaterial und gehören niemandem sonst vor die Augen.
 function bemerkungenZusammen(nr) {
-  if (knotenEbene(nr) < 3) return "";
+  if (!darfZeilenTragen(nr)) return "";
   return zeilenUnter(nr)
     .map((z) => (z.extern || "").trim())
     .filter(Boolean)
@@ -1874,7 +1933,9 @@ function gruppenZeileHtml(knoten, summe, klappbar, offenJetzt, cols, status, ist
   const e = knotenEbene(knoten.nr);
   const indent = einzugStil(knoten.nr);
   let aktionen = "";
-  if (e >= 3) {
+  if (istGrob()) {
+    aktionen = ergaenzenKnoepfe(knoten.nr);
+  } else if (e >= 3) {
     // Auch unter einem eigenen Unterkapitel darf ein weiteres entstehen
     // ("Wände" -> "Innenwände"), siehe knotenEbene().
     aktionen = ergaenzenKnoepfe(knoten.nr);
@@ -2030,7 +2091,12 @@ function renderTabelle() {
     }
 
     const kids = kinder[k.nr] || [];
-    const eigeneZeilen = knotenEbene(k.nr) >= 3 ? zeilenVon(k.nr).length : 0;
+    // Bewusst OHNE Ebenen-Schranke: eine Zeile, die da ist, wird gezeigt.
+    // Mit der früheren Schranke (>= 3) war eine Zeile auf einer Haupt- oder
+    // Elementgruppe unsichtbar und zählte trotzdem ins Total -- im groben
+    // Aufbau wäre das jede Zeile, und nach einem Wechsel Grob -> Detailliert
+    // verschwänden alle bisherigen.
+    const eigeneZeilen = zeilenVon(k.nr).length;
     const klappbar = kids.length > 0 || eigeneZeilen > 0;
     const kinderOffen = sucheAktiv || !zugeklappt.has(k.nr);
 
@@ -2113,7 +2179,12 @@ function renderEditor() {
   const { gesamt } = kapitel ? (renderKapitel(), alleSummen()) : renderTabelle();
   renderKpis(gesamt);
 
-  const meta = [projektLabel(offen), offen.genauigkeit, offen.kostenstand ? `Stand ${offen.kostenstand}` : ""]
+  const meta = [
+    projektLabel(offen),
+    offen.genauigkeit,
+    offen.kostenstand ? `Stand ${offen.kostenstand}` : "",
+    istGrob() ? "Grober Aufbau" : ""
+  ]
     .filter(Boolean)
     .join(" · ");
   document.getElementById("headTitel").textContent = offen.titel || "(ohne Titel)";
@@ -2991,6 +3062,11 @@ function migriere(data) {
       delete data.fragen[nr];
     }
   });
+  // Der AUFBAU kam im Dezember 2026 dazu. Fehlt das Feld, ist es eine
+  // bestehende Schätzung auf dem vollen Katalog -- sie bleibt genau so, wie
+  // sie ist. Alles andere als "grob" gilt als "detailliert", damit auch ein
+  // Tippfehler in der Datei nie den Baum wegnimmt.
+  data.aufbau = data.aufbau === AUFBAU_GROB ? AUFBAU_GROB : AUFBAU_DETAIL;
   // Vor dem MwSt-Satz waren die Kennwerte inklusive erfasst; für solche
   // Dateien ist 0 der richtige Startwert, sonst käme die MwSt doppelt drauf.
   if (typeof data.mwst !== "number") data.mwst = 0;
@@ -3080,9 +3156,10 @@ function migriereAuf2017(data) {
     });
 }
 
-function leereSchaetzung({ titel, projekt, projektName, genauigkeit, kostenstand }) {
+function leereSchaetzung({ titel, projekt, projektName, genauigkeit, kostenstand, aufbau }) {
   return {
     id: uid(),
+    aufbau: aufbau === AUFBAU_GROB ? AUFBAU_GROB : AUFBAU_DETAIL,
     titel: titel || "Kostenschätzung",
     projekt: projekt || "",
     projektName: projektName || "",
@@ -4171,6 +4248,9 @@ function stelleSichtHer() {
 // ---------- Interaktion: Tabelle ----------
 
 function setzeEbene(stufe) {
+  // Im groben Aufbau gilt immer "Alles": sonst klappte Stufe 1 genau die
+  // Zeilen zu, um die es dort geht.
+  if (istGrob()) stufe = 9;
   ansicht.ebene = stufe;
   saveJSON(LS_KEYS.ansicht, ansicht);
   zugeklappt = new Set();
@@ -4199,10 +4279,16 @@ function renderToolbar() {
     b.classList.toggle("active", b.dataset.modus === ansichtModus);
   });
   // In der Kapitelansicht bestimmt der offene Knoten die Tiefe, und
-  // Bemerkungsspalten gibt es dort nicht -- beides weicht.
+  // Bemerkungsspalten gibt es dort nicht -- beides weicht. Im groben
+  // Aufbau ist der Baum genau eine Ebene tief: der Umschalter hätte nichts
+  // zu schalten, und jede Stufe ausser "Alles" würde die Zeilen unter den
+  // Hauptgruppen zuklappen. Die Kapitelansicht BLEIBT dagegen -- sie
+  // rechnet ohnehin über alleKnoten()/kinderMap() und zeigt dort die zehn
+  // Hauptgruppen, in die man hineingeht; sie auszublenden wäre der
+  // zusätzliche Sonderfall, nicht sie zu behalten.
   const kapitel = ansichtModus === "kapitel";
-  document.getElementById("ebeneSeg").hidden = kapitel;
-  document.getElementById("ebeneLabel").hidden = kapitel;
+  document.getElementById("ebeneSeg").hidden = kapitel || istGrob();
+  document.getElementById("ebeneLabel").hidden = kapitel || istGrob();
   document.getElementById("bemerkungenBtn").hidden = kapitel;
 }
 
@@ -4666,7 +4752,7 @@ function aktualisierePanelZahlen() {
 let vorlagenZiel = null; // { nr, rowId }
 
 function vorlagenMoeglich() {
-  return !istDemo() && isConfigured() && !preislisteFehlt;
+  return !istDemo() && isConfigured() && !preislisteFehlt && !istGrob();
 }
 
 function oeffneVorlagenWahl(nr, rowId, { endposition = "" } = {}) {
@@ -4968,6 +5054,7 @@ function overlay(id, sichtbar) {
 }
 
 function oeffneNeuDialog() {
+  document.getElementById("neuAufbau").value = AUFBAU_DETAIL;
   document.getElementById("neuTitel").value = "";
   document.getElementById("neuGenauigkeit").value = "±25%";
   document.getElementById("neuKostenstand").value = "";
@@ -4989,13 +5076,43 @@ function erstelleAusDialog() {
       projekt,
       projektName,
       genauigkeit: document.getElementById("neuGenauigkeit").value.trim(),
-      kostenstand: document.getElementById("neuKostenstand").value.trim()
+      kostenstand: document.getElementById("neuKostenstand").value.trim(),
+      aufbau: document.getElementById("neuAufbau").value
     })
+  );
+}
+
+// Was dem groben Aufbau im Weg steht: Zeilen UNTERHALB der Hauptgruppen und
+// eigene Unterkapitel. Umhängen tut die App nicht -- wohin eine Zeile aus
+// "211.5" gehört, darf sie nicht raten.
+function grobHindernisse(data) {
+  const positionen = (data && data.positionen) || {};
+  const zeilen = Object.keys(positionen).filter(
+    (nr) => knotenEbene(nr) > 1 && (positionen[nr] || []).length
+  );
+  const kapitel = ((data && data.eigenePositionen) || []).map((p) => p.nr);
+  return { zeilen, kapitel };
+}
+
+function grobHindernisText({ zeilen, kapitel }) {
+  const teile = [];
+  if (zeilen.length) {
+    const namen = zeilen.slice(0, 4).join(", ");
+    teile.push(
+      `Zeilen unterhalb der Hauptgruppen (${namen}${zeilen.length > 4 ? ` und ${zeilen.length - 4} weitere` : ""})`
+    );
+  }
+  if (kapitel.length) teile.push(`${kapitel.length} eigene${kapitel.length === 1 ? "s Unterkapitel" : " Unterkapitel"}`);
+  return (
+    "Der grobe Aufbau kennt nur die Hauptgruppen 0–9. Hier gibt es noch " +
+    teile.join(" und ") +
+    ".\n\nBitte zuerst entfernen oder auf eine Hauptgruppe verschieben — automatisch umgehängt wird nichts."
   );
 }
 
 function oeffneKopfDialog() {
   projektSelectAufDaten("kopfProjekt", offen);
+  document.getElementById("kopfAufbau").value = offen.aufbau === AUFBAU_GROB ? AUFBAU_GROB : AUFBAU_DETAIL;
   document.getElementById("kopfTitel").value = offen.titel || "";
   document.getElementById("kopfGenauigkeit").value = offen.genauigkeit || "";
   document.getElementById("kopfKostenstand").value = offen.kostenstand || "";
@@ -5008,6 +5125,19 @@ function oeffneKopfDialog() {
 
 function uebernimmKopfDialog() {
   const { projekt, projektName } = projektAusSelect("kopfProjekt");
+  const aufbau = document.getElementById("kopfAufbau").value === AUFBAU_GROB ? AUFBAU_GROB : AUFBAU_DETAIL;
+  // Grob -> Detailliert geht immer: die Zeilen bleiben auf ihrer
+  // Hauptgruppe stehen und sind im vollen Baum weiterhin sichtbar (die
+  // Tabelle zeigt die eigenen Zeilen JEDES Knotens, siehe renderTabelle()).
+  // Umgekehrt nur, solange unterhalb der Hauptgruppen nichts steht.
+  if (aufbau === AUFBAU_GROB && offen.aufbau !== AUFBAU_GROB) {
+    const hindernis = grobHindernisse(offen);
+    if (hindernis.zeilen.length || hindernis.kapitel.length) {
+      alert(grobHindernisText(hindernis));
+      return; // Dialog bleibt offen, nichts wird gespeichert
+    }
+  }
+  const aufbauWechsel = aufbau !== offen.aufbau;
   const titel = document.getElementById("kopfTitel").value.trim();
   const genauigkeit = document.getElementById("kopfGenauigkeit").value.trim();
   const kostenstand = document.getElementById("kopfKostenstand").value.trim();
@@ -5026,6 +5156,7 @@ function uebernimmKopfDialog() {
       data.genauigkeit = genauigkeit;
       data.kostenstand = kostenstand;
       data.mwst = mwst;
+      data.aufbau = aufbau;
       data.grundlagen = grundlagen;
       data.module = neueModule;
       // Zuordnungen auf entfernte Module zurücksetzen, sonst bliebe eine
@@ -5039,6 +5170,14 @@ function uebernimmKopfDialog() {
     },
     { neuRendern: true }
   );
+  if (aufbauWechsel) {
+    // Der Baum ist ein anderer: Kapitelansicht zurück an den Anfang, Ebene
+    // neu setzen (im groben Aufbau immer "Alles"), und im detaillierten
+    // Aufbau gehört jetzt die Gliederung der Preisliste dazu.
+    kapitelKnoten = "";
+    ladePreislisteBeiBedarf();
+    setzeEbene(istGrob() ? 9 : ebeneAusSicht(ansicht.ebene));
+  }
   planeUmbenennen(offenFilename, dateinameFuer(offen, offenFilename));
 }
 
@@ -5079,6 +5218,9 @@ function druckOptionenLesen() {
   });
   const tiefeBtn = document.querySelector("#druckTiefeSeg button.active");
   neu.tiefe = Number(tiefeBtn && tiefeBtn.dataset.tiefe) || DRUCK_DEFAULTS.tiefe;
+  // Im groben Aufbau gibt es nur die Hauptgruppen -- eine andere Tiefe
+  // druckte garantiert dieselbe Tabelle, der Umschalter ist ausgeblendet.
+  if (istGrob()) neu.tiefe = 1;
   const modulBtn = document.querySelector("#druckModulSeg button.active");
   neu.modulSeiten = !!modulBtn && modulBtn.dataset.modul === "seiten";
   neu.modulSpalten = !neu.modulSeiten;
@@ -5096,7 +5238,8 @@ function oeffneDruckDialog() {
   Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
     document.getElementById(id).checked = !!druck[key];
   });
-  setzeSegAktiv("druckTiefeSeg", "tiefe", druck.tiefe);
+  setzeSegAktiv("druckTiefeSeg", "tiefe", istGrob() ? 1 : druck.tiefe);
+  document.getElementById("druckTiefeBlock").hidden = istGrob();
   setzeSegAktiv("druckModulSeg", "modul", druck.modulSeiten ? "seiten" : "spalten");
   // Ohne Module gibt es nichts aufzuteilen -- die Zeile fällt weg.
   document.getElementById("druckModuleBlock").hidden = !module_().length;
