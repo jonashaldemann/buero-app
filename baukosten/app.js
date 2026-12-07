@@ -237,6 +237,59 @@ function ladePreislisteBeiBedarf() {
 //
 // Der 404 bleibt still: dass das Büro gar keine Vorlagen-Datei führt, ist
 // ein gültiger Zustand -- dann sehen auch alle dasselbe.
+// ---------- Kennwerte für den groben Aufbau ----------
+//
+// Gegenstück zur Preisliste, nur für den Aufbau "grob": eine kleine Datei
+// mit Richtwerten je BKP-Hauptgruppe ("Gebäudevolumen nach SIA 416, m³"),
+// aus der "+ Zeile" eine vorausgefüllte Zeile anbietet. Sie liegt wie die
+// übrigen Stammdaten neben den Schätzungen und beginnt mit "_", zählt also
+// nicht als Schätzung (listFilenames()).
+//
+// Anders als die Preisliste ist sie ein paar Kilobyte gross -- sie wird
+// deshalb schon beim Öffnen einer groben Schätzung geholt, nicht erst beim
+// Erfassen. FREIWILLIG: fehlt sie, legt "+ Zeile" wie früher direkt eine
+// leere Zeile an.
+const KENNWERTE_FILENAME = "_kennwerte_grob.json";
+let kennwerteListe = null;
+let kennwertePromise = null;
+let kennwerteFehlt = false;
+let kennwerteFehler = "";
+
+function kennwerteMoeglich() {
+  return !istDemo() && isConfigured() && istGrob() && !kennwerteFehlt;
+}
+
+function ladeKennwerte() {
+  if (istDemo() || !isConfigured() || !navigator.onLine || !istGrob()) return Promise.resolve();
+  if (kennwerteListe || kennwerteFehlt) return Promise.resolve();
+  if (!kennwertePromise) {
+    kennwertePromise = (async () => {
+      try {
+        const daten = await fetchFile(KENNWERTE_FILENAME); // 404 -> null
+        if (daten && Array.isArray(daten.kennwerte)) {
+          kennwerteListe = daten.kennwerte.filter((k) => k && typeof k === "object" && k.bezeichnung);
+          kennwerteFehler = "";
+        } else if (daten) {
+          kennwerteFehler = "Datei enthält keine Liste \"kennwerte\"";
+          kennwertePromise = null;
+        } else {
+          kennwerteFehlt = true; // gibt es nicht -- nicht bei jedem Klick neu fragen
+          console.info(`Keine Kennwerte: "${KENNWERTE_FILENAME}" liegt nicht in ${BAUKOSTEN_TARGET_FOLDER_PATH}.`);
+        }
+      } catch (e) {
+        kennwerteFehler = (e && e.message) || "unbekannter Fehler";
+        kennwertePromise = null; // Netzfehler: beim nächsten Mal nochmals versuchen
+      }
+    })();
+  }
+  return kennwertePromise;
+}
+
+// Die Kennwerte EINER Hauptgruppe, in der Reihenfolge der Datei.
+function kennwerteFuer(nr) {
+  return (kennwerteListe || []).filter((k) => String(k.gruppe || "") === String(nr));
+}
+
 let gliederungStand = null;
 
 function renderGliederungHinweis() {
@@ -2195,6 +2248,11 @@ function renderEditor() {
   // (siehe .bk-add-btn in index.html) und verschwindet, sobald die erste
   // Position erfasst ist.
   document.getElementById("einstiegHinweis").hidden = anzahlErfassterPositionen() > 0;
+  // Der Einstiegshinweis erklärt den Weg zur ersten Zeile -- und der ist je
+  // nach Aufbau ein anderer ("+ Position" auf der dreistelligen Position
+  // gegenüber "+ Zeile" auf der Hauptgruppe).
+  document.getElementById("einstiegDetail").hidden = istGrob();
+  document.getElementById("einstiegGrob").hidden = !istGrob();
   renderPanel();
   messeSticky();
 }
@@ -3921,14 +3979,14 @@ function legeEndpositionAn(nr, titel) {
   return { nr: neuNr, id: zeile.id };
 }
 
-function legeZeileAn(nr, { mitFenster } = {}) {
+function legeZeileAn(nr, { mitFenster, vorgabe } = {}) {
   vorfahren(nr).forEach((v) => zugeklappt.delete(v));
   zugeklappt.delete(nr);
   // Die Zeile wird EINMAL vor dem mutate() erzeugt, nicht darin: mutateFn
   // läuft zweimal (lokal und auf dem frisch geholten Serverstand), und mit
   // einem uid() im Innern bekäme die Zeile dort eine andere ID -- alle
   // späteren Feldänderungen würden sie auf dem Server nicht mehr finden.
-  const zeile = neueZeile();
+  const zeile = { ...neueZeile(), ...(vorgabe || {}) };
   if (mitFenster) {
     gewaehlteZeile = { nr, id: zeile.id };
     vorlageSuche = "";
@@ -3942,7 +4000,10 @@ function legeZeileAn(nr, { mitFenster } = {}) {
     },
     { neuRendern: true }
   );
-  const neuesFeld = document.querySelector(`#bkBody tr.bk-sub[data-row="${zeile.id}"] textarea[data-feld="beschrieb"]`);
+  // Kommt der Beschrieb schon aus einem Kennwert, fehlt als Erstes das
+  // AUSMASS -- dort soll der Cursor stehen, nicht in einem gefüllten Feld.
+  const zielFeld = zeile.beschrieb ? '[data-feld="ausmass"]' : 'textarea[data-feld="beschrieb"]';
+  const neuesFeld = document.querySelector(`#bkBody tr.bk-sub[data-row="${zeile.id}"] ${zielFeld}`);
   if (neuesFeld) neuesFeld.focus();
   else if (mitFenster) fokussierePanel();
   return zeile;
@@ -4373,9 +4434,12 @@ function onBodyClick(e) {
   }
 
   if (action === "add-zeile") {
-    // Gibt es Vorlagen, wird zuerst gefragt, WAS dazukommt -- erst danach
-    // geht es um die Zahlen. Ohne Vorlagen (Demomodus, keine Datei) bleibt
-    // es beim alten Weg: Zeile anlegen und lostippen.
+    // Gibt es Vorlagen (detailliert) bzw. Kennwerte (grob), wird zuerst
+    // gefragt, WAS dazukommt -- erst danach geht es um die Zahlen. Ohne
+    // Datei (Demomodus, 404) bleibt es beim alten Weg: Zeile anlegen und
+    // lostippen. Die beiden schliessen sich aus, kennwerteMoeglich()
+    // verlangt den groben Aufbau und vorlagenMoeglich() den detaillierten.
+    if (kennwerteMoeglich()) return oeffneKennwertWahl(nr);
     if (vorlagenMoeglich()) return oeffneVorlagenWahl(nr);
     legeZeileAn(nr, { mitFenster: ansichtModus === "kapitel" });
     return;
@@ -4799,6 +4863,96 @@ function zeichneVorlagenWahl() {
   box.innerHTML = leer + liste;
 }
 
+// ---------- "+ Zeile" im groben Aufbau: Kennwert oder leere Zeile -------
+
+let kennwertZiel = null; // { nr, mitFenster }
+
+function kennwertZahlText(k) {
+  const hat = (x) => x !== null && x !== undefined && x !== "";
+  const einheit = k.prozent ? "%" : k.einheit || "";
+  if (!hat(k.kennwert) && !hat(k.von)) return "ohne Richtwert";
+  const wert = hat(k.kennwert) ? zahl(k.kennwert) : `${zahl(k.von)}–${zahl(k.bis)}`;
+  const spanne = hat(k.kennwert) && hat(k.von) ? ` (${zahl(k.von)}–${zahl(k.bis)})` : "";
+  return `${wert}${spanne}${einheit ? (k.prozent ? " %" : ` / ${einheit}`) : ""}`;
+}
+
+// Was aus einem Kennwert in die neue Zeile wandert. Ein Eintrag mit
+// "prozent": true wird eine PROZENT-Zeile (Honorar), sonst eine gewöhnliche
+// "Ausmass × Kennwert"-Zeile. Das Ausmass bleibt in beiden Fällen leer bzw.
+// trägt den Richtwert -- wie viel gebaut wird, weiss nur der Mensch.
+function vorgabeAusKennwert(k) {
+  const text = (x) => (x === null || x === undefined ? "" : String(x));
+  if (k.prozent) {
+    return { beschrieb: k.bezeichnung || "", basis: BASIS_ART, einheit: "", ausmass: text(k.kennwert) };
+  }
+  return { beschrieb: k.bezeichnung || "", einheit: k.einheit || "", kennwert: text(k.kennwert) };
+}
+
+async function oeffneKennwertWahl(nr) {
+  kennwertZiel = { nr, mitFenster: ansichtModus === "kapitel" };
+  document.getElementById("kennwertTitel").textContent = `Was soll in "${knotenLabel(nr)}"?`;
+  document.getElementById("kennwertInhalt").innerHTML =
+    '<div class="bk-vorlage-quelle">Kennwerte werden geladen …</div>';
+  overlay("kennwertOverlay", true);
+  await ladeKennwerte();
+  if (!kennwertZiel) return; // zwischenzeitlich geschlossen
+  // Keine Kennwert-Datei: dann ist Anlegen die richtige Antwort, nicht ein
+  // leerer Dialog -- gleich wie ohne Vorlagen-Datei im detaillierten Aufbau.
+  if (kennwerteFehlt && !kennwerteFehler) {
+    const ziel = kennwertZiel;
+    schliesseKennwertWahl();
+    legeZeileAn(ziel.nr, { mitFenster: ziel.mitFenster });
+    return;
+  }
+  zeichneKennwertWahl();
+}
+
+function zeichneKennwertWahl() {
+  if (!kennwertZiel) return;
+  const nr = kennwertZiel.nr;
+  const liste = kennwerteFuer(nr);
+  const kopf = kennwerteFehler
+    ? `<div class="bk-vorlage-quelle">Kennwerte liessen sich nicht laden (${escapeHtml(kennwerteFehler)}).
+         <button type="button" class="bk-toggle" data-kennwert-aktion="neu">Nochmals versuchen</button></div>`
+    : `<div class="bk-vorlage-quelle">${liste.length} ${liste.length === 1 ? "Kennwert" : "Kennwerte"} für ${escapeHtml(
+        knotenLabel(nr)
+      )} · ${KENNWERTE_FILENAME}</div>`;
+  const zeile = (k, i) => `<li><button type="button" data-kennwert="${i}">
+      <span class="bk-vorlage-titel">${escapeHtml(k.bezeichnung)}</span>
+      ${k.gebaeudetyp ? `<span class="bk-vorlage-fremd">${escapeHtml(k.gebaeudetyp)}</span>` : ""}
+      <span class="bk-vorlage-preis">${escapeHtml(kennwertZahlText(k))}</span>
+    </button></li>`;
+  document.getElementById("kennwertInhalt").innerHTML =
+    kopf +
+    `<button type="button" class="bk-vorlage-leerzeile" data-kennwert="leer">Leere Zeile — Beschrieb und Kennwert selber tippen</button>` +
+    (liste.length
+      ? `<ul class="bk-vorlage-liste">${liste.map(zeile).join("")}</ul>`
+      : `<div class="bk-vorlage-leer">Für ${escapeHtml(knotenLabel(nr))} ist in ${KENNWERTE_FILENAME} kein Kennwert hinterlegt.</div>`);
+}
+
+function schliesseKennwertWahl() {
+  overlay("kennwertOverlay", false);
+  kennwertZiel = null;
+}
+
+function onKennwertClick(e) {
+  if (e.target.id === "kennwertOverlay") return schliesseKennwertWahl();
+  if (e.target.closest('[data-kennwert-aktion="neu"]')) {
+    kennwerteFehler = "";
+    kennwertePromise = null;
+    return oeffneKennwertWahl(kennwertZiel.nr);
+  }
+  const btn = e.target.closest("[data-kennwert]");
+  if (!btn || !kennwertZiel) return;
+  const ziel = kennwertZiel;
+  const wahl = btn.dataset.kennwert;
+  schliesseKennwertWahl();
+  if (wahl === "leer") return legeZeileAn(ziel.nr, { mitFenster: ziel.mitFenster });
+  const eintrag = kennwerteFuer(ziel.nr)[Number(wahl)];
+  if (!eintrag) return legeZeileAn(ziel.nr, { mitFenster: ziel.mitFenster });
+  legeZeileAn(ziel.nr, { mitFenster: ziel.mitFenster, vorgabe: vorgabeAusKennwert(eintrag) });
+}
+
 function schliesseVorlagenWahl() {
   overlay("vorlagenOverlay", false);
   vorlagenZiel = null;
@@ -5025,6 +5179,8 @@ function oeffne(filename) {
   // deshalb beim Öffnen einer Schätzung holen, nicht erst beim Erfassen.
   // In der Liste passiert nichts: wer nur schaut, lädt keine 6 MB.
   ladePreislisteBeiBedarf();
+  // Ein paar Kilobyte -- damit die erste Auswahl beim "+ Zeile" sofort steht.
+  ladeKennwerte();
   setzeEbene(ebeneAusSicht(sicht.ebene));
   stelleSichtHer();
   starteLive();
@@ -5176,6 +5332,7 @@ function uebernimmKopfDialog() {
     // Aufbau gehört jetzt die Gliederung der Preisliste dazu.
     kapitelKnoten = "";
     ladePreislisteBeiBedarf();
+    ladeKennwerte();
     setzeEbene(istGrob() ? 9 : ebeneAusSicht(ansicht.ebene));
   }
   planeUmbenennen(offenFilename, dateinameFuer(offen, offenFilename));
@@ -5653,6 +5810,8 @@ function init() {
   vorlagenBox.addEventListener("click", onVorlagenClick);
   vorlagenBox.addEventListener("input", onVorlagenInput);
   document.getElementById("closeVorlagen").addEventListener("click", schliesseVorlagenWahl);
+  document.getElementById("kennwertOverlay").addEventListener("click", onKennwertClick);
+  document.getElementById("closeKennwert").addEventListener("click", schliesseKennwertWahl);
   panel.addEventListener("keydown", onPanelKeydown);
 
   // Die Fragen im Klartext: ein Kasten beim Überfahren des Fragezeichens.
@@ -5748,6 +5907,10 @@ function init() {
     }
     if (e.key === "Escape" && !document.getElementById("vorlagenOverlay").classList.contains("hidden")) {
       schliesseVorlagenWahl();
+      return;
+    }
+    if (e.key === "Escape" && !document.getElementById("kennwertOverlay").classList.contains("hidden")) {
+      schliesseKennwertWahl();
       return;
     }
     if (e.key === "Escape" && offen) {

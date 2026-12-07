@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=82">
+<link rel="stylesheet" href="../css/style.css?v=83">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -687,6 +687,9 @@
   /* Der Auswahl-Dialog ist breiter als die übrigen: die Vorlagentitel sind
      lang ("Bürocontainer 6.05 m x 2.43 m x 2.60 m (1 Türe, 2 DK-Fenster)"). */
   #vorlagenOverlay .sheet { max-width: 720px; }
+  /* Die Kennwert-Auswahl ist schmaler: dort stehen kurze Bezeichnungen
+     ("Gebäudevolumen nach SIA 416"), keine Vorlagentitel mit Massangaben. */
+  #kennwertOverlay .sheet { max-width: 560px; }
   #vorlagenOverlay .bk-vorlage-liste { max-height: min(460px, 52vh); }
   .bk-vorlage-leerzeile {
     display: block; width: 100%; text-align: left; cursor: pointer;
@@ -986,12 +989,16 @@
       <div class="bk-gliederung" id="preislisteHinweis" hidden></div>
 
       <div class="bk-einstieg" id="einstiegHinweis" hidden>
-        Alle BKP-Nummern sind sichtbar, damit beim Durchgehen nichts vergessen
-        geht. Klick auf eine Zeile klappt sie auf und zu; zum Erfassen mit der
-        Maus auf eine dreistellige Position fahren und rechts auf
-        <strong>+ Position</strong> klicken. Das Kästchen links der Nummer
-        markiert durchgegangene Positionen (offen → pendent → erledigt →
-        Vieraugenprinzip).
+        <span id="einstiegDetail">Alle BKP-Nummern sind sichtbar, damit beim
+        Durchgehen nichts vergessen geht. Klick auf eine Zeile klappt sie auf
+        und zu; zum Erfassen mit der Maus auf eine dreistellige Position
+        fahren und rechts auf <strong>+ Position</strong> klicken.</span>
+        <span id="einstiegGrob" hidden>Im groben Aufbau gibt es nur die
+        Hauptgruppen 0–9. Zum Erfassen mit der Maus auf eine Hauptgruppe
+        fahren und rechts auf <strong>+ Zeile</strong> klicken — dort lässt
+        sich ein hinterlegter Kennwert übernehmen oder frei tippen.</span>
+        Das Kästchen links der Nummer markiert, wer die Position durchgegangen
+        ist — zwei Häkchen sind das Vieraugenprinzip.
       </div>
     </div>
 
@@ -1159,6 +1166,19 @@
       <button id="closeVorlagen" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
     <div id="vorlagenInhalt"></div>
+  </div>
+</div>
+
+<!-- "+ Zeile" im groben Aufbau: Kennwert aus _kennwerte_grob.json oder
+     leere Zeile (app.js: oeffneKennwertWahl()). Dieselben Listenstile wie
+     die Vorlagen-Auswahl -- sie benutzen nur die globalen Farbtokens. -->
+<div id="kennwertOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="kennwertTitel">Was soll dazu?</h2>
+      <button id="closeKennwert" class="icon-btn" aria-label="Schliessen">&times;</button>
+    </div>
+    <div id="kennwertInhalt"></div>
   </div>
 </div>
 
@@ -1407,8 +1427,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=82"></script>
-<script src="bkp.js?v=82"></script>
-<script src="app.js?v=82"></script>
+<script src="../shared/common.js?v=83"></script>
+<script src="bkp.js?v=83"></script>
+<script src="app.js?v=83"></script>
 </body>
 </html>

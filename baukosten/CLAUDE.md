@@ -631,6 +631,28 @@ in die Root-Datei.
   dorthin, nicht nochmals als `knotenEbene(...) < 3` in den Code.
   `ladePreislisteBeiBedarf()` und `vorlagenMoeglich()` steigen im groben
   Aufbau aus -- die 6 MB wären vollständig umsonst.
+- **Kennwerte für den groben Aufbau** (`_kennwerte_grob.json`,
+  `ladeKennwerte()`/`oeffneKennwertWahl()`, Dezember 2026): das Gegenstück
+  zur Preisliste, nur fürs Grobe -- eine Liste von Richtwerten je
+  Hauptgruppe, aus der "+ Zeile" eine vorausgefüllte Zeile anbietet.
+  Unterschiede zur Preisliste, bewusst:
+  - sie ist ein paar KILOBYTE statt 6 MB und wird deshalb schon beim ÖFFNEN
+    einer groben Schätzung geholt (nicht erst beim Erfassen);
+  - sie hat keine Ordner, keine Preispositionen und kein
+    `zeile.vorlage` -- übernommen werden Beschrieb, Einheit und Kennwert als
+    KOPIE, danach ist es eine Zeile von Hand wie jede andere. Es gibt also
+    auch nichts zu "lösen" und keinen Löschriegel.
+  - eigener, kleiner Dialog (`#kennwertOverlay`) statt eines Zweigs in
+    `oeffneVorlagenWahl()`: dort hängt alles an Ordnerbaum, Suche und
+    Optionen, davon trifft hier nichts zu. Die LISTENSTILE
+    (`.bk-vorlage-liste` usw.) sind wiederverwendet -- sie benutzen nur
+    globale Farbtokens, nicht die auf `#editorView` erklärten.
+  Das **Ausmass bleibt leer** und bekommt den Fokus: der Richtwert sagt, was
+  ein m³ kostet, nicht wie viele es sind. Ein Eintrag mit `"prozent": true`
+  wird eine Prozent-Zeile (`basis = BASIS_ART`, Richtwert als Prozentsatz).
+  FREIWILLIG wie die Preisliste: beim 404 schliesst sich die Auswahl selbst
+  und legt die Zeile direkt an (`kennwerteFehlt`), ein NETZfehler wird im
+  Dialog gemeldet und lässt sich wiederholen.
 - **Ob eine vorhandene Zeile ANGEZEIGT wird, hängt nie an der Ebene**
   (`renderTabelle()`, Dezember 2026): bis dahin zeigte die Tabelle die
   eigenen Zeilen eines Knotens nur ab `knotenEbene >= 3`. Eine Zeile auf

@@ -1604,8 +1604,9 @@ weiter**, ohne Nummern — siehe "Eigene Unterkapitel".
     einzelne Zeilen frei erfasst, typischerweise über Kennwerte
     ("Gebäudevolumen nach SIA 416 · 4'500 m³ × 850.–") — der übliche
     Detailgrad in einer **Vorstudie**. "+ Zeile" gibt es dort direkt auf der
-    Hauptgruppe, eigene Unterkapitel und die Vorlagen der Preisliste
-    entfallen (die 6 MB werden gar nicht erst geladen). Der
+    Hauptgruppe; eigene Unterkapitel entfallen, und statt der Vorlagen aus
+    der Preisliste (deren 6 MB gar nicht erst geladen werden) fragt
+    "+ Zeile" nach einem **Kennwert** — siehe unten. Der
     Ebenen-Umschalter ist ausgeblendet — der Baum ist eine Ebene tief; die
     **Kapitelansicht** bleibt und zeigt die zehn Hauptgruppen zum
     Hineingehen. Häkchen, Fragen, Fortschritt, Module, MwSt und Rundung
@@ -1617,6 +1618,20 @@ weiter**, ohne Nummern — siehe "Eigene Unterkapitel".
     liegt, heisst das in der Praxis: **jede Zeile ausser Prozent-Zeilen und
     Hauptgruppe 0** zählt in die Grundlage — die Regel ist dieselbe, nur
     greift der x9x-Teil nicht mehr.
+  - **Kennwerte** (`_kennwerte_grob.json`, neben den Schätzungen auf
+    Nextcloud, beginnt wie die übrigen Stammdaten mit `_`): eine kleine
+    Liste von Richtwerten je Hauptgruppe. "+ Zeile" zeigt die Einträge
+    dieser Hauptgruppe samt Richtwert und Bandbreite ("850 (750–950) / m³")
+    zur Auswahl, darüber "Leere Zeile". Übernommen werden Beschrieb,
+    Einheit und Richtwert; das **Ausmass bleibt leer** und bekommt den
+    Fokus — wie viel gebaut wird, weiss nur der Mensch. Ein Eintrag mit
+    `"prozent": true` wird eine Prozent-Zeile (Honorar). Format je Eintrag:
+    `{ gruppe, bezeichnung, einheit, kennwert, von, bis, gebaeudetyp,
+    bemerkung, prozent? }`, wobei `kennwert`/`von`/`bis` leer bleiben
+    dürfen — dann steht "ohne Richtwert" und man tippt ihn selbst. Die
+    Datei ist **freiwillig**: fehlt sie, legt "+ Zeile" wie bisher direkt
+    eine leere Zeile an. Sie gehört so wenig ins Repo wie die Preisliste —
+    es sind die Kalkulationsgrundlagen des Büros.
   - **Wechseln**: Grob → Detailliert geht immer; die Zeilen bleiben auf
     ihrer Hauptgruppe stehen, sind im vollen Baum weiterhin sichtbar und
     zählen unverändert. Detailliert → Grob nur, solange unterhalb der
