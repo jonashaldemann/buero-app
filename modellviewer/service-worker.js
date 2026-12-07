@@ -1,4 +1,4 @@
-const CACHE_NAME = "modellviewer-v16";
+const CACHE_NAME = "modellviewer-v17";
 const ASSETS = [
   "./",
   "./index.html",

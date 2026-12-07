@@ -146,6 +146,18 @@ steht nur, was für mehrere Module zugleich gilt.
   `zeigeFreigabe()` in `modellviewer/app.js` fragt `istDemo()` ab und
   blendet das Freigeben aus -- eine Nextcloud-Freigabe lässt sich nicht
   nachbilden, und ein Fehlerdialog wäre dort die schlechtere Antwort.
+- **Dialoge sind nur auf dem HANDY ein Bottom-Sheet** (`.overlay`/`.sheet`
+  in `css/style.css`, Dezember 2026 gemeldet: "einige kleben ganz unten oder
+  rutschen halb unten raus"): `align-items: flex-end` plus eckige untere
+  Ecken sind für den Daumen gedacht -- auf einem hohen Bildschirm klebt ein
+  kurzer Dialog damit auf der Unterkante und sieht aus, als rutsche er
+  heraus. Nachgemessen über alle Module: 32 von 33 Overlays endeten exakt
+  auf der Unterkante. Ab `min-width: 700px` stehen sie deshalb mittig,
+  rundum abgerundet, `max-height: calc(100vh - 48px)` und mit `margin: 24px`.
+  Wer ein neues Overlay baut, braucht dafür NICHTS zu tun -- es muss nur
+  `.overlay` > `.sheet` sein. Lokale Sonderfälle (das Druckfenster in
+  `baukosten/`, die Vollbild-Vorschau im `modellviewer/`) überschreiben das
+  weiterhin per ID.
 - **Gemeinsamer Code**: `shared/common.js` (Nextcloud-Login/WebDAV,
   Einstellungen-Dialog, zentrale Konfiguration, Service-Worker-Registrierung
   mit Auto-Update). `localStorage` ist Origin-weit gültig — einmal

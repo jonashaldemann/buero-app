@@ -268,6 +268,24 @@ main {
   overflow-y: auto;
 }
 
+/* Der Bottom-Sheet ist fürs HANDY gedacht: er fährt von unten herein, der
+   Daumen ist dort. Auf einem breiten Bildschirm ist er falsch -- ein kurzer
+   Dialog klebt am unteren Rand, hat dort eckige Ecken und sieht aus, als
+   rutsche er aus dem Bild (Dezember 2026 gemeldet und nachgemessen: 32 von
+   33 Overlays endeten exakt auf der Unterkante). Ab Tablet-Breite steht er
+   deshalb mittig, rundum abgerundet und mit Luft nach oben und unten.
+   Der Bottom-Sheet auf schmalen Geräten bleibt unverändert.
+   #vorschauOverlay im Modellviewer bleibt davon unberührt: es füllt
+   absichtlich den Bildschirm und hat kein .sheet (ID schlägt Klasse). */
+@media (min-width: 700px) {
+  .overlay { align-items: center; }
+  .sheet {
+    margin: 24px auto;
+    border-radius: 20px;
+    max-height: calc(100vh - 48px);
+  }
+}
+
 .sheet-head {
   display: flex;
   justify-content: space-between;

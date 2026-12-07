@@ -734,15 +734,15 @@ in die Root-Datei.
   auseinander, und der Fusstext ist eine Zusage an den Nutzer, BEVOR er
   druckt -- getestet wird deshalb Fusstext == tatsächlich gedruckte Zeilen,
   für jede Tiefe.
-- **Das Druckfenster ist zentriert, nicht unten angeschlagen**
-  (`.bk-druck` in `baukosten/index.html`, November 2026 als "klebt unten
-  und rutscht raus" gemeldet): `.overlay` in `css/style.css` ist ein
-  Bottom-Sheet fürs Handy (`align-items: flex-end`, oben runde Ecken). Für
-  `#druckOverlay` lokal überschrieben: zentriert, rundum `border-radius`,
-  `max-height: calc(100vh - 48px)` und als SPALTE aufgebaut -- Kopf und
-  Fusszeile stehen fest, nur `.bk-druck-body` scrollt. Sonst wandert der
-  Knopf "Drucken" aus dem Bild, und zwar genau dann, wenn das Fenster
-  lang ist.
+- **Das Druckfenster ist als SPALTE aufgebaut** (`.bk-druck` in
+  `baukosten/index.html`, November 2026 als "klebt unten und rutscht raus"
+  gemeldet): Kopf und Fusszeile stehen fest, nur `.bk-druck-body` scrollt --
+  sonst wandert der Knopf "Drucken" aus dem Bild, und zwar genau dann, wenn
+  das Fenster lang ist. Das ZENTRIEREN war hier zuerst lokal gelöst; seit
+  Dezember 2026 macht das die gemeinsame Regel in `css/style.css` für alle
+  Dialoge (ab 700px Fensterbreite). Lokal bleibt nur noch, was dieses
+  Fenster darüber hinaus braucht -- unter anderem, dass es auch auf dem
+  HANDY zentriert steht statt als Bottom-Sheet.
 - **Die Modulfarben hängen an `#editorView`, die Dialoge stehen DANEBEN**
   (November 2026 beim Umbau des Druckfensters aufgefallen): `--l1-bg`,
   `--feld-rand`, `--st-erledigt` usw. sind auf `#editorView` erklärt, die

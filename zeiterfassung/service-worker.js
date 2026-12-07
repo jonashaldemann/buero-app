@@ -1,4 +1,4 @@
-const CACHE_NAME = "zeiterfassung-v21";
+const CACHE_NAME = "zeiterfassung-v22";
 const ASSETS = [
   "./",
   "./index.html",

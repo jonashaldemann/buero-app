@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=83">
+<link rel="stylesheet" href="../css/style.css?v=84">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -425,10 +425,13 @@
   }
 
   /* ---------- Druckfenster ----------
-     Zentriert statt als Bottom-Sheet (`.overlay` in css/style.css hat
-     `align-items: flex-end`): mit den sechs Zeilen und der festen Fusszeile
-     rutschte das Fenster sonst unten aus dem Bild. Als Spalte aufgebaut --
-     Kopf und Fusszeile stehen fest, nur `.bk-druck-body` scrollt. */
+     Als SPALTE aufgebaut: Kopf und Fusszeile stehen fest, nur
+     `.bk-druck-body` scrollt -- sonst wandert der Knopf "Drucken" aus dem
+     Bild, sobald das Fenster lang wird. Das Zentrieren macht seit Dezember
+     2026 die gemeinsame Regel in css/style.css für ALLE Dialoge; hier
+     bleibt nur, was dieses Fenster darüber hinaus braucht. Auf dem HANDY
+     ist es weiterhin zentriert statt als Bottom-Sheet: mit fester
+     Fusszeile und sechs Zeilen ist das die bessere Form. */
   #druckOverlay { align-items: center; justify-content: center; padding: 24px; }
   .sheet.bk-druck {
     border-radius: 18px; padding: 0; max-height: calc(100vh - 48px);
@@ -1427,8 +1430,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=83"></script>
-<script src="bkp.js?v=83"></script>
-<script src="app.js?v=83"></script>
+<script src="../shared/common.js?v=84"></script>
+<script src="bkp.js?v=84"></script>
+<script src="app.js?v=84"></script>
 </body>
 </html>

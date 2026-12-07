@@ -58,6 +58,14 @@ Beim Installieren holt jeder Worker seine Dateien zusätzlich mit
 `cache: "reload"` — sonst legte er bis zu zehn Minuten alte Dateien in
 seinen eigenen, frischen Cache.
 
+**Dialoge** (Einstellungen, Bearbeiten, Hilfe, Drucken …) sind auf dem
+**Handy** ein Bottom-Sheet: sie fahren von unten herein, wo der Daumen ist.
+Auf **Tablet und Desktop** (ab 700 px Fensterbreite) stehen dieselben
+Dialoge **mittig**, rundum abgerundet und mit Luft nach oben und unten; ist
+der Inhalt länger als das Fenster, scrollt er innerhalb des Dialogs, die
+Knöpfe unten bleiben erreichbar. Beides steckt in einer einzigen Regel in
+`css/style.css` und gilt damit für alle Apps.
+
 Gemeinsamer Code (Nextcloud-Login, WebDAV-Zugriff, Einstellungen-Dialog,
 zentrale Konfiguration) liegt in `shared/common.js` und wird von allen Apps
 eingebunden. `localStorage` ist pro Domain (nicht pro Unterordner) gültig —
