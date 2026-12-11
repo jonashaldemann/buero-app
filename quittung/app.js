@@ -558,6 +558,235 @@ function renderReceiptKategorieOptions(typ) {
       ? groups.map(([name, items]) => `<optgroup label="${escapeHtml(name)}">${optionsHtml(items)}</optgroup>`).join("")
       : optionsHtml(groups.length ? groups[0][1] : []);
   kategorieSelect.innerHTML = '<option value="">– wählen –</option>' + body;
+  syncCombo(kategorieSelect);
+}
+
+// ---------- Suchbare Auswahl (Konto/Kategorie) ----------
+//
+// Beide Listen sind lang (Kontenplan plus die Projektzeilen aus
+// kategorien.txt), und ein natives <select> lässt darin nur scrollen bzw.
+// per Anfangsbuchstabe springen -- gesucht wird aber nach dem, was man im
+// Kopf hat ("post", "modell", "6500"). Über dem <select> liegt deshalb ein
+// Textfeld, das beim Tippen filtert, und zwar über Code UND Bezeichnung.
+//
+// Das <select> bleibt die Quelle der Wahrheit und steht weiterhin im DOM
+// (nur ausgeblendet): saveReceiptEntry() liest unverändert .value,
+// openReceiptEntry() setzt unverändert .value = "". Nach jeder Änderung von
+// aussen (neue Optionen, zurückgesetzter Wert) ruft man syncCombo().
+
+// "Büromaterial" soll sowohl auf "büro" als auch auf "buro" und "buero"
+// anspringen -- die Bezeichnungen sind voller Umlaute, die Suche soll aber
+// nicht davon abhängen, wie jemand tippt. Deshalb steht im Heuhaufen beides:
+// einmal ohne Umlautzeichen (NFD, Zeichen weggeworfen) und einmal
+// ausgeschrieben. Der Suchbegriff wird nur entumlautet und trifft so auf die
+// eine oder die andere Hälfte.
+function comboFold(text) {
+  const klein = String(text).toLowerCase();
+  return klein.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function comboHeuhaufen(text) {
+  const klein = String(text).toLowerCase();
+  const ausgeschrieben = klein
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+  return comboFold(klein) + "\n" + ausgeschrieben;
+}
+
+// Jeder Begriff muss irgendwo vorkommen (Reihenfolge egal) -- "6500 mat"
+// und "mat 6500" finden beide "6500 – Büromaterial".
+function comboPasst(heuhaufen, begriffe) {
+  return begriffe.every((b) => heuhaufen.includes(b));
+}
+
+// Rang eines Treffers: wer am Anfang oder am Wortanfang passt, steht oben.
+// "modell" soll das "Modelldepot Wettbewerbe" bringen und nicht
+// "Abgeschriebene Modelldepots" -- beides enthält die Buchstabenfolge, nur
+// eines heisst so. 0 = Zeile beginnt damit (meist der Code: "1010"),
+// 1 = irgendein Wort beginnt damit, 2 = kommt bloss irgendwo vor.
+function comboRang(heuhaufen, suche) {
+  if (!suche) return 0;
+  const pos = heuhaufen.indexOf(suche);
+  if (pos < 0) return 9999;
+  const stufe = pos === 0 ? 0 : /[^a-z0-9]/.test(heuhaufen[pos - 1]) ? 1 : 2;
+  // Innerhalb derselben Stufe entscheidet, wie weit vorne der Treffer steht:
+  // "modell" sitzt in "1170 – Modelldepot Wettbewerbe" direkt am
+  // Bezeichnungsanfang, in "6651 – Abgeschriebene Modelldepots" erst im
+  // zweiten Wort. Beides sind Wortanfänge, gemeint ist das erste.
+  return stufe * 1000 + Math.min(pos, 999);
+}
+
+function macheSuchbar(select) {
+  const wrap = document.createElement("div");
+  wrap.className = "combo";
+  select.parentNode.insertBefore(wrap, select);
+  wrap.appendChild(select);
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "combo-input";
+  input.placeholder = "– wählen –";
+  input.autocomplete = "off";
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("autocorrect", "off");
+  input.setAttribute("spellcheck", "false");
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-expanded", "false");
+  const liste = document.createElement("div");
+  liste.className = "combo-liste hidden";
+  wrap.append(input, liste);
+
+  let treffer = [];  // aktuell angezeigte Optionen
+  let aktiv = -1;    // Index in treffer (Tastatur-Hervorhebung)
+  let query = "";
+
+  const istOffen = () => !liste.classList.contains("hidden");
+
+  // Die Leer-Option ("– wählen –") bleibt draussen: sie ist der Platzhalter
+  // des Textfelds, als Listeneintrag wäre sie nur Rauschen.
+  const optionen = () =>
+    Array.from(select.options)
+      .filter((o) => o.value !== "")
+      .map((o) => ({
+        value: o.value,
+        text: o.textContent,
+        gruppe: o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : "",
+        heuhaufen: comboHeuhaufen(o.textContent)
+      }));
+
+  function zeigeAuswahl() {
+    const gewaehlt = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+    input.value = gewaehlt && gewaehlt.value !== "" ? gewaehlt.textContent : "";
+  }
+
+  function zeichne() {
+    const suche = comboFold(query).trim();
+    const begriffe = suche.split(/\s+/).filter(Boolean);
+    const gefunden = optionen()
+      .filter((o) => comboPasst(o.heuhaufen, begriffe))
+      .map((o, i) => ({ ...o, rang: comboRang(o.heuhaufen, begriffe.length === 1 ? suche : ""), reihe: i }));
+    // Gruppen bleiben zusammen (sonst wäre die Überschrift sinnlos), aber die
+    // Gruppe mit dem besten Treffer steht oben -- sonst versteckt sich die
+    // genau passende Zeile unter einer langen Aufwandliste.
+    const besterRang = new Map();
+    gefunden.forEach((o) => {
+      if (!besterRang.has(o.gruppe) || o.rang < besterRang.get(o.gruppe)) besterRang.set(o.gruppe, o.rang);
+    });
+    treffer = gefunden.sort(
+      (a, b) =>
+        besterRang.get(a.gruppe) - besterRang.get(b.gruppe) ||
+        (a.gruppe === b.gruppe ? 0 : a.reihe - b.reihe) ||
+        a.rang - b.rang ||
+        a.reihe - b.reihe
+    );
+    // Ohne Eingabe auf dem bereits Gewählten stehen bleiben, sonst auf dem
+    // ersten Treffer -- so übernimmt Enter immer das Naheliegendste.
+    const gewaehltIdx = treffer.findIndex((o) => o.value === select.value);
+    aktiv = begriffe.length === 0 && gewaehltIdx >= 0 ? gewaehltIdx : treffer.length ? 0 : -1;
+    let html = "";
+    let letzteGruppe = null;
+    treffer.forEach((o, i) => {
+      if (o.gruppe !== letzteGruppe) {
+        letzteGruppe = o.gruppe;
+        if (o.gruppe) html += `<div class="combo-gruppe">${escapeHtml(o.gruppe)}</div>`;
+      }
+      html += `<div class="combo-eintrag${i === aktiv ? " aktiv" : ""}" data-i="${i}">${escapeHtml(o.text)}</div>`;
+    });
+    liste.innerHTML = html || '<div class="combo-leer">Kein Treffer</div>';
+    zeigeAktiv();
+  }
+
+  function zeigeAktiv() {
+    const el = liste.querySelector(".combo-eintrag.aktiv");
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+
+  function oeffne() {
+    query = "";
+    zeichne();
+    liste.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    // Im Bottom-Sheet (overflow-y: auto) hängt die Liste sonst unter dem
+    // sichtbaren Rand, wenn das Feld weit unten steht.
+    liste.scrollIntoView({ block: "nearest" });
+  }
+
+  function schliesse() {
+    liste.classList.add("hidden");
+    input.setAttribute("aria-expanded", "false");
+    aktiv = -1;
+  }
+
+  function waehle(i) {
+    const o = treffer[i];
+    if (!o) return;
+    select.value = o.value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    schliesse();
+    zeigeAuswahl();
+  }
+
+  function bewege(richtung) {
+    if (!treffer.length) return;
+    aktiv = (aktiv + richtung + treffer.length) % treffer.length;
+    liste.querySelectorAll(".combo-eintrag").forEach((el, i) => el.classList.toggle("aktiv", i === aktiv));
+    zeigeAktiv();
+  }
+
+  function oeffneUndMarkiere() {
+    oeffne();
+    input.select(); // Tippen ersetzt die bisherige Auswahl, statt sie zu ergänzen
+  }
+  input.addEventListener("focus", oeffneUndMarkiere);
+  // Auch bei schon gesetztem Fokus: nach Escape (oder nach einer Auswahl)
+  // bleibt der Fokus im Feld, ein Antippen muss die Liste wieder öffnen.
+  input.addEventListener("click", () => { if (!istOffen()) oeffneUndMarkiere(); });
+  input.addEventListener("input", () => {
+    query = input.value;
+    if (!istOffen()) liste.classList.remove("hidden");
+    zeichne();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!istOffen()) return oeffne();
+      bewege(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      if (!istOffen() || aktiv < 0) return;
+      e.preventDefault(); // nicht das Formular abschicken, nur übernehmen
+      waehle(aktiv);
+    } else if (e.key === "Escape") {
+      if (!istOffen()) return;
+      e.stopPropagation(); // nur die Liste schliessen, nicht den ganzen Dialog
+      schliesse();
+      zeigeAuswahl();
+    }
+  });
+  // pointerdown statt click: so wandert der Fokus gar nicht erst weg, der
+  // Eintrag wird also nicht vom blur-Ausblenden überholt (Handy wie Maus).
+  liste.addEventListener("pointerdown", (e) => {
+    const eintrag = e.target.closest(".combo-eintrag");
+    if (!eintrag) return;
+    e.preventDefault();
+    waehle(Number(eintrag.dataset.i));
+  });
+  input.addEventListener("blur", () => {
+    // Kurz warten, falls doch ein Klick unterwegs ist (ältere Browser ohne
+    // Pointer-Events).
+    setTimeout(() => {
+      if (!istOffen()) return;
+      schliesse();
+      zeigeAuswahl();
+    }, 120);
+  });
+
+  select._combo = { sync: () => { schliesse(); zeigeAuswahl(); } };
+  zeigeAuswahl();
+}
+
+// Nach jeder Änderung am <select> von aussen aufrufen (neue Optionen oder
+// zurückgesetzter Wert) -- ohne Suchfeld (noch nicht initialisiert) ein No-op.
+function syncCombo(select) {
+  if (select && select._combo) select._combo.sync();
 }
 
 function renderReceiptSelects() {
@@ -565,6 +794,7 @@ function renderReceiptSelects() {
   kontoSelect.innerHTML =
     '<option value="">– wählen –</option>' +
     KONTEN.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(code)} – ${escapeHtml(label)}</option>`).join("");
+  syncCombo(kontoSelect);
 }
 
 function onReceiptTypChange(e) {
@@ -582,6 +812,7 @@ function openReceiptEntry() {
   renderReceiptMwstOptions("Ausgabe");
   document.getElementById("receiptKonto").value = "";
   renderReceiptKategorieOptions("Ausgabe");
+  syncCombo(document.getElementById("receiptKonto")); // .value = "" oben -- Suchfeld leeren
   document.getElementById("receiptPurpose").value = "";
   document.getElementById("receiptResult").textContent = "";
   document.getElementById("receiptResult").className = "test-result";
@@ -681,6 +912,11 @@ function init() {
 
   document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("helpOverlay").classList.remove("hidden"));
   document.getElementById("closeHelp").addEventListener("click", () => document.getElementById("helpOverlay").classList.add("hidden"));
+
+  // Konto und Kategorie bekommen ein Suchfeld (lange Listen) -- Typ und
+  // MwSt-Code bleiben native <select>, die haben eine Handvoll Einträge.
+  macheSuchbar(document.getElementById("receiptKonto"));
+  macheSuchbar(document.getElementById("receiptKategorie"));
 
   document.getElementById("receiptEntryBtn").addEventListener("click", openReceiptEntry);
   document.getElementById("closeReceipt").addEventListener("click", closeReceiptEntry);

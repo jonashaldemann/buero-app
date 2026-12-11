@@ -42,6 +42,19 @@ in die Root-Datei.
   Überschrift, die in `KATEGORIEN_GROUP_LABELS` fehlt, wird NICHT zur Gruppe
   -- ihre Zeilen landen still in der zuvor geöffneten (so lagen im
   Demo-Seed die Aufwände unter "AUFWAND" jahrelang in "Erlöse").
+- **Konto/Kategorie sind suchbare Felder** (`macheSuchbar()` in `app.js`,
+  Dezember 2026): sichtbar ist ein Textfeld mit Trefferliste, das `<select>`
+  bleibt per CSS ausgeblendet im DOM und ist weiterhin die Quelle der
+  Wahrheit -- `saveReceiptEntry()` liest unverändert `.value`. Wer das
+  `<select>` von aussen ändert (neue Optionen, `.value = ""`), muss
+  `syncCombo()` nachziehen; die beiden `render*`-Funktionen und
+  `openReceiptEntry()` tun das bereits. Playwright kann diese beiden Felder
+  darum NICHT mehr mit `selectOption()` bedienen (Element unsichtbar) --
+  stattdessen ins `input.combo-input` tippen und Enter drücken.
+  Zwei Fallstricke, die der Test gefunden hat: nach Escape behält das Feld
+  den Fokus, das Öffnen hängt deshalb auch am `click` und nicht nur am
+  `focus`; und die Trefferliste wird per `pointerdown` + `preventDefault()`
+  gewählt, sonst schnappt das `blur` den Tipp auf dem Handy weg.
 - **Exportdateien für fremde Programme mit BOM**: `quittung/buchungen.txt`
   (Banana-Import) wird als UTF-8 **mit** BOM geschrieben, sonst rät Banana
   beim Import auf ANSI/UTF-16 und zerlegt die Umlaute. Beim Anhängen wird

@@ -425,6 +425,13 @@ Einstellungen oben rechts.
    Kategorie-Seite ein Konto (z.B. Postkonto → Modelldepot), und je nach
    Richtung ist das eine Ausgabe oder eine Einnahme. Stehen beide Gruppen zur
    Auswahl, sind sie im Dropdown mit Überschriften getrennt.
+   **Konto und Kategorie haben ein Suchfeld**: antippen und tippen filtert
+   die Liste sofort — nach Kontonummer *und* Bezeichnung, mehrere Begriffe in
+   beliebiger Reihenfolge ("6500 mat" wie "mat 6500"), Umlaute egal ("büro",
+   "buro" und "buero" finden dasselbe). Der am weitesten vorne passende
+   Treffer steht oben und wird mit Enter übernommen; Pfeiltasten bewegen die
+   Auswahl, Escape schliesst nur die Liste. Typ und MwSt/USt-Code bleiben
+   gewöhnliche Auswahlfelder — die sind kurz genug.
 3. Beim Speichern:
    - Zielordner ist `RECEIPT_TARGET_FOLDER_PATH` (Standard
      `Buero/Admin/Finanzen` in `quittung/app.js`) **plus automatisch das

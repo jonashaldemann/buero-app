@@ -10,8 +10,37 @@
 <link rel="apple-touch-icon" href="../icons/quittung-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=27">
+<link rel="stylesheet" href="../css/style.css?v=28">
 <style>
+  /* ---------- Suchbares Auswahlfeld (Konto/Kategorie, siehe app.js) ----------
+     Das <select> bleibt im DOM (Quelle der Wahrheit) und ist nur
+     ausgeblendet; sichtbar ist das Textfeld mit der Trefferliste darunter. */
+  .combo { position: relative; }
+  .combo select { display: none; }
+  .combo-liste {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+    margin-top: 6px; max-height: 240px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    -webkit-overflow-scrolling: touch;
+  }
+  .combo-liste.hidden { display: none; }
+  .combo-gruppe {
+    padding: 9px 12px 3px; font-size: 11px; letter-spacing: 0.4px;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .combo-eintrag {
+    padding: 9px 12px; font-size: 13px; cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    /* Die beiden Felder stehen nebeneinander (.two-col), lange Bezeichnungen
+       wie "6800 – Abschreibungen und Wertberichtigungen …" brauchen deshalb
+       den Umbruch statt eines abgeschnittenen Texts. */
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .combo-eintrag:last-child { border-bottom: none; }
+  .combo-eintrag.aktiv { background: var(--surface-2); }
+  .combo-leer { padding: 10px 12px; font-size: 13px; color: var(--text-muted); }
+
   /* ---------- Kilometer-Quittung (km.js) ----------
      Nur dieses Modul braucht die Karte, deshalb stehen die Regeln hier
      statt in der gemeinsamen css/style.css. */
@@ -309,8 +338,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="../shared/common.js?v=27"></script>
-<script src="app.js?v=27"></script>
-<script src="km.js?v=27"></script>
+<script src="../shared/common.js?v=28"></script>
+<script src="app.js?v=28"></script>
+<script src="km.js?v=28"></script>
 </body>
 </html>
