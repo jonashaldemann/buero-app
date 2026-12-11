@@ -1063,6 +1063,80 @@ function modulSummen() {
   return { summen, ohne };
 }
 
+// ---------- Nur EIN Modul zeigen ----------
+//
+// Ein Klick auf eine Modul-Kachel oben blendet alles andere aus: Baum,
+// Beträge und Totale zeigen dann nur noch die Zeilen dieses Moduls. Das ist
+// dieselbe Sicht, die der Ausdruck als "Je Modul eine eigene Seite" kennt,
+// nur am Bildschirm -- und sie rechnet über denselben Zeilenfilter wie
+// summenMit()/druckKnoten(). Ohne Filter bleibt alles wie bisher; die
+// Standardansicht zeigt immer sämtliche Module.
+// Der Filter ist reiner Ansichtszustand: er wird weder gespeichert noch in
+// merkeSicht() gemerkt -- beim Öffnen einer Schätzung sieht man alles.
+const MODUL_OHNE = "__ohne"; // die Zeilen, die KEINEM Modul zugeordnet sind
+let modulFilter = "";
+let zugeklapptVorModul = null; // Klappzustand vor dem Filter, für danach
+
+// Selbstheilend: ein inzwischen gelöschtes Modul fällt still auf "alles"
+// zurück -- sonst zeigte der Baum nach dem Löschen in den Kopfdaten nichts
+// mehr an, und niemand wüsste warum.
+function aktivesModul() {
+  if (!modulFilter) return "";
+  if (!module_().length) modulFilter = "";
+  else if (modulFilter !== MODUL_OHNE && !module_().some((m) => m.id === modulFilter)) modulFilter = "";
+  return modulFilter;
+}
+function modulFilterAktiv() {
+  return !!aktivesModul();
+}
+// Der Zeilenfilter der aktuellen Sicht. null heisst "alle Zeilen" -- damit
+// spart sich jede Aufrufstelle im Normalfall das Kopieren der Listen.
+function zeilenFilter() {
+  const f = aktivesModul();
+  if (!f) return null;
+  if (f === MODUL_OHNE) return (z) => !z.modul;
+  return (z) => z.modul === f;
+}
+function gefilterteZeilen(nr) {
+  const f = zeilenFilter();
+  const zeilen = zeilenVon(nr);
+  return f ? zeilen.filter(f) : zeilen;
+}
+// Die Summen der aktuellen Sicht -- gefiltert nur, wenn ein Modul gewählt
+// ist. Die KACHELN rechnen bewusst NICHT damit (siehe renderKpis()).
+function sichtSummen() {
+  const f = zeilenFilter();
+  return f ? summenMit(f) : alleSummen();
+}
+function modulFilterText() {
+  const f = aktivesModul();
+  return f === MODUL_OHNE ? "ohne Module" : `Modul: ${modulName(f)}`;
+}
+
+// Kachel angeklickt: dasselbe Modul nochmals schaltet zurück auf "alles".
+function setzeModulFilter(wert) {
+  const neu = aktivesModul() === wert ? "" : wert;
+  if (!modulFilter && neu) zugeklapptVorModul = new Set(zugeklappt);
+  modulFilter = neu;
+  if (neu) {
+    const dabei = verwendeteKnoten(zeilenFilter());
+    // Alles aufklappen, was zum Modul gehört: auf Ebene 1 stünden sonst
+    // bloss die Hauptgruppen da, und genau die Positionen, um die es
+    // gerade geht, blieben zu.
+    dabei.forEach((nr) => zugeklappt.delete(nr));
+    // In der Kapitelansicht steht man vielleicht in einem Kapitel, in dem
+    // das Modul gar nichts hat -- dann zurück in den Überblick, statt auf
+    // eine leere Liste zu schauen.
+    if (ansichtModus === "kapitel" && kapitelKnoten && !dabei.has(kapitelKnoten)) kapitelKnoten = "";
+  } else if (zugeklapptVorModul) {
+    zugeklappt = zugeklapptVorModul;
+    zugeklapptVorModul = null;
+  }
+  gewaehlteZeile = null;
+  render();
+  merkeSicht();
+}
+
 // Die Module werden in den Kopfdaten in einer kleinen Liste gepflegt
 // (nur der Name). Solange der Dialog offen ist, liegt
 // der Arbeitsstand hier; übernommen wird er erst beim Speichern. Jede
@@ -1484,6 +1558,17 @@ function knotenTitel(nr) {
 function kapitelSchritte() {
   const knoten = alleKnoten();
   const kinder = kinderMap(knoten);
+  const filter = zeilenFilter();
+  // In der Modulsicht zählt der SICHTBARE Baum: Blatt ist, wer darunter
+  // nichts mehr vom Modul hat. Die Blätter des vollen Katalogs gehören
+  // fast nie selbst zu einem Modul -- mit ihnen bliebe hier gar kein
+  // Schritt übrig, und Weiter/Zurück wären in der Modulsicht tot.
+  if (filter) {
+    const dabei = verwendeteKnoten(filter);
+    return knoten
+      .filter((k) => dabei.has(k.nr) && !(kinder[k.nr] || []).some((c) => dabei.has(c)))
+      .map((k) => k.nr);
+  }
   const verwendet = ansicht.nurVerwendet ? verwendeteKnoten() : null;
   return knoten
     .filter((k) => !(kinder[k.nr] || []).length)
@@ -1530,7 +1615,7 @@ function setzeModus(modus) {
 function knotenTrifft(knoten, q) {
   if (knoten.nr.startsWith(q)) return true;
   if (knoten.titel.toLowerCase().includes(q)) return true;
-  return zeilenVon(knoten.nr).some(
+  return gefilterteZeilen(knoten.nr).some(
     (z) =>
       (z.beschrieb || "").toLowerCase().includes(q) ||
       (z.extern || "").toLowerCase().includes(q) ||
@@ -1770,20 +1855,30 @@ function renderKpis(gesamt) {
   // Erst die Baukosten ohne Module, dann die Module: ein Modul ist ein
   // separat zu entscheidender Teilbereich ("Küche ersetzen"), der Rest ist
   // das, was so oder so gebaut wird -- in dieser Reihenfolge liest man es.
+  // Jede Modul-Kachel ist zugleich der Schalter für die Modulsicht: ein
+  // Klick zeigt im Baum nur noch diesen Teil, derselbe Klick nochmals
+  // wieder alles (setzeModulFilter()). Die Kacheln selbst zeigen IMMER die
+  // ganze Schätzung -- sie sind der Weg zurück und müssten sich sonst
+  // selbst wegfiltern.
   if (module_().length) {
     const { summen, ohne } = modulSummen();
-    kacheln.push(`<div class="bk-kpi bk-kpi-modul">
-      <div class="bk-kpi-label">Baukosten ohne Module</div>
-      <div class="bk-kpi-wert">${franken(ohne)}</div>
-      <div class="bk-kpi-sub">${gesamt ? Math.round((ohne / gesamt) * 100) : 0}% vom Total</div>
-    </div>`);
-    module_().forEach((m) => {
-      kacheln.push(`<div class="bk-kpi bk-kpi-modul" style="--modul-farbe:${modulFarbe(m.id)}">
-        <div class="bk-kpi-label">${escapeHtml(m.name)}</div>
-        <div class="bk-kpi-wert">${franken(summen[m.id])}</div>
-        <div class="bk-kpi-sub">${gesamt ? Math.round((summen[m.id] / gesamt) * 100) : 0}% vom Total</div>
-      </div>`);
-    });
+    const aktiv = aktivesModul();
+    const kachel = (id, name, betrag, farbe) => {
+      const an = aktiv === id;
+      return `<button type="button" class="bk-kpi bk-kpi-modul${an ? " aktiv" : ""}" data-modul-filter="${escapeHtml(
+        id
+      )}" aria-pressed="${an}" title="${
+        an ? "Wieder alle Module zeigen" : "Im Baum nur diesen Teil zeigen"
+      }"${farbe ? ` style="--modul-farbe:${farbe}"` : ""}>
+        <span class="bk-kpi-label">${escapeHtml(name)}</span>
+        <span class="bk-kpi-wert">${franken(betrag)}</span>
+        <span class="bk-kpi-sub">${gesamt ? Math.round((betrag / gesamt) * 100) : 0}% vom Total${
+        an ? " · nur dieser Teil" : ""
+      }</span>
+      </button>`;
+    };
+    kacheln.push(kachel(MODUL_OHNE, "Baukosten ohne Module", ohne, ""));
+    module_().forEach((m) => kacheln.push(kachel(m.id, m.name, summen[m.id], modulFarbe(m.id))));
   }
 
   document.getElementById("kpis").innerHTML = kacheln.join("");
@@ -1964,7 +2059,9 @@ function onFrageHover(e) {
 // Arbeitsmaterial und gehören niemandem sonst vor die Augen.
 function bemerkungenZusammen(nr) {
   if (!darfZeilenTragen(nr)) return "";
-  return zeilenUnter(nr)
+  const f = zeilenFilter();
+  const zeilen = zeilenUnter(nr);
+  return (f ? zeilen.filter(f) : zeilen)
     .map((z) => (z.extern || "").trim())
     .filter(Boolean)
     .join(", ");
@@ -2120,14 +2217,15 @@ function renderTabelle() {
   const cols = spalten();
   const knoten = alleKnoten();
   const kinder = kinderMap(knoten);
-  const { summen, gesamt } = alleSummen();
+  const filter = zeilenFilter();
+  const { summen, gesamt } = sichtSummen();
   const status = statusBerechnen(knoten, kinder, summen);
   const q = suche.trim().toLowerCase();
   const sucheAktiv = q.length > 0;
   const gefundene = sucheAktiv ? sichtbarDurchSuche(knoten, q) : null;
   const trefferSet = gefundene && gefundene.treffer;
   letzteSuche = gefundene || { gefunden: 0, gezeigt: 0 };
-  const verwendet = verwendeteKnoten();
+  const verwendet = verwendeteKnoten(filter);
 
   // Ohne Kopfzeile tragen die <col>-Elemente die Spaltenbreiten.
   document.getElementById("bkCols").innerHTML = cols.map((c) => `<col class="${c.cls}">`).join("");
@@ -2136,6 +2234,10 @@ function renderTabelle() {
   let sichtbareZeilen = 0;
 
   knoten.forEach((k) => {
+    // In der Modulsicht bleibt der Baum auf die Positionen dieses Moduls
+    // beschränkt -- auch beim Suchen. Die Überkapitel eines Treffers sind
+    // dabei immer mit dabei (verwendeteKnoten() nimmt sie auf).
+    if (filter && !verwendet.has(k.nr)) return;
     if (sucheAktiv) {
       if (!trefferSet.has(k.nr)) return;
     } else {
@@ -2149,7 +2251,7 @@ function renderTabelle() {
     // Elementgruppe unsichtbar und zählte trotzdem ins Total -- im groben
     // Aufbau wäre das jede Zeile, und nach einem Wechsel Grob -> Detailliert
     // verschwänden alle bisherigen.
-    const eigeneZeilen = zeilenVon(k.nr).length;
+    const eigeneZeilen = gefilterteZeilen(k.nr).length;
     const klappbar = kids.length > 0 || eigeneZeilen > 0;
     const kinderOffen = sucheAktiv || !zugeklappt.has(k.nr);
 
@@ -2160,7 +2262,7 @@ function renderTabelle() {
       (istPreislistePosition(k.nr) && eigeneZeilen === 1 && !kids.length) ||
       (eigeneZeilen === 1 && istEigeneEndposition(k.nr, kids))
     ) {
-      html += unterpositionHtml(k.nr, zeilenVon(k.nr)[0], cols, {
+      html += unterpositionHtml(k.nr, gefilterteZeilen(k.nr)[0], cols, {
         indent: einzugStil(k.nr),
         status: statusHtml(k.nr, status[k.nr], true)
       });
@@ -2172,7 +2274,7 @@ function renderTabelle() {
     sichtbareZeilen++;
 
     if (eigeneZeilen && kinderOffen) {
-      zeilenVon(k.nr).forEach((z) => {
+      gefilterteZeilen(k.nr).forEach((z) => {
         html += unterpositionHtml(k.nr, z, cols);
       });
     }
@@ -2180,7 +2282,11 @@ function renderTabelle() {
 
   if (!sichtbareZeilen) {
     html = `<tr><td colspan="${cols.length}"><div class="bk-leer-hinweis">${
-      sucheAktiv ? "Keine Position gefunden." : 'Nichts sichtbar — "Nur verwendete" ausschalten.'
+      sucheAktiv
+        ? "Keine Position gefunden."
+        : filter
+        ? `Keine Position ${aktivesModul() === MODUL_OHNE ? "ohne Modul" : "in diesem Modul"} — oben auf die Kachel klicken zeigt wieder alles.`
+        : 'Nichts sichtbar — "Nur verwendete" ausschalten.'
     }</div></td></tr>`;
   }
 
@@ -2195,7 +2301,9 @@ function renderTabelle() {
 
   // Module werden separat gerechnet: zuerst das Grundtotal (nur Positionen
   // ohne Modul), dann je Modul eine Zeile, zuletzt das Gesamttotal.
-  const aufstellung = modulAufstellung();
+  // In der Modulsicht ist die Aufstellung sinnlos: dort zählt ohnehin nur
+  // der eine Teil, und das Gesamttotal darunter ist genau dessen Summe.
+  const aufstellung = modulFilterAktiv() ? null : modulAufstellung();
   if (aufstellung) {
     html += fuss(" bk-gesamt-teil", grundTotalBeschriftung(), "CHF " + franken(aufstellung.ohne), ' id="gesamtOhneModuleZelle"');
     module_().forEach((m) => {
@@ -2207,7 +2315,12 @@ function renderTabelle() {
       );
     });
   }
-  html += fuss("", totalBeschriftung(), "CHF " + franken(gesamt), ' id="gesamtTotalZelle"');
+  html += fuss(
+    "",
+    modulFilterAktiv() ? `${totalBeschriftung()} · ${modulFilterText()}` : totalBeschriftung(),
+    "CHF " + franken(gesamt),
+    ' id="gesamtTotalZelle"'
+  );
 
   document.getElementById("bkBody").innerHTML = html;
   autoGrowAlle();
@@ -2229,8 +2342,11 @@ function renderEditor() {
   const kapitel = ansichtModus === "kapitel";
   document.getElementById("kapitelView").hidden = !kapitel;
   document.getElementById("tabelleView").hidden = kapitel;
-  const { gesamt } = kapitel ? (renderKapitel(), alleSummen()) : renderTabelle();
-  renderKpis(gesamt);
+  if (kapitel) renderKapitel();
+  else renderTabelle();
+  // Die Kacheln zeigen immer die ganze Schätzung, auch in der Modulsicht.
+  renderKpis(alleSummen().gesamt);
+  renderModulFilterBtn();
 
   const meta = [
     projektLabel(offen),
@@ -2306,10 +2422,11 @@ function balkenHtml(blaetter, status) {
 function renderKapitel() {
   const knoten = alleKnoten();
   const kinder = kinderMap(knoten);
-  const { summen, gesamt } = alleSummen();
+  const filter = zeilenFilter();
+  const { summen, gesamt } = sichtSummen();
   const status = statusBerechnen(knoten, kinder, summen);
   letzterStatus = status;
-  const verwendet = verwendeteKnoten();
+  const verwendet = verwendeteKnoten(filter);
   const summeVon = (nr) => (nr ? summen[nr] || 0 : gesamt);
 
   // Pfad: nur die Stufen bis hierher, Übersicht zuoberst.
@@ -2327,15 +2444,20 @@ function renderKapitel() {
     .join("");
 
   // Kopf: Titel, Summe und eine Zeile darüber, was hier drinsteckt.
-  const kinderListe = kinderVon(kapitelKnoten).filter((nr) => !ansicht.nurVerwendet || verwendet.has(nr));
+  // In der Modulsicht bleiben nur die Unterkapitel stehen, in denen das
+  // Modul etwas hat -- "Nur verwendete" wirkt dort also ohnehin schon.
+  const kinderListe = kinderVon(kapitelKnoten).filter(
+    (nr) => (!ansicht.nurVerwendet && !filter) || verwendet.has(nr)
+  );
   const blatt = istBlattKnoten(kapitelKnoten);
-  const zeilen = blatt ? zeilenVon(kapitelKnoten) : [];
+  const eigeneZeilen = gefilterteZeilen(kapitelKnoten);
+  const zeilen = blatt ? eigeneZeilen : [];
   const meta = blatt
     ? `${zeilen.length} ${zeilen.length === 1 ? "Position" : "Positionen"}`
     : [
         `${kinderListe.length} Unterkapitel · ${kinderListe.filter((nr) => verwendet.has(nr)).length} verwendet`,
-        zeilenVon(kapitelKnoten).length
-          ? `${zeilenVon(kapitelKnoten).length} eigene ${zeilenVon(kapitelKnoten).length === 1 ? "Position" : "Positionen"}`
+        eigeneZeilen.length
+          ? `${eigeneZeilen.length} eigene ${eigeneZeilen.length === 1 ? "Position" : "Positionen"}`
           : ""
       ]
         .filter(Boolean)
@@ -2371,7 +2493,6 @@ function renderKapitel() {
   // darf beides haben ("211.5" mit eigenen Zeilen UND dem Unterkapitel
   // "Wände") -- dann steht beides untereinander, sonst wären die eigenen
   // Zeilen hier unsichtbar.
-  const eigeneZeilen = zeilenVon(kapitelKnoten);
   const positionenHtml = (liste) =>
     liste
         .map(
@@ -2396,7 +2517,11 @@ function renderKapitel() {
   } else if (!kinderListe.length && !eigeneZeilen.length) {
     ziel.innerHTML =
       `<div class="bk-kap-leer-hinweis">${
-        ansicht.nurVerwendet ? 'Nichts erfasst — "Nur verwendete" ausschalten.' : "Noch nichts erfasst."
+        filter
+          ? `Hier ist nichts ${aktivesModul() === MODUL_OHNE ? "ohne Modul" : "in diesem Modul"} erfasst.`
+          : ansicht.nurVerwendet
+          ? 'Nichts erfasst — "Nur verwendete" ausschalten.'
+          : "Noch nichts erfasst."
       }</div>` + (kapitelAktionen() ? `<div class="bk-kap-neu">${kapitelAktionen()}</div>` : "");
   } else {
     ziel.innerHTML = kinderListe
@@ -2445,7 +2570,7 @@ function renderKapitel() {
 // nachgeführt werden -- kein kompletter Neuaufbau, der den Cursor aus der
 // Tabelle werfen würde.
 function refreshSummen() {
-  const { summen, gesamt } = alleSummen();
+  const { summen, gesamt } = sichtSummen();
   document.querySelectorAll("[data-total-for]").forEach((el) => {
     const summe = summen[el.dataset.totalFor] || 0;
     el.innerHTML = totalZelleInhalt(summe);
@@ -2470,7 +2595,7 @@ function refreshSummen() {
   document.querySelectorAll("[data-modul-total]").forEach((el) => {
     el.innerHTML = `<span class="bk-modul-betrag">+ ${franken(ms[el.dataset.modulTotal] || 0)}</span>`;
   });
-  renderKpis(gesamt);
+  renderKpis(alleSummen().gesamt);
   renderPanelKosten();
 }
 
@@ -2508,7 +2633,7 @@ function renderPanel() {
     : `<label>Modul</label><div class="hint" style="margin:0; font-size:11.5px;">Noch keine Module definiert — in den Kopfdaten anlegen.</div>`;
   // Pfad klein oben: "2 Gebäude › 22 Rohbau 2 › 224 Bedachungsarbeiten"
   const pfadText = [...vorfahren(nr)].reverse().concat(nr).map(knotenLabel).join(" › ");
-  const geschwister = zeilenVon(nr);
+  const geschwister = panelGeschwister(nr, zeile.id);
   const idx = geschwister.findIndex((z) => z.id === zeile.id);
 
   panel.hidden = false;
@@ -2810,11 +2935,19 @@ function panelStandHtml(nr) {
   </div>`;
 }
 
+// Die Nachbarzeilen derselben BKP-Nummer. In der Modulsicht sind das nur
+// die Zeilen des Moduls -- es sei denn, die offene Zeile gehört gar nicht
+// dazu (Modul eben umgestellt), dann zählen wieder alle.
+function panelGeschwister(nr, rowId) {
+  const gefiltert = gefilterteZeilen(nr);
+  return gefiltert.some((z) => z.id === rowId) ? gefiltert : zeilenVon(nr);
+}
+
 // Zur vorherigen/nächsten Position derselben BKP-Nummer, ohne zu schliessen.
 function panelNachbar(richtung) {
   if (!gewaehlteZeile) return;
   uebernimmOffeneEingabe();
-  const geschwister = zeilenVon(gewaehlteZeile.nr);
+  const geschwister = panelGeschwister(gewaehlteZeile.nr, gewaehlteZeile.id);
   const i = geschwister.findIndex((z) => z.id === gewaehlteZeile.id);
   const ziel = geschwister[i + richtung];
   if (!ziel) return;
@@ -3860,7 +3993,7 @@ function standMeldung(was, wer) {
 function aktualisiereStandAnzeige(frisch) {
   const knoten = alleKnoten();
   const kinder = kinderMap(knoten);
-  const { summen } = alleSummen();
+  const { summen } = sichtSummen();
   const status = statusBerechnen(knoten, kinder, summen);
   letzterStatus = status;
 
@@ -3911,7 +4044,14 @@ function zeileSuchen(data, rowId) {
 }
 
 function neueZeile() {
-  return { id: uid(), beschrieb: "", ausmass: "", einheit: "", kennwert: "", basis: "", modul: "", intern: "", extern: "" };
+  // In der Modulsicht gehört eine neu angelegte Zeile zu genau diesem
+  // Modul -- sonst wäre sie im selben Augenblick wieder ausgeblendet.
+  const vorgabe = aktivesModul();
+  return {
+    id: uid(), beschrieb: "", ausmass: "", einheit: "", kennwert: "", basis: "",
+    modul: vorgabe && vorgabe !== MODUL_OHNE ? vorgabe : "",
+    intern: "", extern: ""
+  };
 }
 
 // Klick auf eine Preislisten-Position im Baum ("Wandstärke 18 cm"): dort
@@ -4214,13 +4354,10 @@ function uebernimmOffeneEingabe() {
 function renderTabelleErhalten() {
   uebernimmOffeneEingabe();
   const scroll = window.scrollY;
-  if (ansichtModus === "kapitel") {
-    renderKapitel();
-    renderKpis(alleSummen().gesamt);
-  } else {
-    const { gesamt } = renderTabelle();
-    renderKpis(gesamt);
-  }
+  if (ansichtModus === "kapitel") renderKapitel();
+  else renderTabelle();
+  renderKpis(alleSummen().gesamt);
+  renderModulFilterBtn();
   renderSucheHinweis(); // renderTabelle() hat gerade letzteSuche gefüllt
   renderPanel();
   window.scrollTo(0, scroll);
@@ -4327,6 +4464,20 @@ function setzeEbene(stufe) {
   });
   renderToolbar();
   render();
+}
+
+// Läuft die Modulsicht, steht in der Werkzeugleiste ein Schalter, der sie
+// wieder aufhebt -- die Kachel oben ist je nach Fensterbreite weit weg, und
+// ohne sichtbaren Hinweis wäre ein halb leerer Baum ein Rätsel.
+function renderModulFilterBtn() {
+  const btn = document.getElementById("modulFilterBtn");
+  const aktiv = aktivesModul();
+  btn.hidden = !aktiv;
+  if (aktiv) {
+    btn.textContent = `Nur ${
+      aktiv === MODUL_OHNE ? "Positionen ohne Modul" : `Modul «${modulName(aktiv)}»`
+    } ✕`;
+  }
 }
 
 function renderToolbar() {
@@ -5167,6 +5318,9 @@ function oeffne(filename) {
   offen = migriere(eintrag.data);
   offenFilename = filename;
   gewaehlteZeile = null;
+  // Die Standardansicht zeigt immer sämtliche Module.
+  modulFilter = "";
+  zugeklapptVorModul = null;
   sucheLeeren();
   // Dort weitermachen, wo man zuletzt war (siehe merkeSicht()). Beim ersten
   // Öffnen einer Schätzung gilt der Überblick: Tabelle, Ebene 1.
@@ -5840,6 +5994,12 @@ function init() {
     renderToolbar();
     renderTabelleErhalten();
   });
+  // Klick auf eine Modul-Kachel: nur noch diesen Teil zeigen.
+  document.getElementById("kpis").addEventListener("click", (e) => {
+    const kachel = e.target.closest("[data-modul-filter]");
+    if (kachel) setzeModulFilter(kachel.dataset.modulFilter);
+  });
+  document.getElementById("modulFilterBtn").addEventListener("click", () => setzeModulFilter(""));
   document.getElementById("bemerkungenBtn").addEventListener("click", () => {
     ansicht.bemerkungen = !ansicht.bemerkungen;
     saveJSON(LS_KEYS.ansicht, ansicht);

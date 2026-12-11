@@ -1808,7 +1808,9 @@ das merkt die App nicht.
 - **Kennzahlen oben**: Total, Bandbreite (aus der Prozentangabe im Feld
   "Genauigkeit" gerechnet, z.B. ±25% → "217'623 – 362'705"; beide Grenzen
   gleich gross, es ist eine Spanne und keine Zahl mit Zusatz), danach
-  "Baukosten ohne Module" und je Modul eine Kachel. Bewusst **keine**
+  "Baukosten ohne Module" und je Modul eine Kachel. Die Modul-Kacheln sind
+  **anklickbar** und schalten die Modulsicht ein (siehe "Module:
+  Teilbereiche"). Bewusst **keine**
   Zählkacheln ("erfasste Positionen", "durchgegangen"): sie sagen über eine
   Kostenschätzung nichts, was man nicht ohnehin an den Beträgen und den
   Statuskästchen sieht, und nahmen den Beträgen den Platz.
@@ -2477,6 +2479,32 @@ Modul die einzelnen Zeilen zugeordnet sind. Die Aufteilung passiert in der
 Aufstellung unter der Tabelle, in den Kacheln und (optional) in den
 Modulspalten. Ohne Modulzuordnungen erscheint die Aufstellung gar nicht,
 dann steht wie früher nur eine Total-Zeile da.
+
+**Nur ein Modul anschauen**: Ein Klick auf eine der Modul-Kacheln oben
+blendet alles andere aus — der Baum zeigt dann nur noch die Positionen
+dieses Moduls samt ihren Überkapiteln, alle Beträge und das Total sind die
+des Moduls. Dasselbe gilt für die Kachel "Baukosten ohne Module": sie zeigt,
+was so oder so gebaut wird. Die **Standardansicht zeigt weiterhin sämtliche
+Module** — die Modulsicht ist nur eingeschaltet, solange eine Kachel
+angewählt ist. Zurück geht es mit einem zweiten Klick auf dieselbe Kachel
+oder über den Schalter "Nur Modul «…» ✕" in der Werkzeugleiste. Was dazu
+noch zu wissen ist:
+
+- Die **Kacheln selbst zeigen immer die ganze Schätzung** — sie sind der
+  Weg zurück und müssten sich sonst selbst wegfiltern. Die angewählte ist
+  umrandet und trägt den Zusatz "nur dieser Teil".
+- Gilt in **Tabelle und Kapitelansicht** gleichermassen; in der
+  Kapitelansicht laufen auch Weiter/Zurück nur noch durch die Positionen
+  des Moduls. Stand man in einem Kapitel, in dem das Modul nichts hat,
+  landet man beim Einschalten im Überblick.
+- Die **Suche** sucht innerhalb des Moduls; Kapitel, die zum Modul gehören,
+  werden beim Einschalten aufgeklappt und beim Ausschalten wieder so
+  zugeklappt wie vorher.
+- Eine in der Modulsicht **neu angelegte Zeile gehört gleich diesem Modul**
+  — sonst wäre sie im selben Augenblick wieder ausgeblendet.
+- Der Filter wird **nicht gespeichert**: beim Öffnen einer Schätzung sieht
+  man immer alles. Wird das angewählte Modul in den Kopfdaten gelöscht,
+  schaltet die Ansicht still auf "alles" zurück.
 
 Die Zuordnungen hängen an einer **ID**, nicht am Namen — ein Modul
 umbenennen behält sie, ein Modul löschen setzt die betroffenen Zuordnungen

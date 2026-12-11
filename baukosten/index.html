@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=84">
+<link rel="stylesheet" href="../css/style.css?v=85">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -143,6 +143,12 @@
   .bk-kpi.gross .bk-kpi-wert { font-size: 22px; color: #fff; }
   .bk-kpi.gross .bk-kpi-sub { color: rgba(255,255,255,0.72); }
   .bk-kpi-modul { border-left: 3px solid var(--modul-farbe, var(--border)); }
+  /* Die Modul-Kacheln sind zugleich der Filter: ein Klick zeigt im Baum nur
+     noch diesen Teil (app.js: setzeModulFilter()). */
+  button.bk-kpi { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  button.bk-kpi > span { display: block; }
+  button.bk-kpi:hover { background: var(--surface-2); }
+  .bk-kpi.aktiv { box-shadow: inset 0 0 0 2px var(--accent-primary); }
 
   /* ---------- Werkzeugleiste ---------- */
 
@@ -979,6 +985,9 @@
         </div>
         <button type="button" id="nurVerwendetBtn" class="bk-toggle">Nur verwendete</button>
         <button type="button" id="bemerkungenBtn" class="bk-toggle">Bemerkungsspalten</button>
+        <!-- Nur sichtbar, solange eine Modul-Kachel angewählt ist; ein Klick
+             darauf zeigt wieder alle Module (app.js: renderModulFilterBtn()). -->
+        <button type="button" id="modulFilterBtn" class="bk-toggle active" title="Wieder alle Module zeigen" hidden></button>
         <div class="bk-search">
           <input type="text" id="sucheInput" placeholder="BKP-Nummer oder Stichwort suchen">
           <kbd>⌘K</kbd>
@@ -1430,8 +1439,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=84"></script>
-<script src="bkp.js?v=84"></script>
-<script src="app.js?v=84"></script>
+<script src="../shared/common.js?v=85"></script>
+<script src="bkp.js?v=85"></script>
+<script src="app.js?v=85"></script>
 </body>
 </html>

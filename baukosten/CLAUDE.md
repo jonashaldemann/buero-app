@@ -901,3 +901,28 @@ in die Root-Datei.
   im Fuss, in den Kacheln und in den optionalen Modulspalten. Die frühere
   Unterscheidung "Im Total"/"Zusätzlich" samt violettem "+" ist entfernt;
   alle Module sind gleich.
+- **Die Modulsicht hängt an EINEM Zeilenfilter** (`zeilenFilter()`,
+  Dezember 2026): ein Klick auf eine Modul-Kachel setzt `modulFilter`, und
+  alles Weitere ergibt sich daraus -- `sichtSummen()` rechnet über
+  `summenMit(filter)`, `gefilterteZeilen()` liefert die sichtbaren Zeilen,
+  `verwendeteKnoten(filter)` bestimmt, WELCHE Knoten der Baum überhaupt
+  noch zeigt. Genau dieselben zwei Bausteine benutzt der Ausdruck für "Je
+  Modul eine eigene Seite" (`druckKnoten(opt, filter)`); eine zweite
+  Rechnung daneben wäre unweigerlich auseinandergelaufen. Wer eine neue
+  Stelle baut, die Zeilen zeigt oder summiert, nimmt diese beiden -- NICHT
+  `zeilenVon()`/`alleSummen()`.
+  Drei Dinge rechnen bewusst weiter über ALLES: die Kennzahl-Kacheln (sie
+  sind der Schalter und der Weg zurück, gefiltert zeigten sie sich selbst
+  weg), `statusBerechnen()` (Häkchen hängen an der NUMMER, nicht am Modul)
+  und `anzahlErfassterPositionen()` (der Einstiegshinweis soll nicht
+  auftauchen, bloss weil ein Modul leer ist).
+  In der Modulsicht ist der Baum auf `verwendeteKnoten(filter)` beschränkt
+  -- "Nur verwendete" wirkt dort also ohnehin schon, und `kapitelSchritte()`
+  nimmt die Blätter des SICHTBAREN Baums statt die des vollen Katalogs
+  (dessen Blätter gehören fast nie selbst zu einem Modul, Weiter/Zurück
+  wäre sonst tot). `neueZeile()` erbt das gefilterte Modul, sonst wäre eine
+  frisch angelegte Zeile sofort wieder unsichtbar.
+  Der Filter ist reiner Ansichtszustand: NICHT in `merkeSicht()`, nicht im
+  `localStorage` -- beim Öffnen einer Schätzung sieht man immer alles
+  (`oeffne()` setzt ihn zurück). `aktivesModul()` heilt eine Kennung, deren
+  Modul in den Kopfdaten gelöscht wurde, still auf "alles".
