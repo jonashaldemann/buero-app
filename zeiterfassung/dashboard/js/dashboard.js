@@ -460,6 +460,16 @@ function init() {
   document.getElementById("filterBis").addEventListener("change", renderAll);
   document.getElementById("refreshBtn").addEventListener("click", refresh);
 
+  // Von der Startseite kommt man mit ?zeitraum=woche|monat|jahr her (Klick
+  // auf die Karte "Stundenauswertung") -- derselbe Zeitraum ist dann hier
+  // schon gewählt. "jahr" ist der leere Wert "Ganzes Jahr".
+  const vorwahl = new URLSearchParams(location.search).get("zeitraum");
+  if (vorwahl) {
+    const wert = vorwahl === "jahr" ? "" : vorwahl;
+    const feld = document.getElementById("filterZeitraum");
+    if ([...feld.options].some((o) => o.value === wert)) feld.value = wert;
+  }
+
   refresh();
 }
 

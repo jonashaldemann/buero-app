@@ -1,4 +1,4 @@
-const CACHE_NAME = "wettbewerbsprogramme-v19";
+const CACHE_NAME = "wettbewerbsprogramme-v20";
 const ASSETS = [
   "./",
   "./index.html",

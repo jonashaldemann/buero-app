@@ -76,6 +76,21 @@ function personName() {
   return (settings.displayName && settings.displayName.trim()) || settings.username || "";
 }
 
+// Welche Person aus config.json bin ich? Die Module speichern Zuständigkeiten
+// über den Kürzel-Key (`mitarbeitende[].key`: Pendenzen, Timeline), der
+// Anzeigename aus den Einstellungen ⚙ ist aber ein freier Text -- hier wird
+// er gegen `mitarbeitende[].name` abgeglichen (ohne Gross/Klein). Kein
+// Treffer heisst null, und wer das aufruft, zeigt dann die Daten aller.
+// Im Demomodus gilt die erste Person der Liste, damit die Startseite dort
+// etwas Persönliches zeigt. Gebraucht von start.js (Startseite).
+function meineMitarbeiterin() {
+  const liste = (appConfig && appConfig.mitarbeitende) || [];
+  if (istDemo()) return liste[0] || null;
+  const name = personName().trim().toLowerCase();
+  if (!name) return null;
+  return liste.find((m) => String(m.name || "").trim().toLowerCase() === name) || null;
+}
+
 // "Eingerichtet" heisst: die App darf laden und speichern. Im Demomodus
 // trifft das zu -- die Daten landen dann bei demoFetch() statt auf
 // Nextcloud. Mit DEMO_ENABLED = false gilt wieder die reine Prüfung auf

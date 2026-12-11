@@ -1,7 +1,8 @@
-const CACHE_NAME = "zeiterfassung-v22";
+const CACHE_NAME = "zeiterfassung-v24";
 const ASSETS = [
   "./",
   "./index.html",
+  "./zeit-core.js",
   "./app.js",
   "./manifest.json",
   "../shared/common.js",

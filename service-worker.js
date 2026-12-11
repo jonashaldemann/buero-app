@@ -1,4 +1,4 @@
-const CACHE_NAME = "buero-startseite-v26";
+const CACHE_NAME = "buero-startseite-v28";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,9 @@ const ASSETS = [
   "./icons/home-192.png",
   "./icons/home-512.png",
   "./css/style.css",
-  "./shared/common.js"
+  "./shared/common.js",
+  "./zeiterfassung/zeit-core.js",
+  "./start.js"
 ];
 
 self.addEventListener("install", (event) => {

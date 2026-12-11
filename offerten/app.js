@@ -1092,6 +1092,17 @@ async function deleteCurrentOffer() {
 
 // ---------- Init ----------
 
+// Von der Startseite ("Zuletzt bearbeitet") kommt man mit ?datei=<name> her:
+// die Datei geht direkt auf. Der Parameter wird danach aus der Adresse
+// genommen, sonst ginge sie bei jedem Neuladen wieder auf.
+function oeffneAusAdresse() {
+  const name = new URLSearchParams(location.search).get("datei");
+  if (!name) return;
+  history.replaceState(null, "", location.pathname);
+  const eintrag = offers.find((o) => o.filename === name);
+  if (eintrag) openEditor(eintrag.data, eintrag.filename);
+}
+
 function init() {
   initSettingsUI({
     checkRelPath: pingRelPath,
@@ -1177,7 +1188,7 @@ function init() {
   loadAbsender();
   refreshAppData();
   renderList();
-  if (isConfigured()) refreshOffers();
+  if (isConfigured()) refreshOffers().then(oeffneAusAdresse);
 
   registerServiceWorkerWithAutoUpdate();
 }

@@ -234,6 +234,11 @@ synchronisiert, sobald wieder Netz da ist.
 
 ### Funktionsweise
 
+Zustand, Zustandsautomat (Starten/Wechseln/Stoppen), CSV-Helfer und die
+Synchronisation liegen in `zeiterfassung/zeit-core.js`; `app.js` ist nur
+noch die Oberfläche. Die Startseite (Karte „Jetzt erfassen") lädt dieselbe
+Kern-Datei — beide sehen damit garantiert denselben Zähler.
+
 - Klick auf **P1/P2/P3** beendet den aktuell laufenden Zähler (falls einer
   läuft) und startet sofort einen neuen für das geklickte Projekt.
 - Klick auf **Stop** beendet den aktuellen Zähler, startet aber keinen neuen

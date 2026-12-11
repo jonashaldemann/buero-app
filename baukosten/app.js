@@ -5942,6 +5942,16 @@ const CSS_FONT_LIGHT = '"Nudica-Light", system-ui, sans-serif';
 
 // ---------- Init ----------
 
+// Von der Startseite ("Zuletzt bearbeitet") kommt man mit ?datei=<name> her:
+// die Datei geht direkt auf. Der Parameter wird danach aus der Adresse
+// genommen, sonst ginge sie bei jedem Neuladen wieder auf.
+function oeffneAusAdresse() {
+  const name = new URLSearchParams(location.search).get("datei");
+  if (!name) return;
+  history.replaceState(null, "", location.pathname);
+  if (schaetzungen.some((s) => s.filename === name)) oeffne(name);
+}
+
 function init() {
   initSettingsUI({
     checkRelPath: pingRelPath,
@@ -6158,7 +6168,7 @@ function init() {
 
   render();
   refreshAppData();
-  refreshAlle();
+  refreshAlle().then(oeffneAusAdresse);
 
   // Nicht neu laden, solange ein Schreibvorgang unterwegs ist -- sonst
   // bleibt eine abgeschnittene Datei auf Nextcloud liegen (siehe

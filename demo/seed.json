@@ -32,7 +32,7 @@
     ]
   },
   "Buero/Admin/App/projekte.txt": "001 Büro Allgemein\n002 Akquisition\n014 Wohnhaus Seestrasse\n021 Werkhof Riedmatt\n027 Dachausbau Lindenweg\n",
-  "Buero/Admin/App/Zeiterfassung/zeiterfassung_2026.csv": "Datum,Projekt,Dauer_Min,Kommentar,Person,ProjektID\n2026-10-26,Wohnhaus Seestrasse,285,\"Bauprojekt, Grundrisse überarbeitet\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-10-26,Werkhof Riedmatt,120,\"Besprechung mit Bauingenieur\",Tobias Brunner,Werkhof Riedmatt\n2026-10-27,Dachausbau Lindenweg,330,\"Aufnahme vor Ort, Fotos\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-10-27,Büro Allgemein,45,\"Ablage, Post\",Tobias Brunner,Büro Allgemein\n2026-10-28,Wohnhaus Seestrasse,410,\"Baueingabe vorbereitet\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-10-28,Akquisition,90,\"Anfrage Umbau Mühlegasse beantwortet\",Tobias Brunner,Akquisition\n2026-10-29,Werkhof Riedmatt,240,\"Ausschreibung Baumeisterarbeiten\",Tobias Brunner,Werkhof Riedmatt\n2026-10-30,Dachausbau Lindenweg,195,\"Kostenschätzung nach BKP\",Anna Nussbaumer,Dachausbau Lindenweg\n",
+  "Buero/Admin/App/Zeiterfassung/zeiterfassung_2026.csv": "Datum,Projekt,Dauer_Min,Kommentar,Person,ProjektID\n2026-10-26,Wohnhaus Seestrasse,285,\"Bauprojekt, Grundrisse überarbeitet\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-10-26,Werkhof Riedmatt,120,\"Besprechung mit Bauingenieur\",Tobias Brunner,Werkhof Riedmatt\n2026-10-27,Dachausbau Lindenweg,330,\"Aufnahme vor Ort, Fotos\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-10-27,Büro Allgemein,45,\"Ablage, Post\",Tobias Brunner,Büro Allgemein\n2026-10-28,Wohnhaus Seestrasse,410,\"Baueingabe vorbereitet\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-10-28,Akquisition,90,\"Anfrage Umbau Mühlegasse beantwortet\",Tobias Brunner,Akquisition\n2026-10-29,Werkhof Riedmatt,240,\"Ausschreibung Baumeisterarbeiten\",Tobias Brunner,Werkhof Riedmatt\n2026-10-30,Dachausbau Lindenweg,195,\"Kostenschätzung nach BKP\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-11-30,Wohnhaus Seestrasse,390,\"Baueingabe: Ergänzungen Gemeinde\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-01,Dachausbau Lindenweg,270,\"Kostenschätzung überarbeitet\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-12-01,Werkhof Riedmatt,420,\"Vergabevorschlag Baumeister\",Tobias Brunner,Werkhof Riedmatt\n2026-12-02,Wohnhaus Seestrasse,330,\"Fassadendetails\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-02,Büro Allgemein,60,\"Teamsitzung\",Anna Nussbaumer,Büro Allgemein\n2026-12-03,Dachausbau Lindenweg,240,\"Bauherrensitzung vorbereitet\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-12-03,Werkhof Riedmatt,300,\"Submission ausgewertet\",Tobias Brunner,Werkhof Riedmatt\n2026-12-04,Wohnhaus Seestrasse,210,\"Materialmuster Bauherrschaft\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-07,Wohnhaus Seestrasse,315,\"Werkplanung Erdgeschoss\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-07,Werkhof Riedmatt,360,\"Vergaben Rohbau\",Tobias Brunner,Werkhof Riedmatt\n2026-12-08,Dachausbau Lindenweg,225,\"Detail Dachterrasse\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-12-08,Akquisition,90,\"Anfrage Umbau Mühlegasse\",Anna Nussbaumer,Akquisition\n2026-12-09,Wohnhaus Seestrasse,270,\"Werkplanung Obergeschoss\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-09,Werkhof Riedmatt,120,\"Koordination Bauingenieur\",Anna Nussbaumer,Werkhof Riedmatt\n2026-12-09,Werkhof Riedmatt,390,\"Vergaben Gebäudetechnik\",Tobias Brunner,Werkhof Riedmatt\n2026-12-10,Dachausbau Lindenweg,165,\"Offerte Dachdecker geprüft\",Anna Nussbaumer,Dachausbau Lindenweg\n2026-12-10,Büro Allgemein,60,\"Ablage, Post\",Anna Nussbaumer,Büro Allgemein\n2026-12-10,Werkhof Riedmatt,240,\"Bauprogramm\",Tobias Brunner,Werkhof Riedmatt\n2026-12-11,Wohnhaus Seestrasse,150,\"Werkplanung Treppe\",Anna Nussbaumer,Wohnhaus Seestrasse\n2026-12-11,Werkhof Riedmatt,105,\"Vergabeprotokoll\",Anna Nussbaumer,Werkhof Riedmatt\n",
   "Buero/Admin/App/Pendenzen/pendenzen.json": [
     {
       "id": "demo-p1",
@@ -217,6 +217,14 @@
             "titel": "Baustart",
             "start": "2027-04-05",
             "ende": "2027-04-05"
+          },
+          {
+            "id": "demo-e8",
+            "typ": "meilenstein",
+            "titel": "Baueingabe",
+            "start": "2026-12-14",
+            "ende": "2026-12-14",
+            "gruppe": "Baueingabe"
           }
         ],
         "farbe": "#C97960"
@@ -254,6 +262,13 @@
             "titel": "Submission",
             "start": "2027-02-16",
             "ende": "2027-02-16"
+          },
+          {
+            "id": "demo-e9",
+            "typ": "meilenstein",
+            "titel": "Vergabe Baumeister",
+            "start": "2026-12-18",
+            "ende": "2026-12-18"
           }
         ],
         "farbe": "#8F9A85"
@@ -3132,5 +3147,176 @@
     },
     "updatedAt": "2026-11-18T09:12:00.000Z",
     "updatedBy": "Demo"
+  },
+  "Buero/Admin/App/Wettbewerbe/Schulhaus Musterdorf.json": {
+    "projektname": "Schulhaus Musterdorf, Erweiterung",
+    "datum_programm": "2026-09-15",
+    "verfahrensart_detail": "Projektwettbewerb im offenen Verfahren",
+    "stufigkeit": "einstufig",
+    "offenes_verfahren": true,
+    "auftraggeber": {
+      "name": "Gemeinde Musterdorf",
+      "adresse": "Dorfstrasse 1, 8000 Musterstadt"
+    },
+    "groesse": {
+      "hnf_m2": 4200,
+      "gf_m2": 6100
+    },
+    "bausumme": {
+      "betrag_chf": 18500000,
+      "bkp": "1-9"
+    },
+    "termine": {
+      "abgabe_plaene": "2026-12-18T16:00:00",
+      "abgabe_modell": "2027-01-08T16:00:00"
+    },
+    "preisgeld": {
+      "gesamtsumme_chf": 180000,
+      "mwst": "exkl. MwSt",
+      "anzahl_preise": 5,
+      "ankaeufe_max_anteil_prozent": 40
+    },
+    "modelldepot": {
+      "betrag_chf": 1500
+    },
+    "verfahrenssekretariat": {
+      "stelle": "Hochbauamt Musterstadt",
+      "ansprechperson": "M. Beispiel",
+      "email": "wettbewerb@musterstadt.example"
+    },
+    "zwingend_beizuziehende_planer": "LA, ING",
+    "aufgabe_kurzbeschrieb": "Erweiterung der Primarschule um acht Klassenzimmer und eine Doppelturnhalle.",
+    "sachjury": [
+      {
+        "name": "A. Vorsitz",
+        "funktion": "Gemeindepräsidentin"
+      }
+    ],
+    "fachjury": [
+      {
+        "name": "B. Architekt",
+        "funktion": "Architekt BSA"
+      },
+      {
+        "name": "C. Landschaft",
+        "funktion": "Landschaftsarchitektin"
+      }
+    ],
+    "experten_ohne_stimmrecht": [],
+    "quelldokument": "Wettbewerbsprogramm (Demo)"
+  },
+  "Buero/Admin/App/Wettbewerbe/Wohnsiedlung Au.json": {
+    "projektname": "Wohnsiedlung Au, Ersatzneubau",
+    "datum_programm": "2026-11-20",
+    "verfahrensart_detail": "Projektwettbewerb im offenen Verfahren",
+    "stufigkeit": "einstufig",
+    "offenes_verfahren": true,
+    "auftraggeber": {
+      "name": "Baugenossenschaft Au",
+      "adresse": "Dorfstrasse 1, 8000 Musterstadt"
+    },
+    "groesse": {
+      "hnf_m2": 9800,
+      "gf_m2": 14200
+    },
+    "bausumme": {
+      "betrag_chf": 42000000,
+      "bkp": "1-9"
+    },
+    "termine": {
+      "abgabe_plaene": "2027-02-26T17:00:00",
+      "abgabe_modell": "2027-03-12T17:00:00"
+    },
+    "preisgeld": {
+      "gesamtsumme_chf": 240000,
+      "mwst": "exkl. MwSt",
+      "anzahl_preise": 6,
+      "ankaeufe_max_anteil_prozent": 40
+    },
+    "modelldepot": {
+      "betrag_chf": 2000
+    },
+    "verfahrenssekretariat": {
+      "stelle": "Hochbauamt Musterstadt",
+      "ansprechperson": "M. Beispiel",
+      "email": "wettbewerb@musterstadt.example"
+    },
+    "zwingend_beizuziehende_planer": "LA",
+    "aufgabe_kurzbeschrieb": "Ersatzneubau von 96 Wohnungen mit Gemeinschaftsräumen und Kindertagesstätte.",
+    "sachjury": [
+      {
+        "name": "A. Vorsitz",
+        "funktion": "Gemeindepräsidentin"
+      }
+    ],
+    "fachjury": [
+      {
+        "name": "B. Architekt",
+        "funktion": "Architekt BSA"
+      },
+      {
+        "name": "C. Landschaft",
+        "funktion": "Landschaftsarchitektin"
+      }
+    ],
+    "experten_ohne_stimmrecht": [],
+    "quelldokument": "Wettbewerbsprogramm (Demo)"
+  },
+  "Buero/Admin/App/Wettbewerbe/Werkhof Nord.json": {
+    "projektname": "Werkhof Nord",
+    "datum_programm": "2026-06-01",
+    "verfahrensart_detail": "Projektwettbewerb im offenen Verfahren",
+    "stufigkeit": "einstufig",
+    "offenes_verfahren": true,
+    "auftraggeber": {
+      "name": "Kanton Muster",
+      "adresse": "Dorfstrasse 1, 8000 Musterstadt"
+    },
+    "groesse": {
+      "hnf_m2": 3100,
+      "gf_m2": 4800
+    },
+    "bausumme": {
+      "betrag_chf": 12000000,
+      "bkp": "1-9"
+    },
+    "termine": {
+      "abgabe_plaene": "2026-10-30T16:00:00",
+      "abgabe_modell": "2026-11-13T16:00:00"
+    },
+    "preisgeld": {
+      "gesamtsumme_chf": 120000,
+      "mwst": "exkl. MwSt",
+      "anzahl_preise": 4,
+      "ankaeufe_max_anteil_prozent": 40
+    },
+    "modelldepot": {
+      "betrag_chf": 1000
+    },
+    "verfahrenssekretariat": {
+      "stelle": "Hochbauamt Musterstadt",
+      "ansprechperson": "M. Beispiel",
+      "email": "wettbewerb@musterstadt.example"
+    },
+    "zwingend_beizuziehende_planer": "ING",
+    "aufgabe_kurzbeschrieb": "Neubau Werkhof mit Salzlager und Einstellhalle (abgegeben).",
+    "sachjury": [
+      {
+        "name": "A. Vorsitz",
+        "funktion": "Gemeindepräsidentin"
+      }
+    ],
+    "fachjury": [
+      {
+        "name": "B. Architekt",
+        "funktion": "Architekt BSA"
+      },
+      {
+        "name": "C. Landschaft",
+        "funktion": "Landschaftsarchitektin"
+      }
+    ],
+    "experten_ohne_stimmrecht": [],
+    "quelldokument": "Wettbewerbsprogramm (Demo)"
   }
 }

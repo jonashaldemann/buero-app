@@ -882,6 +882,17 @@ async function deleteCurrentProtokoll() {
 
 // ---------- Init ----------
 
+// Von der Startseite ("Zuletzt bearbeitet") kommt man mit ?datei=<name> her:
+// die Datei geht direkt auf. Der Parameter wird danach aus der Adresse
+// genommen, sonst ginge sie bei jedem Neuladen wieder auf.
+function oeffneAusAdresse() {
+  const name = new URLSearchParams(location.search).get("datei");
+  if (!name) return;
+  history.replaceState(null, "", location.pathname);
+  const eintrag = protokolle.find((p) => p.filename === name);
+  if (eintrag) openEditor(eintrag.data, eintrag.filename);
+}
+
 function init() {
   initSettingsUI({
     checkRelPath: pingRelPath,
@@ -933,7 +944,7 @@ function init() {
     if (editingProtokoll) renderTeilnehmende();
   });
 
-  if (isConfigured()) refreshProtokolle();
+  if (isConfigured()) refreshProtokolle().then(oeffneAusAdresse);
   else renderList();
 
   registerServiceWorkerWithAutoUpdate();

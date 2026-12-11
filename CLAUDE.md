@@ -162,6 +162,27 @@ steht nur, was für mehrere Module zugleich gilt.
   Einstellungen-Dialog, zentrale Konfiguration, Service-Worker-Registrierung
   mit Auto-Update). `localStorage` ist Origin-weit gültig — einmal
   eingeloggt gilt es in allen Modulen.
+- **Startseite = Launcher + Desktop-Übersicht** (Dezember 2026, `start.js`
+  im Root): ab 1024 px Breite kommen Karten dazu (Stunden, Zähler,
+  Pendenzen, Demnächst, Zuletzt bearbeitet), darunter bleibt alles wie
+  vorher und es wird NICHTS davon geladen. Drei Dinge daran betreffen
+  andere Module:
+  - `zeiterfassung/zeit-core.js` ist der aus `app.js` herausgelöste Kern
+    (Zustand, `handleButton()`, CSV, `trySync()`), OHNE DOM -- die
+    Oberfläche hängt sich über `zeitHooks` an. Startseite und Zeiterfassung
+    laden dieselbe Datei; wer den Zähler ändert, ändert ihn für beide. Beide
+    Service Worker führen die Datei. Alles, was `trySync()` braucht, muss
+    IM Kern stehen (gemerkt an `projectLabel()`: in `app.js` zurückgelassen
+    war es auf der Startseite ein ReferenceError, und die CSV wurde nie
+    geschrieben).
+  - `meineMitarbeiterin()` in `common.js`: Anzeigename ⚙ gegen
+    `mitarbeitende[].name` -- der einzige Ort, der den freien Anzeigenamen
+    auf einen Kürzel-Key abbildet. Im Demomodus die erste Person.
+  - `?datei=<name>` öffnet in `baukosten/`, `offerten/`, `protokoll/` die
+    Datei direkt (`oeffneAusAdresse()`), `?zeitraum=` wählt in der
+    Auswertung den Zeitraum vor.
+  Bewusst KEIN Soll und kein Saldo in der Stundenkarte (ausdrücklich so
+  gewünscht) -- nur Ist-Zeit.
 - **CORS-Proxy**: `worker.js` (separat auf Cloudflare deployt, kein Teil des
   Repo-Builds) reicht Requests an die Nextcloud durch. `PROXY_URL` in
   `shared/common.js` zeigt darauf.
@@ -243,9 +264,11 @@ steht nur, was für mehrere Module zugleich gilt.
 
 ## Bekannte offene Ideen (noch nicht umgesetzt)
 
-- Im Demomodus fehlen noch Beispieldaten für **Wettbewerbsprogramme** und
-  **Quittung** (dort nur Kontenplan/Kategorien, keine Belege) — die Module
-  starten leer, man kann aber Einträge anlegen. (Der Modellviewer hat seit
+- Im Demomodus fehlen noch Beispieldaten für die **Quittung** (dort nur
+  Kontenplan/Kategorien, keine Belege) — das Modul startet leer, man kann
+  aber Einträge anlegen. (Wettbewerbsprogramme haben seit Dezember 2026
+  drei Demo-Programme, zwei davon mit Abgabe in der Zukunft -- für das
+  Badge auf der Startseite.) (Der Modellviewer hat seit
   November 2026 ein Beispielmodell: ein `.gltf` mit eingebetteter Geometrie
   direkt in `demo/seed.json`, also reiner Text wie alle Demodaten.)
 - Schnittflächen im `modellviewer/` füllen (Stencil-Verfahren), damit ein
