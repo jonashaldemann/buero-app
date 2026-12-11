@@ -420,7 +420,11 @@ Einstellungen oben rechts.
    einen Verwendungszweck eingeben. Die MwSt/USt-Code-Auswahl passt sich
    automatisch an Einnahme/Ausgabe an (Umsatzsteuer-Codes `V*` bei Einnahme,
    Vorsteuer-Codes `M*`/`I*` bei Ausgabe), ebenso die Kategorie-Auswahl (nur
-   Erlöse bei Einnahme, nur Aufwände bei Ausgabe).
+   Erlöse bei Einnahme, nur Aufwände bei Ausgabe). Dazu kommt in **beiden**
+   Fällen die Gruppe **Konten**: bei einer Umbuchung steht auch auf der
+   Kategorie-Seite ein Konto (z.B. Postkonto → Modelldepot), und je nach
+   Richtung ist das eine Ausgabe oder eine Einnahme. Stehen beide Gruppen zur
+   Auswahl, sind sie im Dropdown mit Überschriften getrennt.
 3. Beim Speichern:
    - Zielordner ist `RECEIPT_TARGET_FOLDER_PATH` (Standard
      `Buero/Admin/Finanzen` in `quittung/app.js`) **plus automatisch das
@@ -591,7 +595,11 @@ Daten für Excel/Open Office/…**, Tabellen "Accounts"/"Categories"/
 "VatCodes", dort die Beträge-Spalten weglassen/löschen). Zeilen ohne Code
 (Leerzeilen, Abschnittsüberschriften, Total-Zeilen) werden beim Einlesen
 automatisch übersprungen; bei `kategorien.txt` werden die Überschriften
-"ERLÖSE" und "AUFWÄNDE" als Gruppen erkannt.
+"ERLÖSE", "AUFWÄNDE" und "KONTEN" als Gruppen erkannt. "KONTEN" ist dabei
+die Liste der Konten, die auch als Gegenbuchung vorkommen (Umbuchungen) --
+sie erscheint sowohl bei Einnahme als auch bei Ausgabe. Eine Überschrift,
+die auf keine der drei passt, wird ignoriert; ihre Zeilen landen dann in der
+zuvor geöffneten Gruppe.
 
 **Ändert sich der Kontenplan in Banana:**
 - `mwst.txt`: Datei in Banana neu exportieren, Beträge-Spalten entfernen,

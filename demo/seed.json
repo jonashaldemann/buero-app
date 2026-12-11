@@ -347,7 +347,7 @@
     "updatedBy": "Demo"
   },
   "Buero/Admin/App/Finanzen/konten.txt": "1000\tKasse\n1020\tBankkonto\n1100\tForderungen aus Lieferungen und Leistungen\n2000\tVerbindlichkeiten aus Lieferungen und Leistungen\n3400\tHonorarertrag\n4000\tFremdleistungen\n6000\tRaumaufwand\n6500\tBüromaterial, Drucksachen\n6510\tFachliteratur, Software\n6600\tWerbeaufwand\n6700\tÜbriger Betriebsaufwand",
-  "Buero/Admin/App/Finanzen/kategorien.txt": "\tERLÖSE\n3400\tHonorar Architektur\n3401\tHonorar Bauleitung\n\n\tAUFWAND\n4000\tFremdleistungen Planung\n6000\tMiete Büro\n6500\tBüromaterial\n6510\tSoftware-Abos\n6530\tFachliteratur\n6600\tWerbung, Website\n6640\tReisespesen\n6700\tDiverses",
+  "Buero/Admin/App/Finanzen/kategorien.txt": "\tKONTEN\n1170\tModelldepot Wettbewerbe\n1520\tBürogeräte\n\n\tERLÖSE\n3400\tHonorar Architektur\n3401\tHonorar Bauleitung\n\n\tAUFWÄNDE\n4000\tFremdleistungen Planung\n6000\tMiete Büro\n6500\tBüromaterial\n6510\tSoftware-Abos\n6530\tFachliteratur\n6600\tWerbung, Website\n6640\tReisespesen\n6700\tDiverses",
   "Buero/Admin/App/Baukosten/027 Dachausbau Lindenweg Kostenschätzung.json": {
     "id": "demo-schaetzung-1",
     "titel": "Kostenschätzung Dachausbau",

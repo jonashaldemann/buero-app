@@ -51,6 +51,14 @@ const FALLBACK_KONTEN = [
 ];
 
 const FALLBACK_KATEGORIEN = {
+  // Umbuchungen zwischen zwei Konten (z.B. Postkonto -> Modelldepot): dann
+  // steht auch auf der Kategorie-Seite ein Konto, siehe
+  // renderReceiptKategorieOptions().
+  "Konten": [
+    ["1170", "Modelldepot Wettbewerbe"],
+    ["1510", "Mobiliar und Einrichtungen"],
+    ["1520", "Bürogeräte"]
+  ],
   "Erlöse": [
     ["3000", "Bruttoerlöse Verkäufe"],
     ["3090", "Aktive Skonti"],
@@ -159,7 +167,10 @@ function parseGroupedCodeList(text, groupLabels) {
   return groups;
 }
 
-const KATEGORIEN_GROUP_LABELS = { "ERLÖSE": "Erlöse", "AUFWÄNDE": "Aufwände" };
+// "KONTEN" ist die dritte Gruppe in kategorien.txt (Dezember 2026): Konten,
+// die auch als Gegenbuchung auftauchen können -- siehe
+// renderReceiptKategorieOptions().
+const KATEGORIEN_GROUP_LABELS = { "KONTEN": "Konten", "ERLÖSE": "Erlöse", "AUFWÄNDE": "Aufwände" };
 
 function buildMwstCodes(flatList) {
   const map = {};
@@ -524,16 +535,29 @@ function renderReceiptMwstOptions(typ) {
   mwstSelect.value = typ === "Einnahme" ? "V81" : "M81";
 }
 
-// Kategorie zeigt nur die zum gewählten Typ passende Gruppe -- Ausgabe nur
-// Aufwände, Einnahme nur Erlöse, statt beider Gruppen gemischt.
+// Kategorie zeigt nur die zum gewählten Typ passende Erfolgsgruppe -- Ausgabe
+// nur Aufwände, Einnahme nur Erlöse, statt beider Gruppen gemischt. Die
+// Gruppe "Konten" kommt in BEIDEN Fällen dazu: bei einer Umbuchung steht auf
+// beiden Seiten ein Konto (z.B. Postkonto -> Modelldepot), und je nach
+// Richtung ist das eine Ausgabe oder eine Einnahme.
 const KATEGORIE_GROUP_FOR_TYP = { Einnahme: "Erlöse", Ausgabe: "Aufwände" };
+const KATEGORIE_EXTRA_GROUP = "Konten";
 
 function renderReceiptKategorieOptions(typ) {
   const kategorieSelect = document.getElementById("receiptKategorie");
-  const items = KATEGORIEN[KATEGORIE_GROUP_FOR_TYP[typ]] || [];
-  kategorieSelect.innerHTML =
-    '<option value="">– wählen –</option>' +
+  const groupNames = [KATEGORIE_GROUP_FOR_TYP[typ], KATEGORIE_EXTRA_GROUP];
+  const optionsHtml = (items) =>
     items.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(code)} – ${escapeHtml(label)}</option>`).join("");
+  const groups = groupNames
+    .map((name) => [name, KATEGORIEN[name] || []])
+    .filter(([, items]) => items.length > 0);
+  // Nur eine Gruppe -> flache Liste wie bisher; erst mit den Konten daneben
+  // braucht es die Überschriften zur Unterscheidung.
+  const body =
+    groups.length > 1
+      ? groups.map(([name, items]) => `<optgroup label="${escapeHtml(name)}">${optionsHtml(items)}</optgroup>`).join("")
+      : optionsHtml(groups.length ? groups[0][1] : []);
+  kategorieSelect.innerHTML = '<option value="">– wählen –</option>' + body;
 }
 
 function renderReceiptSelects() {

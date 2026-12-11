@@ -32,6 +32,16 @@ in die Root-Datei.
   raten geht schief, dessen erster Teil ist die Hausnummer. Tests mocken die drei Dienste -- die Mocks MÜSSEN
   CORS-Header mitschicken, sonst ist das Canvas tainted und der PDF-Teil
   schlägt fehl; zusätzlich gibt es einen Lauf gegen die echten Dienste.
+- **`kategorien.txt` hat DREI Gruppen** (Dezember 2026): neben "ERLÖSE" und
+  "AUFWÄNDE" auch "KONTEN" -- Konten, die auch als Gegenbuchung vorkommen
+  (z.B. Postkonto -> Modelldepot). Die Erfolgsgruppe richtet sich weiterhin
+  nach Einnahme/Ausgabe, die Gruppe "Konten" kommt in BEIDEN Fällen dazu:
+  je nach Richtung ist dieselbe Umbuchung eine Ausgabe oder eine Einnahme.
+  Stehen zwei Gruppen zur Auswahl, trennt `renderReceiptKategorieOptions()`
+  sie per `<optgroup>`; bei nur einer bleibt die Liste flach wie zuvor. Eine
+  Überschrift, die in `KATEGORIEN_GROUP_LABELS` fehlt, wird NICHT zur Gruppe
+  -- ihre Zeilen landen still in der zuvor geöffneten (so lagen im
+  Demo-Seed die Aufwände unter "AUFWAND" jahrelang in "Erlöse").
 - **Exportdateien für fremde Programme mit BOM**: `quittung/buchungen.txt`
   (Banana-Import) wird als UTF-8 **mit** BOM geschrieben, sonst rät Banana
   beim Import auf ANSI/UTF-16 und zerlegt die Umlaute. Beim Anhängen wird
