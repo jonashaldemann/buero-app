@@ -901,6 +901,14 @@ in die Root-Datei.
   im Fuss, in den Kacheln und in den optionalen Modulspalten. Die frühere
   Unterscheidung "Im Total"/"Zusätzlich" samt violettem "+" ist entfernt;
   alle Module sind gleich.
+- **Zwei Freitexte im Ausdruck, an zwei Enden** (`grundlagen` oben unter
+  dem Kopf, `schlussbemerkung` unter der Totalzeile, Dezember 2026):
+  beide kommen aus den Kopfdaten, beide stehen NUR auf der Gesamtseite
+  (`druckSeite(opt, null)`), nie auf den Modulseiten -- sie gelten für das
+  Ganze. `schlussbemerkung` wird beim Übernehmen getrimmt, damit ein leeres
+  Feld den Block samt Linie weglässt; `grundlagen` bleibt wie es war.
+  Wer einen dritten Text braucht, hängt ihn an dieselbe Stelle, nicht an
+  `renderDruck()` -- dort gibt es nur die Seitenliste und das `@page`.
 - **Die Modulsicht hängt an EINEM Zeilenfilter** (`zeilenFilter()`,
   Dezember 2026): ein Klick auf eine Modul-Kachel setzt `modulFilter`, und
   alles Weitere ergibt sich daraus -- `sichtSummen()` rechnet über

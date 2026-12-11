@@ -2638,19 +2638,28 @@ Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
   identisch.
 - Die frühere Aufstellung "Total ohne Module / Modul … / Total" unter der
   Tabelle entfällt — das steht jetzt in der Totalzeile.
+- **Bemerkungen am Schluss**: unter der Totalzeile, nach einer feinen Linie
+  und der grauen Überschrift "Bemerkungen", steht der Freitext aus den
+  Kopfdaten ("Bemerkungen am Schluss des Ausdrucks") — der Ort für
+  Vorbehalte und alles, was *nicht* einberechnet ist. Zeilenumbrüche
+  bleiben erhalten, der Block ist auf rund 120 mm Breite begrenzt, damit er
+  lesbar bleibt. Bewusst nicht grau wie die Grundlagen: er ist Teil der
+  Aussage. Ist das Feld leer, fehlt der Block samt Linie.
 
 Die Modulseiten tragen denselben Kopf mit dem Zusatz "— Modul Dach", ihr
-eigenes Total und ihre eigene Bandbreite (ohne die "Grundlagen", die stehen
-einmal auf der Gesamtschätzung).
+eigenes Total und ihre eigene Bandbreite (ohne die "Grundlagen" und ohne die
+"Bemerkungen am Schluss" — beides steht einmal auf der Gesamtschätzung, es
+gilt für das Ganze).
 
 ### Kopfdaten und Varianten
 
 - **Kopfdaten** (Knopf oben): Projekt (aus der zentralen Projektliste),
   Titel, Genauigkeit (z.B. "±25%", erscheint auch in der Total-Zeile und
   steuert die Bandbreiten-Kachel), Kostenstand (z.B. "September 2025"), der
-  MwSt-Satz (siehe unten), die Modulliste und ein Freitext "Grundlagen", der
-  nur im Ausdruck erscheint. Dort steckt auch das Löschen der ganzen
-  Schätzung.
+  MwSt-Satz (siehe unten), die Modulliste und zwei Freitexte, die nur im
+  Ausdruck erscheinen: "Grundlagen" (oben, unter dem Titel) und
+  "Bemerkungen am Schluss des Ausdrucks" (unter der Totalzeile, siehe
+  "Ausdruck"). Dort steckt auch das Löschen der ganzen Schätzung.
 - **Varianten** (z.B. "Mini"/"Maxi" desselben Projekts) über
   **"Duplizieren"** in der Liste — die Kopie bekommt eigene Zeilen-IDs,
   die Ausgangsvariante bleibt unverändert; Module, Zuordnungen und

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=85">
+<link rel="stylesheet" href="../css/style.css?v=86">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -874,6 +874,14 @@
       color: #6b6b6b; margin-top: 3pt;
     }
     .pr-grundlagen { color: #6b6b6b; margin: 0 0 12pt; white-space: pre-wrap; }
+    /* Die Bemerkungen am Schluss (Kopfdaten): Vorbehalte und was nicht
+       einberechnet ist. Bewusst NICHT grau wie die Grundlagen -- sie sind
+       Teil der Aussage, nicht Beiwerk. */
+    .pr-schluss {
+      margin-top: 14pt; padding-top: 6pt; border-top: 0.6pt solid #9a9a9a;
+      white-space: pre-wrap; color: #3a3a3a; max-width: 120mm;
+    }
+    .pr-schluss-titel { font-family: var(--font-light); color: #8c8c8c; margin-bottom: 3pt; }
 
     table.pr-table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
     .pr-table thead { display: table-header-group; }
@@ -1133,8 +1141,10 @@
       <label>Module</label>
       <div class="bk-modul-liste" id="kopfModulListe"></div>
       <button type="button" id="kopfModulAddBtn" class="bk-toggle" style="align-self:flex-start; margin-top:6px;">+ Modul</button>
-      <label>Grundlagen / Bemerkungen (erscheinen im Ausdruck)</label>
+      <label>Grundlagen (stehen im Ausdruck oben, unter dem Titel)</label>
       <textarea id="kopfGrundlagen" rows="3" placeholder="z.B. Grundlage: Begehung vom 27.10., Richtofferten Dachdecker …"></textarea>
+      <label>Bemerkungen am Schluss des Ausdrucks</label>
+      <textarea id="kopfSchluss" rows="4" placeholder="z.B. Nicht einberechnet: Bauherrenreserve, Umgebung, Möblierung. Alle Preise inkl. MwSt. …"></textarea>
     </div>
     <div class="form-actions">
       <button id="kopfLoeschenBtn" class="btn-secondary">Löschen</button>
@@ -1439,8 +1449,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=85"></script>
-<script src="bkp.js?v=85"></script>
-<script src="app.js?v=85"></script>
+<script src="../shared/common.js?v=86"></script>
+<script src="bkp.js?v=86"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>

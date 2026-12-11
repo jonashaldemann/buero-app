@@ -3358,6 +3358,7 @@ function leereSchaetzung({ titel, projekt, projektName, genauigkeit, kostenstand
     kostenstand: kostenstand || "",
     mwst: MWST_DEFAULT,
     grundlagen: "",
+    schlussbemerkung: "",
     positionen: {},
     eigenePositionen: [],
     module: [],
@@ -5430,6 +5431,7 @@ function oeffneKopfDialog() {
   kopfModule = module_().map((m) => ({ ...m }));
   renderKopfModule();
   document.getElementById("kopfGrundlagen").value = offen.grundlagen || "";
+  document.getElementById("kopfSchluss").value = offen.schlussbemerkung || "";
   overlay("kopfOverlay", true);
 }
 
@@ -5454,6 +5456,7 @@ function uebernimmKopfDialog() {
   const mwstEingabe = rechne(document.getElementById("kopfMwst").value);
   const mwst = mwstEingabe === null || isNaN(mwstEingabe) || mwstEingabe < 0 ? 0 : mwstEingabe;
   const grundlagen = document.getElementById("kopfGrundlagen").value;
+  const schlussbemerkung = document.getElementById("kopfSchluss").value.trim();
   lesKopfModulNamen();
   const neueModule = kopfModule.map((m) => ({ id: m.id, name: m.name.trim() })).filter((m) => m.name);
   const gueltigeIds = new Set(neueModule.map((m) => m.id));
@@ -5468,6 +5471,7 @@ function uebernimmKopfDialog() {
       data.mwst = mwst;
       data.aufbau = aufbau;
       data.grundlagen = grundlagen;
+      data.schlussbemerkung = schlussbemerkung;
       data.module = neueModule;
       // Zuordnungen auf entfernte Module zurücksetzen, sonst bliebe eine
       // Zeile unsichtbar einem Modul zugewiesen, das es nicht mehr gibt.
@@ -5874,6 +5878,16 @@ function druckSeite(opt, modul) {
       <thead><tr>${kopf}</tr></thead>
       <tbody>${zeilen}</tbody>
     </table>
+    ${
+      // Die Bemerkungen am Schluss (Vorbehalte, nicht Einberechnetes)
+      // stehen wie die Grundlagen EINMAL auf der Gesamtschätzung, nicht
+      // auf jeder Modulseite -- sie gelten für das Ganze.
+      offen.schlussbemerkung && !modul
+        ? `<div class="pr-schluss"><div class="pr-schluss-titel">Bemerkungen</div>${escapeHtml(
+            offen.schlussbemerkung
+          )}</div>`
+        : ""
+    }
   </section>`;
 }
 
