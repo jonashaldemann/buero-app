@@ -16,7 +16,7 @@
    appConfig …) sind deshalb hier ganz normal verfügbar.
    ============================================================ */
 
-import { ordnerEbene, ordnerInhalt, ladeDateien, formatiereGroesse, istModellDatei, oeffneFreigabe, GRUND } from "./dateien.js";
+import { ordnerEbene, ordnerInhalt, ladeDateien, formatiereGroesse, istModellDatei, istIfcDatei, oeffneFreigabe, GRUND } from "./dateien.js";
 
 const MODUL = "Modellviewer";
 const META_DATEI = "modell.json";
@@ -606,13 +606,36 @@ async function speichere() {
   if (!titel && !aktuell) return dialogMelde("Bitte einen Titel eintragen.", true);
   if (!aktuell && !neueDateien.length) return dialogMelde("Bitte mindestens eine Modelldatei wählen.", true);
 
-  const modelldateien = neueDateien.filter((d) => istModellDatei(d.name));
+  const modelldateien = neueDateien.filter((d) => istModellDatei(d.name) || istIfcDatei(d.name));
   if (!aktuell && !modelldateien.length) {
-    return dialogMelde("Keine Modelldatei dabei – gebraucht wird .glb, .gltf oder .obj.", true);
+    return dialogMelde("Keine Modelldatei dabei – gebraucht wird .glb, .gltf, .obj oder .ifc.", true);
   }
 
   el("speichernBtn").disabled = true;
   try {
+    // Ein IFC wird VOR dem Hochladen hier im Browser in ein .glb umgewandelt
+    // (ifc.js, web-ifc) -- hochgeladen wird nur das .glb, die IFC bleibt
+    // beim Büro. Der Parser (rund 8 MB) kommt erst jetzt, nicht beim Öffnen
+    // der Seite. web-ifc liefert Y-oben, das Z-oben-Häkchen gilt dafür nicht.
+    let ifcDabei = false;
+    for (let i = 0; i < neueDateien.length; i++) {
+      const datei = neueDateien[i];
+      if (!istIfcDatei(datei.name)) continue;
+      dialogMelde(`${datei.name}: IFC-Parser wird geladen …`);
+      let glb;
+      try {
+        const { wandleIfcZuGlb } = await import("./ifc.js");
+        glb = await wandleIfcZuGlb(await datei.arrayBuffer(), (text) => dialogMelde(`${datei.name}: ${text}`));
+      } catch (err) {
+        throw new Error(`"${datei.name}" liess sich nicht umwandeln: ${err.message || err}`);
+      }
+      const glbDatei = new File([glb.glb], datei.name.replace(/\.ifc$/i, ".glb"), { type: "model/gltf-binary" });
+      neueDateien[i] = glbDatei;
+      modelldateien[modelldateien.indexOf(datei)] = glbDatei;
+      ifcDabei = true;
+    }
+    if (ifcDabei) el("feldZup").checked = false;
+
     const ordner = aktuell ? aktuell.ordner : freierOrdnerName(titel);
     if (!aktuell) {
       dialogMelde("Ordner wird angelegt…");

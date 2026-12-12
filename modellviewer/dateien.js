@@ -22,6 +22,14 @@ export function istModellDatei(name) {
   return MODELL_ENDUNGEN.some((e) => n.endsWith(e));
 }
 
+// Ein IFC ist KEINE Modelldatei im Sinne des Viewers: es wird beim
+// Hochladen in ein .glb umgewandelt (ifc.js) und landet selbst nie im
+// Ordner. Deshalb steht .ifc bewusst nicht in MODELL_ENDUNGEN -- läge eines
+// von Hand auf Nextcloud, dürfte es nicht als Hauptdatei angeboten werden.
+export function istIfcDatei(name) {
+  return String(name || "").toLowerCase().endsWith(".ifc");
+}
+
 const PROPFIND_BODY =
   '<?xml version="1.0" encoding="utf-8"?>' +
   '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>';

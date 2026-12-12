@@ -2956,9 +2956,19 @@ immer.
   Hochladen **alle** zugehörigen Dateien mit ausgewählt werden. Sie dürfen
   auch in Unterordnern liegen (OBJ-Exporte legen Texturen gern in
   `textures/`); gesucht wird nach Dateinamen, nicht nach Pfad.
-- Nicht unterstützt: IFC, RVT, SKP, DWG. Solche Modelle müssen vorher
-  exportiert werden — was ohnehin sinnvoll ist, weil man einem Kunden selten
-  das volle Fachmodell geben will.
+- **`.ifc`** geht seit Dezember 2026 auch — aber anders: das IFC wird beim
+  Hochladen **im Browser des Büros in ein `.glb` umgewandelt** (web-ifc,
+  WebAssembly, liegt als Kopie im Repo) und nur das `.glb` landet im
+  Modellordner. Die IFC-Datei selbst wird nie hochgeladen — die Freigabe
+  teilt den ganzen Ordner, und einem Kunden gibt man selten das volle
+  Fachmodell. Was ankommt: die Geometrie und die Oberflächenfarben aus den
+  IFC-Stilen, je Farbe ein Mesh. Verloren gehen Bauteilnamen, Geschosse und
+  Eigenschaften (für die Kundenansicht unnötig), Texturen hat ein IFC
+  ohnehin keine. Der Fortschritt steht im Dialog; grosse Modelle brauchen
+  Zeit und Speicher (Richtwert: 50 MB rund eine halbe Minute). Das Häkchen
+  „Z-Achse oben" wird dabei abgeräumt — web-ifc liefert schon Y-oben.
+- Nicht unterstützt: RVT, SKP, DWG. Solche Modelle müssen vorher
+  exportiert werden.
 
 ### Z-Achse oben
 

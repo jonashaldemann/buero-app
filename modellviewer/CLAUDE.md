@@ -145,6 +145,21 @@ in die Root-Datei.
   Abmessungen sind ein hohes Haus und ein liegender Baukörper nicht zu
   unterscheiden. Das Büro setzt das Häkchen beim Hochladen, glTF ist auf
   Y-oben festgelegt, viele CAD-Exporte auf Z.
+- **IFC wird beim Hochladen zu .glb, nie angezeigt** (Dezember 2026,
+  `ifc.js`, web-ifc in `vendor/web-ifc/`): Variante "beim Anschauen
+  parsen" wurde bewusst verworfen -- jeder Kunde zahlte das Parsen bei
+  jedem Öffnen, auf dem Handy Minuten, und bekäme das Fachmodell. Deshalb
+  liest `speichere()` in `app.js` ein `.ifc` VOR dem Hochladen, tauscht es
+  gegen das `.glb` und lädt nur dieses hoch; `.ifc` steht darum NICHT in
+  `MODELL_ENDUNGEN` (`istIfcDatei()` daneben). Je Farbe ein Mesh
+  (`mergeGeometries`), die Vertex-Arrays von web-ifc zeigen in den
+  WASM-Speicher und MÜSSEN kopiert werden. web-ifc gibt Y-oben aus, das
+  zUp-Häkchen wird nach dem Umwandeln abgeräumt. `ifc.js` und
+  `vendor/web-ifc/*` stehen absichtlich nicht in den Service-Worker-ASSETS
+  (8 MB, derselbe Worker gilt für die Kundenseite). Getestet mit einem
+  handgeschriebenen IFC4 (Wand + Bodenplatte, eine rote Fläche) über eine
+  nachgestellte Nextcloud -- im Demomodus speichert `demoFetch()` Blobs
+  nicht, dort liesse sich das .glb nach dem Hochladen nicht öffnen.
 - **OBJ: auf die Beidateien warten** (`warteAufBeidateien()` in `viewer.js`):
   der OBJLoader meldet "fertig", sobald die Geometrie steht -- die Texturen
   aus der `.mtl` laufen dann noch, und das Modell erscheint so lange SCHWARZ

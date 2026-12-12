@@ -1,4 +1,4 @@
-const CACHE_NAME = "modellviewer-v18";
+const CACHE_NAME = "modellviewer-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -23,7 +23,14 @@ const ASSETS = [
   "./vendor/addons/loaders/OBJLoader.js",
   "./vendor/addons/loaders/MTLLoader.js",
   "./vendor/addons/utils/BufferGeometryUtils.js",
+  "./vendor/addons/utils/TextureUtils.js",
+  "./vendor/addons/exporters/GLTFExporter.js",
   "./vendor/addons/environments/RoomEnvironment.js",
+  // BEWUSST NICHT vorgehalten: ./ifc.js und ./vendor/web-ifc/* (rund 8 MB).
+  // Gebraucht nur beim Hochladen eines IFC auf der Büro-Seite -- und
+  // Hochladen geht ohnehin nur online. Derselbe Worker gilt auch für die
+  // Kundenseite; jeder Kunde lüde die 8 MB sonst beim ersten Öffnen mit.
+  // Nach dem ersten Umwandeln liegen sie trotzdem im Cache (fetch unten).
   "./vendor/addons/libs/draco/gltf/draco_wasm_wrapper.js",
   "./vendor/addons/libs/draco/gltf/draco_decoder.wasm"
 ];
