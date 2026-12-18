@@ -121,25 +121,39 @@ in die Root-Datei.
   bloss ein Häkchen darin steht, das für die Anzeige gerade keine Rolle
   spielt: sonst bliebe ein einmal abgehaktes leeres Kapitel unerreichbar
   liegen und tauchte wieder auf, sobald sein Inhalt verschwindet.
-- **Fragen `baukosten/`** (`fragen: { "<nr>": { von, text } }`,
-  `frageHtml()`): das runde Feld neben dem Kästchen ist ein Hinweis an die
-  andere Person. Es hängt wie das Häkchen an der NUMMER, nicht an der Zeile
-  -- gefragt wird zu einer Position, nicht zu jeder Zeile im
-  Bearbeitungsfenster. Eine GRUPPE darf eine eigene Frage tragen, die sich
-  NICHT nach unten vererbt; angezeigt wird zusätzlich, wie viele Fragen in
-  ihrem Ast offen sind (`--frage-staerke`, voll ab `FRAGEN_VOLL`).
-  Wegnehmen darf jede Person, auch wer sie nicht gestellt hat. Eine Frage
-  ist UNABHÄNGIG vom Häkchen -- deshalb hat der Fortschrittsbalken bewusst
-  KEIN rotes Segment, es würde dieselbe Position zweimal zählen.
-- **Eine Frage trägt seit November 2026 ihren WORTLAUT** (`setzeFrage()`,
-  `zeigeFrageTip()`): beim Stellen fragt ein `prompt()` nach dem Text (VOR
-  `mutate()` -- mutateFn läuft zweimal und würde sonst zweimal fragen),
-  beim Wegnehmen geht er mit weg. Umformulieren gibt es nicht: wegnehmen
-  und neu stellen. Gelesen wird über `frageEintrag()`, das die ALTE Form
-  (nur das Kürzel als String) weiterhin annimmt; `migriere()` schreibt sie
-  um, die Datei heilt sich beim nächsten Speichern selbst. `frageKennung()`
-  vergleicht Kürzel UND Text, sonst bliebe eine umformulierte Frage im
-  Live-Takt unbemerkt.
+- **Fragen (?) und Notizen (!) `baukosten/`** (`fragen` und `notizen`, je
+  `{ "<nr>": { von, text } }`, `MARKER`/`markerHtml()`/`markerEintrag()`
+  mit `art` = "frage"|"notiz" als Schalter, Dezember 2026): die beiden
+  runden Felder neben dem Kästchen. Die Frage ist ein Hinweis an die andere
+  Person (rot), die Notiz ein Hinweis zur Position für beide (blau,
+  `.bk-notiz`; auf der dunkelblauen L1-Zeile umgekehrt heller Kreis). Beide
+  hängen wie das Häkchen an der NUMMER, nicht an der Zeile -- gefragt wird
+  zu einer Position, nicht zu jeder Zeile im Bearbeitungsfenster. Eine
+  GRUPPE darf einen eigenen Eintrag tragen, der sich NICHT nach unten
+  vererbt; angezeigt wird zusätzlich, wie viele im Ast offen sind
+  (`--frage-staerke`, voll ab `FRAGEN_VOLL`). Ein Eintrag ist UNABHÄNGIG
+  vom Häkchen -- deshalb hat der Fortschrittsbalken bewusst KEIN rotes
+  Segment, es würde dieselbe Position zweimal zählen. Alles, was die Frage
+  kennt (`statusBerechnen()`: `eigeneNotiz`/`notizen`/`notizenListe` neben
+  `eigeneFrage`/`fragen`/`fragenListe`; `migriere()`, Umhängen und Löschen
+  von Nummern, `ohneStand()`, `standUnterschied()`/`standMeldung()`,
+  `panelStandText()`), kennt die Notiz mit -- wer einen dieser Orte
+  anfasst, fasst beide Töpfe an. `aktualisiereStandAnzeige()` räumt vor dem
+  `outerHTML`-Tausch ALLE `.bk-frage`-Geschwister weg, nicht nur eines.
+- **Ein Klick ÖFFNET den Dialog** (`#markerOverlay`, `oeffneMarkerDialog()`,
+  `setzeMarker()`, Dezember 2026) -- vorher nahm er eine bestehende Frage
+  samt Wortlaut weg (`prompt()` beim Stellen, Löschen beim zweiten Klick),
+  und so gingen Notizen verloren. Jetzt: Text drin = Zeichen leuchtet, leer
+  gespeichert oder "Entfernen" = Eintrag weg. Ändern darf jede Person, der
+  URHEBER (`von`) bleibt dabei der bisherige -- nur ein neuer Eintrag
+  bekommt `meinKuerzel()`. z-index 85: über Bearbeitungsfenster (70) und
+  Vorlagen-Auswahl (80), unter dem Fragen-Kasten (90). Esc schliesst
+  zuerst diesen Dialog (`markerDialog` ist dann gesetzt), erst danach die
+  übrigen. Gelesen wird über `markerEintrag()`, das die ALTE Form (nur das
+  Kürzel als String) weiterhin annimmt; `migriere()` schreibt sie um, die
+  Datei heilt sich beim nächsten Speichern selbst. `markerKennung()`
+  vergleicht Kürzel UND Text -- seit dem Dialog ist "umformuliert" im
+  Live-Takt der Normalfall, nicht mehr die Ausnahme.
 - **Der Wortlaut steht in einem EIGENEN Kasten beim Überfahren**
   (`.bk-frage-tip`, `zeigeFrageTip()`/`platziereFrageTip()`): der eingebaute
   `title` zeigte mehrere Fragen als einen Block grauen Text, ohne Kürzel und

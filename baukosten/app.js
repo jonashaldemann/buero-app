@@ -589,17 +589,34 @@ function hakenVon(nr) {
   const liste = (offen && offen.haken && offen.haken[nr]) || [];
   return Array.isArray(liste) ? liste.filter(Boolean) : [];
 }
-// Eine Frage ist { von: "<kürzel>", text: "<frage>" }. ÄLTERE Dateien
-// tragen dort bloss das Kürzel als Zeichenkette -- damals hatte eine Frage
+// Frage (?) und Notiz (!) sind ZWEI gleich gebaute Töpfe (Dezember 2026):
+//   fragen:  { "<bkp-nr>": { von, text } }   "schau hier genauer hin"
+//   notizen: { "<bkp-nr>": { von, text } }   ein Hinweis zur Position
+// Beide hängen an der Nummer, beide dürfen auf jeder Ebene stehen, beide
+// zeigen an einer Gruppe, was im Ast darunter offen ist. Alles, was eine
+// Frage kann, kann die Notiz auch -- deshalb läuft beides über dieselben
+// Funktionen mit `art` als Schalter, statt den Code zu verdoppeln.
+const MARKER = {
+  frage: { feld: "fragen", label: "Frage", zeichen: "?" },
+  notiz: { feld: "notizen", label: "Notiz", zeichen: "!" }
+};
+const MARKER_ARTEN = Object.keys(MARKER);
+
+// Ein Eintrag ist { von: "<kürzel>", text }. ÄLTERE Dateien tragen bei den
+// Fragen bloss das Kürzel als Zeichenkette -- damals hatte eine Frage
 // keinen Text. Gelesen wird beides, geschrieben immer das Objekt;
 // migriere() bringt die Datei beim nächsten Speichern dauerhaft in Form.
-function frageEintrag(nr) {
-  const wert = offen && offen.fragen && offen.fragen[nr];
+function markerEintrag(art, nr) {
+  const topf = offen && offen[MARKER[art].feld];
+  const wert = topf && topf[nr];
   if (typeof wert === "string") return wert ? { von: wert, text: "" } : null;
   if (wert && typeof wert === "object" && wert.von) {
     return { von: String(wert.von), text: String(wert.text || "") };
   }
   return null;
+}
+function frageEintrag(nr) {
+  return markerEintrag("frage", nr);
 }
 function frageVon(nr) {
   const eintrag = frageEintrag(nr);
@@ -1423,6 +1440,17 @@ function statusBerechnen(knoten, kinder, summen) {
       });
       if (!fragenListe) fragenListe = KEINE_FRAGEN;
       const fragen = fragenListe.length;
+      // Die Notizen genauso -- eigener Topf, gleiche Mechanik.
+      const eigeneNotizEintrag = markerEintrag("notiz", k.nr);
+      const eigeneNotiz = eigeneNotizEintrag ? eigeneNotizEintrag.von : "";
+      let notizenListe = eigeneNotizEintrag ? [{ nr: k.nr, ...eigeneNotizEintrag }] : null;
+      kids.forEach((c) => {
+        const kind = ergebnis[c].notizenListe;
+        if (!kind.length) return;
+        notizenListe = notizenListe ? notizenListe.concat(kind) : kind;
+      });
+      if (!notizenListe) notizenListe = KEINE_FRAGEN;
+      const notizen = notizenListe.length;
 
       const eigeneZeilen = zeilenVon(k.nr).length;
       const eigenerHaken = hakenVon(k.nr);
@@ -1441,7 +1469,8 @@ function statusBerechnen(knoten, kinder, summen) {
       const zaehlt = wieBlatt ? !!eigenerHaken.length : true;
       if (!zaehlt) {
         ergebnis[k.nr] = {
-          anzahl: 0, kuerzel: [], gelb: false, eigeneFrage, fragen, fragenListe, zaehlt: false, eigen: false
+          anzahl: 0, kuerzel: [], gelb: false, eigeneFrage, fragen, fragenListe,
+          eigeneNotiz, notizen, notizenListe, zaehlt: false, eigen: false
         };
         return;
       }
@@ -1475,6 +1504,9 @@ function statusBerechnen(knoten, kinder, summen) {
         eigeneFrage,
         fragen,
         fragenListe,
+        eigeneNotiz,
+        notizen,
+        notizenListe,
         zaehlt: true,
         // `eigen` heisst: an diesem Knoten liegt ein Stand in `haken` --
         // entweder weil er dort gelesen wird (`wieBlatt`, eigene Zeilen)
@@ -1495,7 +1527,7 @@ function statusBerechnen(knoten, kinder, summen) {
 // Knoten, den die Suche gerade nicht gerechnet hat).
 const LEERER_STAND = {
   anzahl: 0, kuerzel: [], gelb: false, eigeneFrage: "", fragen: 0, fragenListe: [],
-  zaehlt: false, eigen: false
+  eigeneNotiz: "", notizen: 0, notizenListe: [], zaehlt: false, eigen: false
 };
 
 // Nur noch für den Einstiegshinweis unter der Werkzeugleiste: solange gar
@@ -1919,45 +1951,61 @@ function statusHtml(nr, stand, istBlatt) {
     `<button type="button" class="bk-status ${statusKlasse(s)}" data-action="status" data-nr="${nr}"${
       istBlatt ? ' data-blatt="1"' : ""
     } title="${escapeHtml(statusTitel(s, istBlatt))}">${escapeHtml(kuerzelText(s.kuerzel))}</button>` +
-    frageHtml(nr, s)
+    markerHtml("frage", nr, s) +
+    markerHtml("notiz", nr, s)
   );
 }
 
-// Das runde Fragezeichen: ein Hinweis an die andere Person, hier genauer
-// hinzuschauen. Es hängt an der NUMMER, nicht an der Zeile, und eine
-// Gruppe darf eine eigene Frage tragen -- die vererbt sich nicht nach
-// unten. Je mehr Fragen im Ast offen sind, desto kräftiger das Rot
-// (ab FRAGEN_VOLL ist Schluss); wegnehmen darf es jede und jeder, sonst
-// stapeln sich längst beantwortete Fragen.
+// Das runde Fragezeichen (?) und daneben das Ausrufezeichen (!): die Frage
+// ist ein Hinweis an die andere Person, hier genauer hinzuschauen, die
+// Notiz ein Hinweis zur Position für beide. Beide hängen an der NUMMER,
+// nicht an der Zeile, und eine Gruppe darf eine eigene tragen -- die
+// vererbt sich nicht nach unten. Je mehr im Ast offen sind, desto
+// kräftiger die Farbe (ab FRAGEN_VOLL ist Schluss). Ein Klick ÖFFNET den
+// Dialog mit dem Text (seit Dezember 2026) -- vorher nahm er die Frage
+// samt Wortlaut weg, und so gingen Notizen verloren.
 const FRAGEN_VOLL = 5;
 
-function frageHtml(nr, stand) {
+// Was zu einer Art im Stand steht: { eigene, anzahl, liste }.
+function markerStand(art, stand) {
   const s = stand || LEERER_STAND;
-  const staerke = s.fragen ? Math.min(s.fragen, FRAGEN_VOLL) / FRAGEN_VOLL : 0;
-  const titel = s.eigeneFrage
-    ? `Frage von ${s.eigeneFrage}${s.fragen > 1 ? ` · ${s.fragen - 1} weiter unten` : ""} · klicken nimmt sie weg`
-    : s.fragen
-    ? `${s.fragen} ${s.fragen === 1 ? "Frage" : "Fragen"} weiter unten · klicken stellt hier eine eigene`
+  return art === "notiz"
+    ? { eigene: s.eigeneNotiz, anzahl: s.notizen, liste: s.notizenListe }
+    : { eigene: s.eigeneFrage, anzahl: s.fragen, liste: s.fragenListe };
+}
+
+function markerHtml(art, nr, stand) {
+  const m = markerStand(art, stand);
+  const { label, zeichen } = MARKER[art];
+  const mehrzahl = art === "notiz" ? "Notizen" : "Fragen";
+  const klasse = art === "notiz" ? "bk-frage bk-notiz" : "bk-frage";
+  const staerke = m.anzahl ? Math.min(m.anzahl, FRAGEN_VOLL) / FRAGEN_VOLL : 0;
+  const titel = m.eigene
+    ? `${label} von ${m.eigene}${m.anzahl > 1 ? ` · ${m.anzahl - 1} weiter unten` : ""} · klicken öffnet sie`
+    : m.anzahl
+    ? `${m.anzahl} ${m.anzahl === 1 ? label : mehrzahl} weiter unten · klicken schreibt hier eine eigene`
+    : art === "notiz"
+    ? "Notiz schreiben – ein Hinweis zu dieser Position, für beide"
     : "Frage stellen – die andere Person soll hier genauer hinschauen";
-  // Die Fragen hängen als Daten AM KNOPF: so gibt es genau eine Stelle, die
-  // weiss, welche Fragen zu einem Kästchen gehören -- der Kasten beim
+  // Die Einträge hängen als Daten AM KNOPF: so gibt es genau eine Stelle,
+  // die weiss, welche zu einem Kästchen gehören -- der Kasten beim
   // Überfahren liest sie bloss ab und findet auch die Knöpfe wieder, die
   // der Live-Takt zwischendurch per outerHTML ausgetauscht hat.
-  // Wo es Fragen gibt, tritt der Kasten AN DIE STELLE des eingebauten
+  // Wo es Einträge gibt, tritt der Kasten AN DIE STELLE des eingebauten
   // `title`: beides zusammen hiesse, dass nach einer Sekunde ein zweiter,
   // grauer Kasten danebenklappt. Der Wortlaut geht als `aria-label`
   // mit -- für Vorlesesoftware, die den Kasten nicht sieht.
-  if (!s.fragen) {
-    return `<button type="button" class="bk-frage" data-action="frage" data-nr="${nr}" style="--frage-staerke:0.00" title="${escapeHtml(
+  if (!m.anzahl) {
+    return `<button type="button" class="${klasse}" data-action="${art}" data-nr="${nr}" style="--frage-staerke:0.00" title="${escapeHtml(
       titel
-    )}">?</button>`;
+    )}">${zeichen}</button>`;
   }
-  const vorgelesen = `${titel} · ${s.fragenListe
+  const vorgelesen = `${titel} · ${m.liste
     .map((f) => `${f.von}: ${f.text || "ohne Text"}`)
     .join(" · ")}`;
-  return `<button type="button" class="bk-frage offen${s.eigeneFrage ? " eigen" : ""}" data-action="frage" data-nr="${nr}" data-fragen="${escapeHtml(
-    JSON.stringify(s.fragenListe)
-  )}" style="--frage-staerke:${staerke.toFixed(2)}" aria-label="${escapeHtml(vorgelesen)}">?</button>`;
+  return `<button type="button" class="${klasse} offen${m.eigene ? " eigen" : ""}" data-action="${art}" data-nr="${nr}" data-fragen="${escapeHtml(
+    JSON.stringify(m.liste)
+  )}" style="--frage-staerke:${staerke.toFixed(2)}" aria-label="${escapeHtml(vorgelesen)}">${zeichen}</button>`;
 }
 
 // ---------- Der Kasten mit den Fragen im Klartext ----------
@@ -1989,7 +2037,7 @@ function zeigeFrageTip(btn) {
   if (!liste.length) return;
   const hier = btn.dataset.nr;
   frageTip = document.createElement("div");
-  frageTip.className = "bk-frage-tip";
+  frageTip.className = btn.dataset.action === "notiz" ? "bk-frage-tip notiz" : "bk-frage-tip";
   frageTip.innerHTML = liste
     .map(
       (f) => `<div class="bk-frage-tip-zeile">
@@ -2042,7 +2090,7 @@ function zeigeHilfeTip(btn) {
 }
 
 function onFrageHover(e) {
-  const zu = e.target.closest && e.target.closest('[data-action="frage"][data-fragen], [data-hilfe]');
+  const zu = e.target.closest && e.target.closest('.bk-frage[data-fragen], [data-hilfe]');
   if (zu) {
     if (zu !== frageTipKnopf) {
       if (zu.dataset.hilfe) zeigeHilfeTip(zu);
@@ -2918,13 +2966,19 @@ function panelStandText(stand) {
       : stand.gelb
       ? "Erfasst, aber noch von niemandem durchgegangen"
       : "Noch nichts erfasst";
-  if (!stand.eigeneFrage) return text;
-  // Die eigene Frage steht IMMER zuvorderst in der Liste (statusBerechnen()
-  // stellt sie den Fragen der Kinder voran) -- über `von` zu suchen würde
-  // die gleichnamige Frage eines Unterkapitels erwischen.
-  const eigene = (stand.fragenListe || [])[0];
-  const frageText = eigene && eigene.text ? `: ${eigene.text}` : " offen";
-  return `${text} · Frage von ${stand.eigeneFrage}${frageText}`;
+  // Der eigene Eintrag steht IMMER zuvorderst in der Liste (statusBerechnen()
+  // stellt ihn denen der Kinder voran) -- über `von` zu suchen würde den
+  // gleichnamigen Eintrag eines Unterkapitels erwischen.
+  const teile = [text];
+  if (stand.eigeneFrage) {
+    const eigene = (stand.fragenListe || [])[0];
+    teile.push(`Frage von ${stand.eigeneFrage}${eigene && eigene.text ? `: ${eigene.text}` : " offen"}`);
+  }
+  if (stand.eigeneNotiz) {
+    const eigene = (stand.notizenListe || [])[0];
+    teile.push(`Notiz von ${stand.eigeneNotiz}${eigene && eigene.text ? `: ${eigene.text}` : ""}`);
+  }
+  return teile.join(" · ");
 }
 
 function panelStandHtml(nr) {
@@ -3220,9 +3274,11 @@ function migriere(data) {
   if (!Array.isArray(data.eigenePositionen)) data.eigenePositionen = [];
   if (typeof data.haken !== "object" || Array.isArray(data.haken)) data.haken = {};
   if (typeof data.fragen !== "object" || Array.isArray(data.fragen)) data.fragen = {};
+  if (typeof data.notizen !== "object" || Array.isArray(data.notizen)) data.notizen = {};
   data.module.forEach((m) => delete m.zusatz);
   if (!data.haken) data.haken = {};
   if (!data.fragen) data.fragen = {};
+  if (!data.notizen) data.notizen = {};
   // Bis November 2026 stand der Durchgeh-Stand als GEMEINSAMER `status` je
   // Nummer in der Datei (offen/pendent/erledigt/verifiziert), daneben
   // `geprueft` mit den Kürzeln. Jetzt setzt jede Person ihr eigenes
@@ -3242,16 +3298,20 @@ function migriere(data) {
   // zusätzlich ihren Text. Gelesen wird beides (frageEintrag()), geschrieben
   // immer das Objekt -- so landet die Datei beim nächsten Speichern dauerhaft
   // im neuen Format, wie bei `geprueft` oben.
-  Object.keys(data.fragen).forEach((nr) => {
-    const wert = data.fragen[nr];
-    if (typeof wert === "string") {
-      if (wert) data.fragen[nr] = { von: wert, text: "" };
-      else delete data.fragen[nr];
-    } else if (wert && typeof wert === "object" && wert.von) {
-      data.fragen[nr] = { von: String(wert.von), text: String(wert.text || "") };
-    } else {
-      delete data.fragen[nr];
-    }
+  // Die Notizen (Dezember 2026) gehen denselben Weg -- sie hatten nie die
+  // alte Form, aber ein krummer Eintrag soll auch dort nicht stehen bleiben.
+  [data.fragen, data.notizen].forEach((topf) => {
+    Object.keys(topf).forEach((nr) => {
+      const wert = topf[nr];
+      if (typeof wert === "string") {
+        if (wert) topf[nr] = { von: wert, text: "" };
+        else delete topf[nr];
+      } else if (wert && typeof wert === "object" && wert.von) {
+        topf[nr] = { von: String(wert.von), text: String(wert.text || "") };
+      } else {
+        delete topf[nr];
+      }
+    });
   });
   // Der AUFBAU kam im Dezember 2026 dazu. Fehlt das Feld, ist es eine
   // bestehende Schätzung auf dem vollen Katalog -- sie bleibt genau so, wie
@@ -3308,7 +3368,7 @@ function migriereAuf2017(data) {
     eigene.forEach((p) => {
       if (passt(p.nr)) p.nr = ersetzt(p.nr);
     });
-    [data.positionen, data.haken, data.fragen].filter(Boolean).forEach((topf) => {
+    [data.positionen, data.haken, data.fragen, data.notizen].filter(Boolean).forEach((topf) => {
       Object.keys(topf).forEach((n) => {
         if (!passt(n)) return;
         topf[ersetzt(n)] = topf[n];
@@ -3917,18 +3977,18 @@ function zeigePraesenz() {
 // Haben sich NUR Häkchen und Fragen geändert? Dann sind Zeilen, Beträge und
 // Gliederung gleich geblieben, und es reicht, die Kästchen auszutauschen.
 function ohneStand(data) {
-  return JSON.stringify({ ...data, updatedAt: null, updatedBy: null, haken: null, fragen: null });
+  return JSON.stringify({ ...data, updatedAt: null, updatedBy: null, haken: null, fragen: null, notizen: null });
 }
 function nurStandGeaendert(alt, neu) {
   return ohneStand(alt) === ohneStand(neu);
 }
 
-// Eine Frage auf eine vergleichbare Zeichenkette gebracht -- Kürzel UND
-// Text, sonst bliebe eine umformulierte Frage unbemerkt. Nimmt rohe Daten
-// entgegen (auch den Serverstand), deshalb nicht über frageEintrag(), das
-// auf `offen` schaut.
-function frageKennung(data, nr) {
-  const wert = (data && data.fragen && data.fragen[nr]) || "";
+// Eine Frage oder Notiz auf eine vergleichbare Zeichenkette gebracht --
+// Kürzel UND Text, sonst bliebe ein geänderter Wortlaut unbemerkt. Nimmt
+// rohe Daten entgegen (auch den Serverstand), deshalb nicht über
+// markerEintrag(), das auf `offen` schaut.
+function markerKennung(data, feld, nr) {
+  const wert = (data && data[feld] && data[feld][nr]) || "";
   if (typeof wert === "string") return wert ? `${wert}\u0000` : "";
   return wert.von ? `${wert.von}\u0000${wert.text || ""}` : "";
 }
@@ -3942,26 +4002,36 @@ function standUnterschied(alt, neu) {
   const fragenAuf = [];
   const fragenAb = [];
   const fragenNeu = [];
+  const notizenAuf = [];
+  const notizenAb = [];
+  const notizenNeu = [];
   const schluessel = (d, feld) => Object.keys((d && d[feld]) || {});
   new Set([
     ...schluessel(alt, "haken"),
     ...schluessel(neu, "haken"),
     ...schluessel(alt, "fragen"),
-    ...schluessel(neu, "fragen")
+    ...schluessel(neu, "fragen"),
+    ...schluessel(alt, "notizen"),
+    ...schluessel(neu, "notizen")
   ]).forEach((nr) => {
     const a = ((alt.haken || {})[nr] || []).filter(Boolean);
     const b = ((neu.haken || {})[nr] || []).filter(Boolean);
-    const fa = frageKennung(alt, nr);
-    const fb = frageKennung(neu, nr);
-    if (a.join("/") === b.join("/") && fa === fb) return;
+    const fa = markerKennung(alt, "fragen", nr);
+    const fb = markerKennung(neu, "fragen", nr);
+    const na = markerKennung(alt, "notizen", nr);
+    const nb = markerKennung(neu, "notizen", nr);
+    if (a.join("/") === b.join("/") && fa === fb && na === nb) return;
     nummern.add(nr);
     if (b.length > a.length) hakenAuf.push(nr);
     else if (b.length < a.length) hakenAb.push(nr);
     if (fb && !fa) fragenAuf.push(nr);
     else if (fa && !fb) fragenAb.push(nr);
     else if (fa !== fb) fragenNeu.push(nr);
+    if (nb && !na) notizenAuf.push(nr);
+    else if (na && !nb) notizenAb.push(nr);
+    else if (na !== nb) notizenNeu.push(nr);
   });
-  return { nummern, hakenAuf, hakenAb, fragenAuf, fragenAb, fragenNeu };
+  return { nummern, hakenAuf, hakenAb, fragenAuf, fragenAb, fragenNeu, notizenAuf, notizenAb, notizenNeu };
 }
 
 // "MV hat eine Frage gestellt bei 211.5" -- bei einer einzelnen Änderung
@@ -3976,11 +4046,12 @@ function standMeldung(was, wer) {
   satz(was.hakenAb, "ein Häkchen weggenommen", "Häkchen weggenommen");
   satz(was.fragenAuf, "eine Frage gestellt", "Fragen gestellt");
   satz(was.fragenAb, "eine Frage erledigt", "Fragen erledigt");
-  // Über die Oberfläche kommt das nicht vor (eine Frage wird weggenommen
-  // und neu gestellt, nicht umgeschrieben) -- wohl aber, wenn beides
-  // zwischen zwei Takten passiert. Ohne diesen Satz stünde dann bloss
-  // "Aktualisiert".
+  // Seit dem Dialog (Dezember 2026) wird der Wortlaut im Dialog geändert
+  // statt weggenommen und neu gestellt -- das kommt also regelmässig vor.
   satz(was.fragenNeu, "eine Frage umformuliert", "Fragen umformuliert");
+  satz(was.notizenAuf, "eine Notiz geschrieben", "Notizen geschrieben");
+  satz(was.notizenAb, "eine Notiz entfernt", "Notizen entfernt");
+  satz(was.notizenNeu, "eine Notiz geändert", "Notizen geändert");
   if (!teile.length) return "";
   const text = teile.join(" · ");
   return wer ? `${wer} hat ${text}` : text.charAt(0).toUpperCase() + text.slice(1);
@@ -4001,10 +4072,14 @@ function aktualisiereStandAnzeige(frisch) {
   document.querySelectorAll('[data-action="status"]').forEach((btn) => {
     const nr = btn.dataset.nr;
     const istBlatt = btn.dataset.blatt === "1";
-    // statusHtml() liefert Kästchen UND Fragezeichen -- das alte
-    // Fragezeichen daneben muss darum zuerst weg.
-    const frage = btn.nextElementSibling;
-    if (frage && frage.dataset && frage.dataset.action === "frage") frage.remove();
+    // statusHtml() liefert Kästchen UND Fragezeichen UND Ausrufezeichen --
+    // die alten daneben müssen darum zuerst weg.
+    let daneben = btn.nextElementSibling;
+    while (daneben && daneben.dataset && MARKER_ARTEN.includes(daneben.dataset.action)) {
+      const weg = daneben;
+      daneben = daneben.nextElementSibling;
+      weg.remove();
+    }
     btn.outerHTML = statusHtml(nr, status[nr], istBlatt);
   });
 
@@ -4026,7 +4101,7 @@ function aktualisiereStandAnzeige(frisch) {
   // Kurz aufblitzen lassen: sonst ändert sich irgendwo in 2450 Zeilen
   // lautlos ein Kästchen und niemand merkt es.
   if (frisch && frisch.size) {
-    document.querySelectorAll('[data-action="status"], [data-action="frage"]').forEach((el) => {
+    document.querySelectorAll('[data-action="status"], .bk-frage').forEach((el) => {
       if (!frisch.has(el.dataset.nr)) return;
       el.classList.add("bk-frisch");
       setTimeout(() => el.classList.remove("bk-frisch"), 2200);
@@ -4225,31 +4300,70 @@ function setzeHaken(nr, istBlatt) {
   renderTabelleErhalten();
 }
 
-// Eine Frage stellen oder wegnehmen -- wegnehmen darf jede Person, auch
-// wenn die Frage von der anderen stammt: wer sie beantwortet hat, soll sie
-// schliessen können. Beim Wegnehmen geht der TEXT mit weg; wer ihn ändern
-// will, nimmt die Frage weg und stellt sie neu (eine Frage ist ein
-// Hinweis, kein Verlauf).
-function setzeFrage(nr) {
-  const ich = meinKuerzel();
-  const weg = !!frageVon(nr);
-  if (!weg && !ich) {
-    setSyncLine("Keine Frage gestellt – Anzeigename in den Einstellungen ⚙ eintragen");
+// ---------- Frage und Notiz: der Dialog ----------
+//
+// Ein Klick auf ? oder ! öffnet einen Dialog mit dem Wortlaut (Dezember
+// 2026). Vorher nahm der Klick eine bestehende Frage samt Text weg -- wer
+// nur nachlesen oder ergänzen wollte, hatte sie damit gelöscht. Jetzt gilt:
+// solange Text drinsteht, leuchtet das Zeichen; wird der Text geleert und
+// gespeichert (oder "Entfernen" gedrückt), ist der Eintrag weg. Ändern darf
+// jede Person, auch wer den Eintrag nicht geschrieben hat -- wer eine Frage
+// beantwortet hat, soll sie schliessen können. Der URHEBER bleibt dabei
+// stehen: eine Frage gehört der Person, die sie gestellt hat, auch wenn
+// die andere einen Tippfehler korrigiert.
+let markerDialog = null; // { art, nr } solange der Dialog offen ist
+
+function oeffneMarkerDialog(art, nr) {
+  const eintrag = markerEintrag(art, nr);
+  if (!eintrag && !meinKuerzel()) {
+    setSyncLine(`Keine ${MARKER[art].label} möglich – Anzeigename in den Einstellungen ⚙ eintragen`);
     return;
   }
-  // Der Text wird VOR mutate() erfragt: mutateFn läuft zweimal -- einmal
-  // lokal und einmal auf dem frisch geholten Serverstand -- und würde sonst
-  // zweimal nach derselben Frage fragen.
-  let text = "";
-  if (!weg) {
-    const eingabe = prompt(`Frage zu "${knotenLabel(nr)}":`, "");
-    if (eingabe === null) return; // abgebrochen: es bleibt beim Alten
-    text = eingabe.trim();
-  }
+  markerDialog = { art, nr };
+  verbergeFrageTip();
+  const { label } = MARKER[art];
+  document.getElementById("markerTitel").textContent = eintrag
+    ? `${label} von ${eintrag.von}`
+    : art === "notiz" ? "Notiz schreiben" : "Frage stellen";
+  document.getElementById("markerWo").textContent = knotenLabel(nr);
+  const feld = document.getElementById("markerText");
+  feld.value = eintrag ? eintrag.text : "";
+  feld.placeholder =
+    art === "notiz"
+      ? "Hinweis zu dieser Position, z.B. „Offerte liegt im Projektordner“"
+      : "Was soll die andere Person hier genauer anschauen?";
+  document.getElementById("markerHinweis").textContent = eintrag
+    ? `Leer gespeichert ist die ${label} weg. Das Zeichen leuchtet, solange Text drinsteht.`
+    : `Das Zeichen leuchtet, solange Text drinsteht; leer gespeichert ist die ${label} weg.`;
+  document.getElementById("markerLoeschen").hidden = !eintrag;
+  overlay("markerOverlay", true);
+  feld.focus();
+  feld.setSelectionRange(feld.value.length, feld.value.length);
+}
+
+function schliesseMarkerDialog() {
+  markerDialog = null;
+  overlay("markerOverlay", false);
+}
+
+function speichereMarkerDialog(leeren) {
+  if (!markerDialog) return;
+  const { art, nr } = markerDialog;
+  const text = leeren ? "" : document.getElementById("markerText").value.trim();
+  schliesseMarkerDialog();
+  setzeMarker(art, nr, text);
+}
+
+// Text leer -> Eintrag weg; sonst schreiben, Urheber bleibt der bisherige.
+function setzeMarker(art, nr, text) {
+  const feld = MARKER[art].feld;
+  const bisher = markerEintrag(art, nr);
+  const von = bisher ? bisher.von : meinKuerzel();
+  if (!von) return;
   mutate((data) => {
-    if (!data.fragen) data.fragen = {};
-    if (weg) delete data.fragen[nr];
-    else data.fragen[nr] = { von: ich, text };
+    if (!data[feld]) data[feld] = {};
+    if (!text) delete data[feld][nr];
+    else data[feld][nr] = { von, text };
     return data;
   });
   verbergeFrageTip();
@@ -4580,8 +4694,8 @@ function onBodyClick(e) {
     return;
   }
 
-  if (action === "frage") {
-    setzeFrage(nr);
+  if (MARKER_ARTEN.includes(action)) {
+    oeffneMarkerDialog(action, nr);
     return;
   }
 
@@ -4663,7 +4777,7 @@ function onBodyClick(e) {
         Object.keys(data.positionen).forEach((n) => {
           if (drunter(n)) delete data.positionen[n];
         });
-        [data.haken, data.fragen].forEach((topf) => {
+        [data.haken, data.fragen, data.notizen].forEach((topf) => {
           Object.keys(topf || {}).forEach((n) => {
             if (drunter(n)) delete topf[n];
           });
@@ -4696,7 +4810,7 @@ function loescheZeile(nr, rowId) {
       if (!data.positionen[nr].length) delete data.positionen[nr];
       if (endposition && !data.positionen[nr]) {
         data.eigenePositionen = (data.eigenePositionen || []).filter((p) => p.nr !== nr);
-        [data.haken, data.fragen].forEach((topf) => {
+        [data.haken, data.fragen, data.notizen].forEach((topf) => {
           if (topf) delete topf[nr];
         });
       }
@@ -5208,11 +5322,11 @@ function onPanelChange(e) {
 function onPanelClick(e) {
   // Klick neben das Fenster schliesst ebenfalls.
   if (e.target.id === "detailPanel") return schliessePanel();
-  // Häkchen und Fragezeichen sind dieselben Knöpfe wie im Baum.
-  const stand = e.target.closest('[data-action="status"], [data-action="frage"]');
+  // Häkchen, Fragezeichen und Ausrufezeichen sind dieselben Knöpfe wie im Baum.
+  const stand = e.target.closest('[data-action="status"], .bk-frage');
   if (stand) {
     if (stand.dataset.action === "status") setzeHaken(stand.dataset.nr, !!stand.dataset.blatt);
-    else setzeFrage(stand.dataset.nr);
+    else oeffneMarkerDialog(stand.dataset.action, stand.dataset.nr);
     return;
   }
   const btn = e.target.closest("[data-panel-action]");
@@ -5990,6 +6104,20 @@ function init() {
   document.getElementById("closeVorlagen").addEventListener("click", schliesseVorlagenWahl);
   document.getElementById("kennwertOverlay").addEventListener("click", onKennwertClick);
   document.getElementById("closeKennwert").addEventListener("click", schliesseKennwertWahl);
+  // Frage/Notiz-Dialog: Speichern, Entfernen, Schliessen (✕, Klick daneben,
+  // Esc siehe unten); ⌘/Ctrl+Enter im Textfeld speichert.
+  document.getElementById("closeMarker").addEventListener("click", schliesseMarkerDialog);
+  document.getElementById("markerSpeichern").addEventListener("click", () => speichereMarkerDialog(false));
+  document.getElementById("markerLoeschen").addEventListener("click", () => speichereMarkerDialog(true));
+  document.getElementById("markerOverlay").addEventListener("click", (e) => {
+    if (e.target.id === "markerOverlay") schliesseMarkerDialog();
+  });
+  document.getElementById("markerText").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      speichereMarkerDialog(false);
+    }
+  });
   panel.addEventListener("keydown", onPanelKeydown);
 
   // Die Fragen im Klartext: ein Kasten beim Überfahren des Fragezeichens.
@@ -6087,6 +6215,10 @@ function init() {
       e.preventDefault();
       document.getElementById("sucheInput").focus();
       document.getElementById("sucheInput").select();
+      return;
+    }
+    if (e.key === "Escape" && markerDialog) {
+      schliesseMarkerDialog();
       return;
     }
     if (e.key === "Escape" && !document.getElementById("vorlagenOverlay").classList.contains("hidden")) {

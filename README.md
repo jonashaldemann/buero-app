@@ -87,7 +87,8 @@ ausprobieren, ohne echte Bürodaten zu sehen.
   bzw. gelb bleibt, was noch offen ist — Elektro, Heizung, Sanitär, ein paar
   Ausbaupositionen, das Geländer und der Honorarsatz. Drei Positionen tragen
   ein **Fragezeichen** mit Wortlaut ("Anzahl Steckdosen mit der Bauherrschaft
-  nochmals anschauen."), damit auch das zu sehen ist.
+  nochmals anschauen.") und zwei eine **Notiz** ("Richtofferte Baumeister
+  vom 03.11. liegt im Projektordner"), damit auch das zu sehen ist.
   Auch die **Module** sind so gesetzt, wie sie gemeint sind: rund 80%
   der Kosten tragen keines, und die beiden Module ("Dachterrasse", "Ersatz
   Küche") sind separat zu entscheidende Teilbereiche. Jede Zeile mit einem
@@ -2026,25 +2027,35 @@ in die Datei; mit der Gliederung der Preisliste können das einige tausend
 sein. Das ist bewusst in Kauf genommen — die Alternative wäre, dass die
 Unterkapitel beim Klick aufs Überkapitel weiss bleiben.
 
-#### Fragen
+#### Fragen und Notizen
 
-Das runde Feld **?** neben dem Kästchen stellt der anderen Person eine Frage:
-"schau dir das bitte genauer an". Beim Klick wird nach dem **Wortlaut der
-Frage** gefragt; danach ist das Feld rot. **Wegnehmen darf sie jede und
-jeder** — auch wer sie nicht gestellt hat, sonst stapeln sich längst
-beantwortete Fragen. Mit dem Fragezeichen verschwindet auch ihr Text: eine
-Frage ist ein Hinweis, kein Verlauf. Wer sie anders formulieren will, nimmt
-sie weg und stellt sie neu.
+Neben dem Kästchen stehen zwei runde Felder: **?** stellt der anderen Person
+eine Frage ("schau dir das bitte genauer an") und wird **rot**; **!** ist
+eine Notiz zur Position, ein Hinweis für beide ("Richtofferte liegt im
+Projektordner"), und wird **blau**. Beide funktionieren gleich.
 
-**Was gefragt wurde, steht beim Überfahren mit der Maus** — Kürzel und
-Wortlaut in einem kleinen Kasten unter dem Fragezeichen. Am Fragezeichen
-einer **Gruppe** stehen alle Fragen ihres Astes untereinander, jede mit dem
-Kapitel, zu dem sie gehört: von oben sieht man, was weiter unten offen ist,
-ohne aufzuklappen. Im Bearbeitungsfenster steht die Frage zusätzlich als
-Klartext neben dem Statuskästchen ("Frage von MV: Kennwert wirkt hoch").
+**Ein Klick öffnet den Text in einem Dialog** (seit Dezember 2026): bei
+einem bestehenden Eintrag steht der Wortlaut drin und der Titel nennt, von
+wem er stammt; sonst ist das Feld leer. Speichern mit dem Knopf oder
+⌘/Ctrl+Enter, Esc schliesst ohne zu speichern. **Solange Text drinsteht,
+leuchtet das Zeichen; leer gespeichert (oder "Entfernen") ist der Eintrag
+weg.** Ändern darf jede und jeder, auch wer den Eintrag nicht geschrieben
+hat — wer eine Frage beantwortet hat, soll sie schliessen können. Der
+**Urheber bleibt** dabei stehen, auch wenn die andere Person nur einen
+Tippfehler korrigiert. Vorher nahm ein Klick eine bestehende Frage samt Text
+weg — wer nur nachlesen oder ergänzen wollte, hatte sie damit gelöscht.
 
-Fragen hängen wie die Häkchen an der **BKP-Nummer**, nicht an der einzelnen
-Zeile (`fragen: { "<BKP-Nr>": { "von": "MV", "text": "…" } }`): gefragt wird
+**Was drinsteht, steht auch beim Überfahren mit der Maus** — Kürzel und
+Wortlaut in einem kleinen Kasten unter dem Zeichen (rot beschriftet bei
+Fragen, blau bei Notizen). Am Zeichen einer **Gruppe** stehen alle Einträge
+ihres Astes untereinander, jeder mit dem Kapitel, zu dem er gehört: von oben
+sieht man, was weiter unten offen ist, ohne aufzuklappen. Im
+Bearbeitungsfenster stehen Frage und Notiz zusätzlich als Klartext neben dem
+Statuskästchen ("Frage von MV: Kennwert wirkt hoch · Notiz von AN: …").
+
+Fragen und Notizen hängen wie die Häkchen an der **BKP-Nummer**, nicht an
+der einzelnen Zeile (`fragen: { "<BKP-Nr>": { "von": "MV", "text": "…" } }`,
+`notizen` genauso): gefragt wird
 zu einer Position ("Spenglerarbeiten"), nicht zu jeder Zeile im
 Bearbeitungsfenster. Sie lassen sich auf **jeder Ebene** stellen — auch auf
 einer Gruppe, ohne dass die Positionen darunter etwas davon abbekommen.
