@@ -2317,10 +2317,13 @@ oft unter einer anderen Nummer.
 
 Gewählt wird die Vorlage **beim Anlegen**: "+ Position" (nach dem Namen)
 bzw. "+ Zeile" fragt zuerst *"Was soll dazu?"* — eine Vorlage oder ohne
-Vorlage. Danach geht
+Vorlage; oder man klickt die Position gleich im Baum an. Danach geht
 es im Bearbeitungsfenster nur noch um die Zahlen; dort steht bloss noch,
-woher die Zeile stammt, mit einem Knopf "Andere Vorlage". Ohne
-Vorlagen-Datei entsteht die Position bzw. Zeile direkt.
+woher die Zeile stammt. (Den Knopf "Andere Vorlage" gibt es seit Dezember
+2026 nicht mehr: seit die Gliederung der Preisliste im Baum steht, klickt
+man die richtige Position einfach an. Nur eine von Hand erfasste Zeile
+bietet noch "Vorlage wählen".) Ohne Vorlagen-Datei entsteht die Position
+bzw. Zeile direkt.
 
 #### Die Gliederung steht im Baum
 
@@ -2469,53 +2472,54 @@ beim nächsten Häkchen wieder weg.
 Prozent-Zeilen (Honorar) haben keinen Kennwert und deshalb weder Vorlagen
 noch Bestandteile.
 
-#### Bürovorlagen: eigene Bestandteile zu einer Position
+#### Bürovorlage: eigene Bestandteile zu einer Position
 
 Die Bestandteile aus der Preisliste sind, was sie sind: an- und abwählen,
 Preis und Menge anpassen — aber keine neuen dazu und keine weg. Wer eine
 Position **anders zusammenstellen** will (der Baukran mit Fundament, die
-Wand mit anderer Schalung), legt dafür eine **Bürovorlage** an (seit
-Dezember 2026). Sie gehört zur Preislisten-Position, ist **büroweit** und
-in **jeder Schätzung** unter dieser Position wählbar.
+Wand mit anderer Schalung), nimmt sie in die **Bürovorlage** auf (seit
+Dezember 2026): die eigene Fassung der Preisliste, **büroweit**, mit **je
+Position genau einer** Büro-Fassung — ohne Namen, denn es gibt nur eine.
 
 - Im Bearbeitungsfenster steht unter der Herkunft eine **Auswahl
-  "Preisliste | Bürovorlage: …"**. Im Preislisten-Stand daneben **"+ Als
-  Bürovorlage speichern"**: nimmt die Bestandteile der Zeile, so wie sie
-  gerade dastehen, fragt nach einem Namen und legt sie in der Bibliothek
-  ab. Die Zeile hängt danach an der Bürovorlage.
+  "Preisliste | Bürovorlage"**. Gibt es zu dieser Position noch keine
+  Büro-Fassung, steht daneben **"In die Bürovorlage aufnehmen"**: nimmt die
+  Bestandteile der Zeile, so wie sie gerade dastehen. Die Zeile hängt
+  danach an der Bürovorlage.
 - **Umschalten ersetzt** die Bestandteile — Preisliste oder Bürovorlage,
   nie beides gemischt (sonst vergleicht man Äpfel mit Birnen). Das
   Ausmass bleibt, der Kennwert rechnet neu. Beschrieb und Platz im Baum
   bleiben die der Position.
-- In einer **Bürovorlage sind die Bestandteile bearbeitbar**: Text und
+- In der **Büro-Fassung sind die Bestandteile bearbeitbar**: Text und
   Einheiten als Felder, **×** entfernt einen, **"+ Bestandteil"** ergänzt
   einen. Das ändert zunächst nur diese Zeile; **"Bürovorlage speichern"**
-  schreibt die Bestandteile in die Bibliothek zurück, für alle
-  Schätzungen. Dazu **Umbenennen** und **Löschen**.
-- In der Auswahl **"Was soll dazu?"** stehen Bürovorlagen eingerückt
-  **unter ihrem Original** mit der Marke "Bürovorlage" und ihrem Kennwert;
-  das Suchfeld findet sie auch über ihren Namen. Eine neue Zeile lässt sich
-  so direkt mit der Bürovorlage anlegen.
+  schreibt die Bestandteile zurück, für alle Schätzungen. **"Aus der
+  Bürovorlage entfernen"** nimmt die Büro-Fassung dieser Position wieder
+  heraus.
+- In der Auswahl **"Was soll dazu?"** steht die Büro-Fassung eingerückt
+  **unter ihrem Original** mit der Marke "Bürovorlage" und ihrem Kennwert.
+  Eine neue Zeile lässt sich so direkt mit der Bürovorlage anlegen.
 - Eine Schätzung hält immer eine **Kopie**: eine später geänderte oder
-  gelöschte Bürovorlage ändert keine bestehende Zeile. Nach dem Löschen
+  entfernte Büro-Fassung ändert keine bestehende Zeile. Nach dem Entfernen
   steht in der Auswahl "Bürovorlage (nicht mehr vorhanden)", die Zeile
-  behält ihre Bestandteile, und zurück zur Preisliste geht weiterhin.
+  behält ihre Bestandteile, lässt sich erneut aufnehmen, und zurück zur
+  Preisliste geht weiterhin.
 
-Gespeichert sind sie in `_buerovorlagen.json` neben den Schätzungen:
+Gespeichert ist die Bürovorlage in `_buerovorlagen.json` neben den
+Schätzungen:
 
 ```json
-{ "varianten": [ { "id": "…", "pfad": "Baustelleneinrichtung › Krane › Baukran",
-                   "name": "Baukran – Büro", "einheit": "Mt",
-                   "optionen": [ { "aktiv": true, "text": "Fundament Kran", "preis": 650,
-                                   "preisEinheit": "CHF", "menge": 1, "mengeEinheit": "" } ],
-                   "von": "AN", "geaendert": "2026-12-18T…" } ] }
+{ "positionen": [ { "pfad": "Baustelleneinrichtung › Krane › Baukran", "einheit": "Mt",
+                    "optionen": [ { "aktiv": true, "text": "Fundament Kran", "preis": 650,
+                                    "preisEinheit": "CHF", "menge": 1, "mengeEinheit": "" } ],
+                    "von": "AN", "geaendert": "2026-12-18T…" } ] }
 ```
 
 `pfad` ist der Pfad der Preislisten-Position; in der Zeile einer Schätzung
-steht dann `vorlage: { "quelle": "buero", "pfad": "…", "variante": "<id>" }`.
-Beim Speichern wird die Datei frisch gelesen, die eine Bürovorlage
-eingesetzt und zurückgeschrieben — so überschreibt niemand, was die andere
-Person eben angelegt hat. Wie die Preisliste erscheinen Bürovorlagen nur
+steht dann `vorlage: { "quelle": "buero", "pfad": "…" }`. Beim Speichern
+wird die Datei frisch gelesen, die eine Position eingesetzt und
+zurückgeschrieben — so überschreibt niemand, was die andere Person eben
+aufgenommen hat. Wie die Preisliste erscheint die Bürovorlage nur
 angemeldet und nicht im groben Aufbau.
 
 **Datenformat** (alles freiwillig, alte Dateien funktionieren unverändert):

@@ -340,9 +340,35 @@ in die Root-Datei.
 - **Die Vorlage wird beim ANLEGEN gewählt, nicht im Bearbeitungsfenster**
   (`oeffneVorlagenWahl()`, `#vorlagenOverlay`): "+ Zeile" fragt zuerst "Was
   soll dazu?" -- Vorlage oder leere Zeile --, danach geht es im Fenster nur
-  noch um die Zahlen. Dort steht bloss noch die Herkunft und ein Knopf
-  "Andere Vorlage". Grund: beides zusammen war zu dicht, und die Auswahl
-  gehört zur Frage "was erfasse ich hier", nicht zu "wie viel davon".
+  noch um die Zahlen. Dort steht bloss noch die Herkunft. Grund: beides
+  zusammen war zu dicht, und die Auswahl gehört zur Frage "was erfasse ich
+  hier", nicht zu "wie viel davon". Den Knopf "Andere Vorlage" gibt es
+  seit Dezember 2026 NICHT mehr (ausdrücklich so gewünscht): seit die
+  Gliederung der Preisliste im Baum steht, klickt man die richtige
+  Position an. Nur eine Zeile OHNE Vorlage bietet "Vorlage wählen"
+  (`vorlage-wechseln`), über denselben Dialog.
+- **Bürovorlage `baukosten/`** (`_buerovorlagen.json`, `buerovorlageFuer()`,
+  `schreibeZeileInBuerovorlage()`, `buerovorlagenZeileHtml()`, Dezember
+  2026): die EIGENE Fassung der Preisliste -- je Preislisten-Position
+  (`pfad`) HÖCHSTENS EINE Zusammenstellung der Bestandteile, OHNE Namen.
+  Mehrere benannte Varianten je Position waren kurz gebaut und wurden auf
+  Wunsch wieder auf eine reduziert ("Bürovorlage" ist das Ganze, nicht der
+  einzelne Eintrag). In der Zeile `vorlage: { quelle: "buero", pfad }`;
+  `ausVorlage()` bleibt wahr (Löschschutz). Umschalten über die Auswahl
+  im Fenster geht durch `uebernimmVorlage(pfad, { buero })` und ERSETZT
+  die Bestandteile -- nie gemischt (Äpfel und Birnen, ausdrücklich so
+  gewünscht); Ausmass, Beschrieb und Platz im Baum bleiben. NUR im
+  Büro-Stand sind Bestandteile bearbeitbar (`optionenBlockHtml()` mit
+  Klasse `buero`: Text- und Einheitenfelder, `data-opt-weg`, "+ Bestandteil"
+  -> `ergaenzeOption()`/`entferneOption()`); die der Preisliste bleiben
+  an-/abwählbar mit Preis und Menge. Schreiben geht IMMER über
+  `schreibeBuerovorlagen()`: Datei frisch lesen, die eine Position
+  einsetzen, `putFile()` -- sonst überschreibt man die Position, die die
+  andere Person eben aufgenommen hat. Die Schätzung hält eine KOPIE; eine
+  entfernte Büro-Fassung lässt die Zeile verwaist zurück ("nicht mehr
+  vorhanden" in der Auswahl, erneut aufnehmen möglich). Geladen wird die
+  Datei mit der Preisliste (`ladePreislisteBeiBedarf()`), im Demomodus und
+  im groben Aufbau gar nicht.
   Geladen wird der Export deshalb beim Öffnen der AUSWAHL, nicht beim
   Öffnen des Fensters -- wer nur eine Zahl tippt, zieht keine 6 MB.
 - **Ohne Vorlagen-Datei bleibt "+ Zeile" wie früher**: die Auswahl geht
@@ -465,7 +491,7 @@ in die Root-Datei.
   (`ladePreislisteBeiBedarf()` ruft `ladeBuerovorlagen()`); 404 heisst
   "noch keine" und ist still. Namen werden per `prompt()` erfragt (wie
   Titel von Kapiteln), der Urheber ist `meinKuerzel()`.
-- **Ohne Ausmass zählt eine Zeile mit PREISPOSITIONEN nichts**
+- **Ohne Ausmass zählt eine Zeile mit BESTANDTEILEN nichts**
   (`ausmassFehlt()`): deren Kennwert ist ein Einheitspreis, ohne Ausmass ist
   nicht gesagt, wie viel davon gebaut wird -- sonst legte schon das
   Anklicken einer Position in der Preisliste Geld in die Schätzung, bloss
