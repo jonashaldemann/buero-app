@@ -427,12 +427,44 @@ in die Root-Datei.
   Knotens. Erst ab der ZWEITEN Erfassung ("Innenwände EG" / "OG") kommt die
   Kapitelzeile zurück, dann gibt es dort wirklich eine Liste. In der
   Kapitelansicht gilt dasselbe: hineingehen lohnt sich erst ab zwei Zeilen.
-- **"Optionen" heissen in der Oberfläche PREISPOSITIONEN**: um eine
-  18-cm-Betonwand zu erstellen, braucht es Beton, Betonstahl, Schalung,
-  Abschalung -- das sind keine Optionen, sondern die Posten, aus denen sich
-  der Preis zusammensetzt. Der Schlüssel in den Dateien bleibt `optionen`
-  (wie `verifiziert`/"Vieraugenprinzip"), sonst müsste jede bestehende
-  Schätzung umgeschrieben werden.
+- **"Optionen" heissen in der Oberfläche BESTANDTEILE** (bis Dezember 2026
+  "Preispositionen"): um eine 18-cm-Betonwand zu erstellen, braucht es
+  Beton, Betonstahl, Schalung, Abschalung -- das sind keine Optionen,
+  sondern die Posten, aus denen sich der Preis zusammensetzt. Umbenannt,
+  weil "Position" schon die Zeile im Baum ist und die zwei Ebenen nicht
+  denselben Namen tragen sollen (ausdrücklich so gewünscht). Der Schlüssel
+  in den Dateien bleibt `optionen` (wie `verifiziert`/"Vieraugenprinzip"),
+  sonst müsste jede bestehende Schätzung umgeschrieben werden -- und im
+  Code heissen die Funktionen weiterhin `optionen…`.
+- **Bürovorlagen `baukosten/`** (`_buerovorlagen.json` neben den
+  Schätzungen, `{ varianten: [{ id, pfad, name, einheit, optionen, von,
+  geaendert }] }`, Dezember 2026): eigene Zusammenstellungen von
+  Bestandteilen zu einer Preislisten-Position, büroweit und in jeder
+  Schätzung wählbar. `pfad` ist der Pfadtext der Position -- daran hängt
+  die Bürovorlage, so taucht sie überall auf, wo die Position angeboten
+  wird (Auswahl "Was soll dazu?" unter dem Original mit Marke
+  `.bk-vorlage-buero`, Suche auch nach ihrem Namen; im Fenster die Auswahl
+  `[data-buero-wahl]` "Preisliste | Bürovorlage: …"). In der Zeile steht
+  `vorlage: { quelle: "buero", pfad, variante: <id> }`; `ausVorlage()`
+  bleibt wahr (Löschschutz, Platz im Baum, Beschrieb wie beim Original).
+  WECHSELN ERSETZT die Bestandteile (`uebernimmVorlage(pfad, { variante })`),
+  nie mischen -- sonst vergleicht man Äpfel mit Birnen (so gewünscht); das
+  Ausmass bleibt. Die Schätzung hält wie bei der Preisliste eine KOPIE:
+  eine später geänderte Bürovorlage ändert keine bestehende Zeile, dafür
+  gibt es "Bürovorlage speichern" (schreibt die Bestandteile der Zeile
+  zurück und setzt `vorlagePreis` = `preis`). NUR im Bürovorlagen-Stand
+  sind Bestandteile bearbeitbar (`.bk-opt-liste.buero`: Text und Einheiten
+  als Felder, × und "+ Bestandteil", `ergaenzeOption()`/`entferneOption()`
+  prüfen `istBuerovorlage()`); die der Preisliste sind, was sie sind.
+  Schreiben geht IMMER über `schreibeBuerovorlagen()`: Datei frisch lesen,
+  eine Änderung einsetzen, `putFile()` (mit Längenprüfung) -- sonst
+  überschriebe man die Bürovorlage, die die andere Person eben angelegt
+  hat. Löschen lässt Zeilen, die sie benutzen, mit ihrer Kopie stehen; die
+  Auswahl sagt dort "nicht mehr vorhanden", die Knöpfe sind aus, zurück
+  zur Preisliste geht weiter. Geladen wird sie mit der Preisliste
+  (`ladePreislisteBeiBedarf()` ruft `ladeBuerovorlagen()`); 404 heisst
+  "noch keine" und ist still. Namen werden per `prompt()` erfragt (wie
+  Titel von Kapiteln), der Urheber ist `meinKuerzel()`.
 - **Ohne Ausmass zählt eine Zeile mit PREISPOSITIONEN nichts**
   (`ausmassFehlt()`): deren Kennwert ist ein Einheitspreis, ohne Ausmass ist
   nicht gesagt, wie viel davon gebaut wird -- sonst legte schon das

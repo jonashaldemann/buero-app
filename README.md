@@ -2088,7 +2088,7 @@ auch **kein rotes Segment** — es würde dieselbe Position zweimal zählen.
   ein leeres Ausmass als 1 — eine Pauschale/Budgetposition braucht also nur
   den Kennwert und z.B. die Einheit "Pausch." (in der Excel stand dafür
   immer ein Pseudo-Ausmass "1 Pl").
-- **Eine Zeile mit Preispositionen braucht dagegen ein Ausmass.** Deren
+- **Eine Zeile mit Bestandteilen braucht dagegen ein Ausmass.** Deren
   Kennwert ist ein Einheitspreis (CHF pro m², m³, Stk): ohne Ausmass ist
   noch gar nicht gesagt, wie viel davon gebaut wird. Solange das Feld leer
   ist, steht in der Kostenspalte **"–"**, die Zeile ist **ausgegraut** und
@@ -2135,7 +2135,7 @@ Gerundet wird derselbe Betrag, der in der Kostenspalte steht — also
 sind auch jede Gruppensumme, die Modulsummen, das Gesamttotal, die
 Bandbreiten-Kachel und der Ausdruck Vielfache von 100, und das Total ist
 exakt die Summe der angezeigten Zeilen. Ungerundet bleibt alles darunter:
-die Kennwerte selbst, die Preispositionen und die Bemessungsgrundlage der
+die Kennwerte selbst, die Bestandteile und die Bemessungsgrundlage der
 Prozent-Zeilen.
 
 Eine Position unter 50 Franken wird damit zu 0 und zeigt eine leere
@@ -2200,7 +2200,7 @@ rechnen beim Öffnen auf dieser Grundlage weiter (`migriere()`).
     samt genau einer Zeile mit demselben Beschrieb (`legeEndpositionAn()`).
     Wer abbricht, hinterlässt nichts. Mit Vorlage bleibt die Position, wo
     sie angelegt wurde, und behält ihren Namen; die Vorlage bringt Einheit
-    und Preispositionen.
+    und Bestandteile.
   - Eine eigene Endposition verhält sich wie eine Preislisten-Position: Sie
     steht neben "Planung (Grundarbeiten)" und Co., trägt Häkchen und Frage,
     und ein Klick öffnet direkt das Bearbeitungsfenster statt das Kapitel.
@@ -2250,7 +2250,7 @@ rechnen beim Öffnen auf dieser Grundlage weiter (`migriere()`).
     MwSt-Satz in den Kopfdaten entfällt er, dort stünde zweimal dasselbe.
   - **Zeilen aus der Preisliste lassen sich nicht löschen**: statt "Zeile
     löschen" steht unten **"Vorlage lösen"**. Das nimmt nur die Herkunft
-    weg — Beschrieb, Einheit und Preispositionen bleiben stehen —, danach
+    weg — Beschrieb, Einheit und Bestandteile bleiben stehen —, danach
     ist es eine von Hand erfasste Zeile und lässt sich wie jede andere
     löschen (auch über das "×" in der Tabelle, das bei Vorlagen-Zeilen
     fehlt). So bleibt eine versehentlich angeklickte Position aus der
@@ -2343,7 +2343,7 @@ wie der nummerierte Teil darüber, nur ohne Nummern:
 ```
 
 Ein Klick auf die unterste Stufe ("Wandstärke 18 cm") öffnet das
-Bearbeitungsfenster mit **Einheit und Preispositionen** — bei Wandstärke
+Bearbeitungsfenster mit **Einheit und Bestandteilen** — bei Wandstärke
 18 cm sind das m², Einheitspreis 154.74 aus fünf Bestandteilen (Beton
 240/m³ × 0.18, Betonstahl 153/m³ × 0.18, Schalung, Abschalung,
 Nebenarbeiten) und drei zuschaltbaren Zuschlägen. Eingetragen wird dort nur
@@ -2427,28 +2427,31 @@ mit **"ohne Preis"** statt einer Zahl; übernimmt man eine, kommen Beschrieb
 und Einheit mit, der **Kennwert bleibt stehen** (ihn auf 0 zu setzen wäre
 das Gegenteil von hilfreich).
 
-#### Preispositionen
+#### Bestandteile
 
 Um eine 18-cm-Betonwand zu erstellen, braucht es Beton, Betonstahl,
-Schalung, Abschalung — das sind die **Preispositionen**, aus denen sich der
+Schalung, Abschalung — das sind die **Bestandteile**, aus denen sich der
 Kennwert zusammensetzt: die **Summe aus Preis × Menge** über alles, was
-**angehakt** ist.
+**angehakt** ist. (Bis Dezember 2026 hiessen sie "Preispositionen"; der
+Name wurde geändert, weil die Zeile im Baum schon die *Position* ist und
+die beiden Ebenen nicht gleich heissen sollen — beim Baukran ist die
+Position der Kran, seine Bestandteile sind Aufstellen und Monatsmiete.)
 
-Sie stehen alle in **einer Liste**, eine Zeile je Position. Eine
-Überschrift darüber gibt es nicht — die Kopfzeile "Position · Preis ·
+Sie stehen alle in **einer Liste**, eine Zeile je Bestandteil. Eine
+Überschrift darüber gibt es nicht — die Kopfzeile "Bestandteil · Preis ·
 Menge · Betrag" sagt schon, was dort steht:
 
-| Häkchen | Position | Preis | × | Menge | Betrag |
+| Häkchen | Bestandteil | Preis | × | Menge | Betrag |
 | --- | --- | --- | --- | --- | --- |
 | ☑ | Beton für Wände | 230 CHF/m3 | × | 0.18 m3/m2 | 41.40 |
 | ☐ | Zuschlag Sichtbeton | 35 CHF/m2 | × | 1 m2/m2 | 35.00 |
 
-Das Häkchen entscheidet, ob eine Position zählt; abgehakte Zeilen bleiben
+Das Häkchen entscheidet, ob ein Bestandteil zählt; abgehakte Zeilen bleiben
 abgeblendet stehen, samt ihrem Betrag — man sieht also, was eine Zuschaltung
 kosten würde. Unten steht der Kennwert als Summe. Übernommen wird aus der
 Preisliste, was dort angehakt ist.
 
-**Preis und Menge** sind je Position änderbar (auch als Rechnung, wie Ausmass
+**Preis und Menge** sind je Bestandteil änderbar (auch als Rechnung, wie Ausmass
 und Kennwert). Weicht ein Preis vom Vorlagepreis ab, steht dieser klein
 darunter — man sieht also, dass hier für diese Schätzung etwas anderes gilt.
 
@@ -2456,15 +2459,64 @@ darunter — man sieht also, dass hier für diese Schätzung etwas anderes gilt.
 schreibgeschützt. Gleich daneben — **in derselben Zeile wie Ausmass,
 Einheit und Kennwert** — steht "Von Hand überschreiben": damit wird es
 schreibbar und gelb markiert, die automatische Berechnung ist dann aus, bis
-man sie mit "Aus Preispositionen (…)" wieder einschaltet. (Früher standen
-dort zusätzlich die Marken "rechnet aus den Preispositionen" bzw. "von Hand
+man sie mit "Aus Bestandteilen (…)" wieder einschaltet. (Früher standen
+dort zusätzlich die Marken "rechnet aus den Bestandteilen" bzw. "von Hand
 gesetzt" auf einer eigenen Zeile; sie sagten nichts, was das Feld nicht
 schon zeigt.) Dasselbe passiert, wenn man den Kennwert einer
 solchen Zeile direkt in der **Tabelle** überschreibt — sonst wäre der Wert
 beim nächsten Häkchen wieder weg.
 
 Prozent-Zeilen (Honorar) haben keinen Kennwert und deshalb weder Vorlagen
-noch Preispositionen.
+noch Bestandteile.
+
+#### Bürovorlagen: eigene Bestandteile zu einer Position
+
+Die Bestandteile aus der Preisliste sind, was sie sind: an- und abwählen,
+Preis und Menge anpassen — aber keine neuen dazu und keine weg. Wer eine
+Position **anders zusammenstellen** will (der Baukran mit Fundament, die
+Wand mit anderer Schalung), legt dafür eine **Bürovorlage** an (seit
+Dezember 2026). Sie gehört zur Preislisten-Position, ist **büroweit** und
+in **jeder Schätzung** unter dieser Position wählbar.
+
+- Im Bearbeitungsfenster steht unter der Herkunft eine **Auswahl
+  "Preisliste | Bürovorlage: …"**. Im Preislisten-Stand daneben **"+ Als
+  Bürovorlage speichern"**: nimmt die Bestandteile der Zeile, so wie sie
+  gerade dastehen, fragt nach einem Namen und legt sie in der Bibliothek
+  ab. Die Zeile hängt danach an der Bürovorlage.
+- **Umschalten ersetzt** die Bestandteile — Preisliste oder Bürovorlage,
+  nie beides gemischt (sonst vergleicht man Äpfel mit Birnen). Das
+  Ausmass bleibt, der Kennwert rechnet neu. Beschrieb und Platz im Baum
+  bleiben die der Position.
+- In einer **Bürovorlage sind die Bestandteile bearbeitbar**: Text und
+  Einheiten als Felder, **×** entfernt einen, **"+ Bestandteil"** ergänzt
+  einen. Das ändert zunächst nur diese Zeile; **"Bürovorlage speichern"**
+  schreibt die Bestandteile in die Bibliothek zurück, für alle
+  Schätzungen. Dazu **Umbenennen** und **Löschen**.
+- In der Auswahl **"Was soll dazu?"** stehen Bürovorlagen eingerückt
+  **unter ihrem Original** mit der Marke "Bürovorlage" und ihrem Kennwert;
+  das Suchfeld findet sie auch über ihren Namen. Eine neue Zeile lässt sich
+  so direkt mit der Bürovorlage anlegen.
+- Eine Schätzung hält immer eine **Kopie**: eine später geänderte oder
+  gelöschte Bürovorlage ändert keine bestehende Zeile. Nach dem Löschen
+  steht in der Auswahl "Bürovorlage (nicht mehr vorhanden)", die Zeile
+  behält ihre Bestandteile, und zurück zur Preisliste geht weiterhin.
+
+Gespeichert sind sie in `_buerovorlagen.json` neben den Schätzungen:
+
+```json
+{ "varianten": [ { "id": "…", "pfad": "Baustelleneinrichtung › Krane › Baukran",
+                   "name": "Baukran – Büro", "einheit": "Mt",
+                   "optionen": [ { "aktiv": true, "text": "Fundament Kran", "preis": 650,
+                                   "preisEinheit": "CHF", "menge": 1, "mengeEinheit": "" } ],
+                   "von": "AN", "geaendert": "2026-12-18T…" } ] }
+```
+
+`pfad` ist der Pfad der Preislisten-Position; in der Zeile einer Schätzung
+steht dann `vorlage: { "quelle": "buero", "pfad": "…", "variante": "<id>" }`.
+Beim Speichern wird die Datei frisch gelesen, die eine Bürovorlage
+eingesetzt und zurückgeschrieben — so überschreibt niemand, was die andere
+Person eben angelegt hat. Wie die Preisliste erscheinen Bürovorlagen nur
+angemeldet und nicht im groben Aufbau.
 
 **Datenformat** (alles freiwillig, alte Dateien funktionieren unverändert):
 

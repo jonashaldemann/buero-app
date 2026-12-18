@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=88">
+<link rel="stylesheet" href="../css/style.css?v=89">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -663,7 +663,7 @@
   }
   .bk-panel > .bk-panel-box {
     background: var(--surface); border-radius: 16px; padding: 18px;
-    /* Breiter als die übrigen Dialoge: eine Preispositionszeile trägt
+    /* Breiter als die übrigen Dialoge: eine Bestandteil-Zeile trägt
        Häkchen, Text, Preis, Menge und Betrag nebeneinander, und bei 620px
        brach der Text um. */
     width: 100%; max-width: 860px; max-height: 88vh; overflow-y: auto;
@@ -776,6 +776,13 @@
   }
   .bk-vorlage-liste button:hover, .bk-vorlage-liste button:focus-visible { background: var(--surface-2); outline: none; }
   .bk-vorlage-titel { flex: 1; font-size: 12.5px; line-height: 1.35; }
+  /* Bürovorlagen stehen eingerückt unter ihrem Original, mit Marke. */
+  .bk-vorlage-liste li.bk-vorlage-buero-zeile button { padding-left: 26px; }
+  .bk-vorlage-buero {
+    flex: none; font-size: 10px; letter-spacing: 0.3px; text-transform: uppercase;
+    color: #3F5D73; background: rgba(79,112,137,0.16);
+    border-radius: 99px; padding: 1px 6px; white-space: nowrap;
+  }
   .bk-vorlage-preis {
     flex: none; font-size: 12.5px; font-variant-numeric: tabular-nums;
     color: var(--text-muted); white-space: nowrap;
@@ -788,15 +795,18 @@
   tr.bk-sub-knoten > td { border-top: 1px solid var(--border); }
   tr.bk-sub-knoten .bk-col-nr { vertical-align: middle; }
 
-  /* ---------- Preispositionen ----------
+  /* ---------- Bestandteile (in den Dateien `optionen`) ----------
 
      EINE Liste mit ausgerichteten Spalten statt drei Gruppen: Häkchen,
-     Position, Preis, Menge, Betrag. Die Arten (Variante/Bestandteil/
+     Bestandteil, Preis, Menge, Betrag. Die Arten (Variante/Bestandteil/
      Zuschlag) gab es nur als Darstellung -- über ein Dutzend Zeilen war
-     das unübersichtlicher als eine Spalte zum An- und Abwählen. */
+     das unübersichtlicher als eine Spalte zum An- und Abwählen.
+     Hiess in der Oberfläche bis Dezember 2026 "Preispositionen"; seither
+     "Bestandteile", damit die Zeile im Baum (Position) und das, woraus
+     sich ihr Kennwert zusammensetzt, nicht denselben Namen tragen. */
 
   .bk-opt-liste {
-    /* Der Abstand oben kam früher von der Beschriftung "Preispositionen";
+    /* Der Abstand oben kam früher von der Beschriftung über der Liste;
        die ist weg (siehe optionenBlockHtml()). */
     list-style: none; margin: 14px 0 0; padding: 0;
     border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
@@ -835,6 +845,29 @@
     font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap;
     min-width: 58px;
   }
+  /* Bürovorlage: die Bestandteile sind die eigenen -- Text und Einheiten
+     bearbeitbar, × zum Entfernen (eine Spalte mehr), "+ Bestandteil" unten. */
+  .bk-opt-liste.buero > li { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto; }
+  .bk-panel .bk-opt-liste input.bk-opt-textfeld { width: 100%; padding: 4px 6px; font-size: 12.5px; }
+  .bk-panel .bk-opt-liste input.bk-opt-einheit-feld {
+    width: 52px; flex: none; padding: 4px 4px; font-size: 10.5px; color: var(--text-muted);
+  }
+  .bk-opt-weg {
+    background: none; border: none; color: var(--text-muted);
+    font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px;
+  }
+  .bk-opt-weg:hover { color: #B5654C; }
+  .bk-opt-liste > li.bk-opt-neu { display: block; padding: 6px 10px; }
+
+  /* Die Zeile unter der Herkunft: Auswahl "Preisliste | Bürovorlage: …"
+     und die Knöpfe dazu (siehe buerovorlagenZeileHtml()). */
+  .bk-buero-zeile { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
+  .bk-panel .bk-buero-zeile select.bk-buero-wahl {
+    width: auto; flex: 1 1 200px; min-width: 160px; padding: 5px 8px; font-size: 12.5px;
+  }
+  .bk-buero-status { flex-basis: 100%; font-size: 11px; color: var(--text-muted); min-height: 0; }
+  .bk-buero-status:empty { display: none; }
+  .bk-buero-status.fehler { color: #B5654C; }
 
   /* ---------- Dialoge ---------- */
 
@@ -1367,6 +1400,21 @@
       was in ihrem Ast offen ist: je mehr, desto kräftiger die Farbe.
     </p>
     <p class="hint">
+      <strong>Bestandteile und Bürovorlagen:</strong> im Bearbeitungsfenster
+      steht, woraus sich der Kennwert einer Zeile zusammensetzt — die
+      <em>Bestandteile</em> aus der Preisliste (beim Baukran etwa Aufstellen
+      und Monatsmiete), zum An- und Abwählen, Preis und Menge anpassbar. Wer
+      die Position anders zusammenstellen will, speichert die Bestandteile
+      der Zeile mit "+ Als Bürovorlage speichern" als <em>Bürovorlage</em>:
+      büroweit, in jeder Schätzung unter derselben Position wählbar. Die
+      Auswahl "Preisliste | Bürovorlage: …" wechselt hin und her und
+      <strong>ersetzt</strong> dabei die Bestandteile — nie gemischt. In
+      einer Bürovorlage lassen sich Bestandteile umbenennen, ergänzen (+) und
+      entfernen (×); "Bürovorlage speichern" schreibt sie in die Bibliothek
+      zurück. Eine Schätzung hält immer eine Kopie: eine später geänderte
+      Bürovorlage verändert keine bestehende Zeile.
+    </p>
+    <p class="hint">
       <strong>Kapitel</strong> (Umschalter oben rechts) geht die Schätzung
       durch wie ein Steuerformular: man sieht immer nur eine Ebene und klickt
       sich hinein. Links steht der Pfad als Knöpfe mit der Summe je Stufe,
@@ -1493,8 +1541,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=88"></script>
-<script src="bkp.js?v=88"></script>
-<script src="app.js?v=88"></script>
+<script src="../shared/common.js?v=89"></script>
+<script src="bkp.js?v=89"></script>
+<script src="app.js?v=89"></script>
 </body>
 </html>

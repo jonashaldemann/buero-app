@@ -162,6 +162,7 @@ function ladePreislisteBeiBedarf() {
   // dort gibt es weder die Gliederung noch Vorlagen, die 6 MB wären
   // vollständig umsonst geladen.
   if (istDemo() || !isConfigured() || !navigator.onLine || istGrob()) return;
+  ladeBuerovorlagen(); // klein, läuft nebenher
   if (preislistePromise) return;
   preislisteFehler = "";
   preislistePromise = (async () => {
@@ -288,6 +289,110 @@ function ladeKennwerte() {
 // Die Kennwerte EINER Hauptgruppe, in der Reihenfolge der Datei.
 function kennwerteFuer(nr) {
   return (kennwerteListe || []).filter((k) => String(k.gruppe || "") === String(nr));
+}
+
+// ---------- Bürovorlagen: eigene Bestandteile zu einer Preislisten-Position ----------
+//
+// Die Preisliste sagt, woraus sich eine Position zusammensetzt (Baukran =
+// Aufstellen + Monatsmiete). Das Büro will dazu EIGENE Zusammenstellungen
+// führen ("Baukran – Büro"), büroweit und in jeder Schätzung wählbar, zum
+// Hin- und Herwechseln (Dezember 2026). Sie liegen in "_buerovorlagen.json"
+// neben den Schätzungen:
+//   { varianten: [ { id, pfad, name, einheit,
+//                    optionen: [ { aktiv, text, preis, preisEinheit, menge, mengeEinheit } ],
+//                    von, geaendert } ] }
+// `pfad` ist der Pfadtext der Preislisten-Position, an der die Bürovorlage
+// hängt -- so taucht sie überall auf, wo diese Position angeboten wird.
+// Beim Wechseln werden die Bestandteile ERSETZT, nie gemischt (ausdrücklich
+// so gewünscht: sonst vergleicht man Äpfel mit Birnen). Die Schätzung hält
+// wie bei der Preisliste eine KOPIE: eine später geänderte Bürovorlage
+// verändert keine bestehende Zeile. In der Zeile steht
+// `vorlage: { quelle: "buero", pfad, variante: <id> }`.
+const BUEROVORLAGEN_FILENAME = "_buerovorlagen.json";
+let buerovorlagen = null; // Liste, null = noch nicht geladen
+let buerovorlagenPromise = null;
+let buerovorlagenFehler = "";
+
+function buerovorlagenMoeglich() {
+  return !istDemo() && isConfigured() && !istGrob();
+}
+
+// Was von einem Bestandteil in die Bibliothek geht -- ohne `vorlagePreis`,
+// der gehört zur Zeile einer Schätzung, nicht zur Vorlage.
+function bestandteileFuerBibliothek(optionen) {
+  return (Array.isArray(optionen) ? optionen : []).map((o) => ({
+    aktiv: !!o.aktiv,
+    text: String(o.text || ""),
+    preis: o.preis === undefined || o.preis === null ? "" : o.preis,
+    preisEinheit: String(o.preisEinheit || ""),
+    menge: o.menge === undefined || o.menge === null ? "" : o.menge,
+    mengeEinheit: String(o.mengeEinheit || "")
+  }));
+}
+
+function heileBuerovorlage(v) {
+  return {
+    id: String(v.id),
+    pfad: String(v.pfad),
+    name: String(v.name || "").trim() || "Bürovorlage",
+    einheit: String(v.einheit || ""),
+    optionen: bestandteileFuerBibliothek(v.optionen),
+    von: String(v.von || ""),
+    geaendert: String(v.geaendert || "")
+  };
+}
+
+function setzeBuerovorlagen(daten) {
+  const liste = daten && Array.isArray(daten.varianten) ? daten.varianten : [];
+  buerovorlagen = liste.filter((v) => v && typeof v === "object" && v.id && v.pfad).map(heileBuerovorlage);
+}
+
+function ladeBuerovorlagen() {
+  if (!buerovorlagenMoeglich() || !navigator.onLine) return Promise.resolve();
+  if (buerovorlagen) return Promise.resolve();
+  if (!buerovorlagenPromise) {
+    buerovorlagenPromise = (async () => {
+      try {
+        const daten = await fetchFile(BUEROVORLAGEN_FILENAME); // 404 -> null: noch keine, gültig
+        setzeBuerovorlagen(daten);
+        buerovorlagenFehler = "";
+      } catch (e) {
+        buerovorlagenFehler = (e && e.message) || "unbekannter Fehler";
+        buerovorlagenPromise = null; // beim nächsten Mal nochmals versuchen
+      }
+      // Ist das Fenster oder die Auswahl schon offen, ziehen nur die
+      // betroffenen Blöcke nach -- nicht das ganze Fenster (Fokus!).
+      aktualisierePanelVorlage();
+      zeichneVorlageListe();
+    })();
+  }
+  return buerovorlagenPromise;
+}
+
+function buerovorlagenFuer(pfad) {
+  return (buerovorlagen || [])
+    .filter((v) => v.pfad === pfad)
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+function buerovorlageNachId(id) {
+  return (id && (buerovorlagen || []).find((v) => v.id === id)) || null;
+}
+
+// Die Datei FRISCH lesen, eine Änderung einsetzen, zurückschreiben: so
+// überschreibt niemand die Bürovorlage, die die andere Person eben
+// angelegt hat. putFile() prüft die Länge nach (siehe dort).
+async function schreibeBuerovorlagen(aendern) {
+  let daten = null;
+  try {
+    daten = await fetchFile(BUEROVORLAGEN_FILENAME);
+  } catch (e) {
+    throw new Error(`Bürovorlagen konnten nicht gelesen werden (${(e && e.message) || "Fehler"})`);
+  }
+  const bisher = (daten && Array.isArray(daten.varianten) ? daten.varianten : []).filter((v) => v && v.id && v.pfad);
+  const neu = aendern(bisher);
+  await putFile(BUEROVORLAGEN_FILENAME, { varianten: neu });
+  setzeBuerovorlagen({ varianten: neu });
 }
 
 let gliederungStand = null;
@@ -2739,7 +2844,7 @@ function renderPanel() {
       ${
         ausVorlage(zeile)
           ? `<button type="button" class="bk-toggle" data-panel-action="vorlage-loesen"
-                     title="Nimmt die Herkunft aus der Preisliste weg. Beschrieb, Einheit und Preispositionen bleiben stehen, die Zeile lässt sich danach löschen.">Vorlage lösen</button>`
+                     title="Nimmt die Herkunft aus der Preisliste weg. Beschrieb, Einheit und Bestandteile bleiben stehen, die Zeile lässt sich danach löschen.">Vorlage lösen</button>`
           : `<button type="button" class="bk-toggle" data-panel-action="delete">${
               istEigeneEndposition(nr) ? "Position löschen" : "Zeile löschen"
             }</button>`
@@ -2767,11 +2872,11 @@ function kennwertKnopfHtml(zeile) {
   return kennwertAutomatisch(zeile)
     ? `<div class="bk-kw-knopf">
          <button type="button" class="bk-toggle" data-panel-action="kennwert-manuell"
-                 title="Der Kennwert rechnet aus den Preispositionen. Hier lässt er sich von Hand setzen.">Von Hand überschreiben</button>
+                 title="Der Kennwert rechnet aus den Bestandteilen. Hier lässt er sich von Hand setzen.">Von Hand überschreiben</button>
        </div>`
     : `<div class="bk-kw-knopf">
          <button type="button" class="bk-toggle" data-panel-action="kennwert-auto"
-                 title="Der Kennwert ist von Hand gesetzt. Hier rechnet er wieder aus den Preispositionen.">Aus Preispositionen (${zahl(
+                 title="Der Kennwert ist von Hand gesetzt. Hier rechnet er wieder aus den Bestandteilen.">Aus Bestandteilen (${zahl(
                    optionenSumme(zeile)
                  )})</button>
        </div>`;
@@ -2796,14 +2901,249 @@ function vorlageBlockHtml(zeile) {
   // oeffneVorlagenWahl()). Hier steht nur noch, woher sie stammt, und ein
   // Knopf zum Wechseln -- im Fenster geht es sonst nur um die Zahlen.
   const pfad = zeile.vorlage && zeile.vorlage.pfad;
-  return `
+  const kopf = `
     <label>Vorlage</label>
     <div class="bk-vorlage-aktuell">
-      <span>${pfad ? "Aus der Preisliste: " + escapeHtml(pfad) : "Keine Vorlage — von Hand erfasst."}</span>
+      <span>${
+        !pfad
+          ? "Keine Vorlage — von Hand erfasst."
+          : (istBuerovorlage(zeile) ? "Position der Preisliste: " : "Aus der Preisliste: ") + escapeHtml(pfad)
+      }</span>
       <button type="button" class="bk-toggle" data-panel-action="vorlage-wechseln">${
         pfad ? "Andere Vorlage" : "Vorlage wählen"
       }</button>
     </div>`;
+  if (!pfad || !buerovorlagenMoeglich()) return kopf;
+  return kopf + buerovorlagenZeileHtml(zeile);
+}
+
+// Darunter die Zeile für die Bürovorlagen: eine Auswahl "Preisliste |
+// Bürovorlage: …" und je nach Stand die Knöpfe dazu. Im Preislisten-Stand
+// lässt sich aus den Bestandteilen der Zeile eine neue Bürovorlage anlegen;
+// im Bürovorlagen-Stand werden die Bestandteile bearbeitbar (siehe
+// optionenBlockHtml()) und lassen sich in die Bibliothek zurückschreiben.
+function istBuerovorlage(zeile) {
+  return !!(zeile && zeile.vorlage && zeile.vorlage.quelle === "buero");
+}
+
+function buerovorlagenZeileHtml(zeile) {
+  const pfad = zeile.vorlage.pfad;
+  const buero = istBuerovorlage(zeile);
+  const varianten = buerovorlagenFuer(pfad);
+  const aktuelle = buero ? buerovorlageNachId(zeile.vorlage.variante) : null;
+  const verwaist = buero && !aktuelle;
+  const auswahl = `<select class="bk-buero-wahl" data-buero-wahl aria-label="Vorlage dieser Zeile: Preisliste oder Bürovorlage">
+      <option value=""${buero ? "" : " selected"}>Preisliste</option>
+      ${varianten
+        .map(
+          (v) => `<option value="${escapeHtml(v.id)}"${aktuelle && aktuelle.id === v.id ? " selected" : ""}>Bürovorlage: ${escapeHtml(v.name)}</option>`
+        )
+        .join("")}
+      ${verwaist ? `<option value="${escapeHtml(zeile.vorlage.variante || "")}" selected>Bürovorlage (nicht mehr vorhanden)</option>` : ""}
+    </select>`;
+  const knoepfe = buero
+    ? `<button type="button" class="bk-toggle" data-panel-action="buero-speichern"${verwaist ? " disabled" : ""}
+               title="Schreibt die Bestandteile dieser Zeile in die Bürovorlage zurück – für alle Schätzungen.">Bürovorlage speichern</button>
+       <button type="button" class="bk-toggle" data-panel-action="buero-umbenennen"${verwaist ? " disabled" : ""}>Umbenennen</button>
+       <button type="button" class="bk-toggle" data-panel-action="buero-loeschen"${verwaist ? " disabled" : ""}
+               title="Nimmt die Bürovorlage aus der Bibliothek. Zeilen, die sie benutzen, behalten ihre Bestandteile.">Löschen</button>`
+    : `<button type="button" class="bk-toggle" data-panel-action="buero-neu"
+               title="Legt aus den Bestandteilen dieser Zeile eine eigene Zusammenstellung an – büroweit, in jeder Schätzung wählbar.">+ Als Bürovorlage speichern</button>`;
+  return `<div class="bk-buero-zeile">
+      ${auswahl}
+      ${knoepfe}
+      <span class="bk-buero-status" id="bueroStatus">${
+        buerovorlagenFehler ? "Bürovorlagen konnten nicht geladen werden: " + escapeHtml(buerovorlagenFehler) : ""
+      }</span>
+    </div>`;
+}
+
+function zeigeBueroStatus(text, fehler) {
+  const el = document.getElementById("bueroStatus");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("fehler", !!fehler);
+}
+
+// Vorlage-Block und Bestandteile im offenen Fenster nachziehen, ohne das
+// Fenster neu zu bauen (Fokus!).
+function aktualisierePanelVorlage() {
+  const zeile = gewaehlteZeile && zeileSuchen(offen, gewaehlteZeile.id);
+  if (!zeile) return;
+  const v = document.getElementById("panelVorlage");
+  if (v) v.innerHTML = vorlageBlockHtml(zeile);
+  const o = document.getElementById("panelOptionen");
+  if (o) o.innerHTML = optionenBlockHtml(zeile);
+}
+
+// Auswahl umgestellt: Bestandteile ERSETZEN -- Preisliste oder die gewählte
+// Bürovorlage. Das Ausmass bleibt, es gehört zur Zeile, nicht zur Vorlage.
+function wechsleBuerovorlage(id) {
+  const zeile = gewaehlteZeile && zeileSuchen(offen, gewaehlteZeile.id);
+  if (!zeile || !zeile.vorlage || !zeile.vorlage.pfad) return;
+  uebernimmOffeneEingabe();
+  if (!id && !preislisteNachPfad(zeile.vorlage.pfad)) {
+    aktualisierePanelVorlage();
+    zeigeBueroStatus("Die Preisliste ist nicht geladen – das Original lässt sich gerade nicht holen.", true);
+    return;
+  }
+  if (id && !buerovorlageNachId(id)) return;
+  uebernimmVorlage(zeile.vorlage.pfad, { verschieben: false, variante: id || null });
+}
+
+function letztesPfadGlied(pfad) {
+  return String(pfad || "").split(PFAD_TRENNER).pop() || "";
+}
+
+// Aus den Bestandteilen der Zeile eine NEUE Bürovorlage anlegen. Die Zeile
+// hängt danach an ihr -- ohne die Bestandteile anzufassen, es sind ja
+// dieselben.
+async function legeBuerovorlageAn() {
+  if (!gewaehlteZeile) return;
+  uebernimmOffeneEingabe();
+  const zeile = zeileSuchen(offen, gewaehlteZeile.id);
+  if (!zeile || !zeile.vorlage || !zeile.vorlage.pfad) return;
+  const pfad = zeile.vorlage.pfad;
+  const name = (prompt(`Name der Bürovorlage zu "${letztesPfadGlied(pfad)}":`, `${letztesPfadGlied(pfad)} – Büro`) || "").trim();
+  if (!name) return;
+  const gleich = buerovorlagenFuer(pfad).find((v) => v.name.toLowerCase() === name.toLowerCase());
+  if (gleich && !confirm(`Eine Bürovorlage "${gleich.name}" gibt es zu dieser Position schon. Überschreiben?`)) return;
+  const variante = {
+    id: gleich ? gleich.id : uid(),
+    pfad,
+    name,
+    einheit: String(zeile.einheit || ""),
+    optionen: bestandteileFuerBibliothek(optionenVon(zeile)),
+    von: meinKuerzel(),
+    geaendert: new Date().toISOString()
+  };
+  zeigeBueroStatus("Bürovorlage wird gespeichert …");
+  try {
+    await schreibeBuerovorlagen((liste) => [...liste.filter((v) => v.id !== variante.id), variante]);
+  } catch (e) {
+    zeigeBueroStatus(`Speichern fehlgeschlagen: ${e.message}`, true);
+    return;
+  }
+  const { nr, id } = gewaehlteZeile;
+  mutate((data) => {
+    const z = (data.positionen[nr] || []).find((x) => x.id === id);
+    if (!z) return data;
+    z.vorlage = { quelle: "buero", pfad, variante: variante.id };
+    optionenVon(z).forEach((o) => {
+      o.vorlagePreis = o.preis ?? "";
+    });
+    return data;
+  });
+  aktualisierePanelVorlage();
+  zeigeBueroStatus(`Bürovorlage "${name}" gespeichert – in jeder Schätzung wählbar.`);
+}
+
+// Die Bestandteile der Zeile in die BESTEHENDE Bürovorlage zurückschreiben.
+async function aktualisiereBuerovorlage() {
+  if (!gewaehlteZeile) return;
+  uebernimmOffeneEingabe();
+  const zeile = zeileSuchen(offen, gewaehlteZeile.id);
+  const bisher = zeile && istBuerovorlage(zeile) ? buerovorlageNachId(zeile.vorlage.variante) : null;
+  if (!bisher) return;
+  const neu = {
+    ...bisher,
+    einheit: String(zeile.einheit || ""),
+    optionen: bestandteileFuerBibliothek(optionenVon(zeile)),
+    von: meinKuerzel() || bisher.von,
+    geaendert: new Date().toISOString()
+  };
+  zeigeBueroStatus("Bürovorlage wird gespeichert …");
+  try {
+    await schreibeBuerovorlagen((liste) =>
+      liste.some((v) => v.id === neu.id) ? liste.map((v) => (v.id === neu.id ? neu : v)) : [...liste, neu]
+    );
+  } catch (e) {
+    zeigeBueroStatus(`Speichern fehlgeschlagen: ${e.message}`, true);
+    return;
+  }
+  // Die Preise der Zeile SIND jetzt die der Vorlage -- kein "Vorlagepreis"
+  // mehr daneben.
+  const { nr, id } = gewaehlteZeile;
+  mutate((data) => {
+    const z = (data.positionen[nr] || []).find((x) => x.id === id);
+    if (z)
+      optionenVon(z).forEach((o) => {
+        o.vorlagePreis = o.preis ?? "";
+      });
+    return data;
+  });
+  aktualisierePanelVorlage();
+  zeigeBueroStatus(`Bürovorlage "${neu.name}" gespeichert.`);
+}
+
+async function benenneBuerovorlageUm() {
+  const zeile = gewaehlteZeile && zeileSuchen(offen, gewaehlteZeile.id);
+  const bisher = zeile && istBuerovorlage(zeile) ? buerovorlageNachId(zeile.vorlage.variante) : null;
+  if (!bisher) return;
+  const name = (prompt("Neuer Name der Bürovorlage:", bisher.name) || "").trim();
+  if (!name || name === bisher.name) return;
+  try {
+    await schreibeBuerovorlagen((liste) => liste.map((v) => (v.id === bisher.id ? { ...v, name } : v)));
+  } catch (e) {
+    zeigeBueroStatus(`Umbenennen fehlgeschlagen: ${e.message}`, true);
+    return;
+  }
+  aktualisierePanelVorlage();
+  zeigeBueroStatus(`Umbenannt in "${name}".`);
+}
+
+// Aus der Bibliothek nehmen. Zeilen, die sie benutzen, behalten ihre Kopie
+// der Bestandteile -- in der Auswahl steht dort dann "nicht mehr
+// vorhanden", und man kann zur Preisliste zurückwechseln.
+async function loescheBuerovorlage() {
+  const zeile = gewaehlteZeile && zeileSuchen(offen, gewaehlteZeile.id);
+  const bisher = zeile && istBuerovorlage(zeile) ? buerovorlageNachId(zeile.vorlage.variante) : null;
+  if (!bisher) return;
+  if (!confirm(`Bürovorlage "${bisher.name}" aus der Bibliothek löschen?\n\nZeilen, die sie benutzen, behalten ihre Bestandteile.`)) return;
+  try {
+    await schreibeBuerovorlagen((liste) => liste.filter((v) => v.id !== bisher.id));
+  } catch (e) {
+    zeigeBueroStatus(`Löschen fehlgeschlagen: ${e.message}`, true);
+    return;
+  }
+  aktualisierePanelVorlage();
+  zeigeBueroStatus(`Bürovorlage "${bisher.name}" gelöscht – diese Zeile behält ihre Bestandteile.`);
+}
+
+// Bestandteile einer Bürovorlagen-Zeile ergänzen oder entfernen. Nur dort:
+// die Bestandteile der Preisliste sind, was sie sind -- wer andere will,
+// legt eine Bürovorlage an.
+function ergaenzeOption() {
+  if (!gewaehlteZeile) return;
+  uebernimmOffeneEingabe();
+  const { nr, id } = gewaehlteZeile;
+  mutate((data) => {
+    const zeile = (data.positionen[nr] || []).find((z) => z.id === id);
+    if (!zeile || !istBuerovorlage(zeile)) return data;
+    if (!Array.isArray(zeile.optionen)) zeile.optionen = [];
+    zeile.optionen.push({ aktiv: true, text: "", preis: "", preisEinheit: "", menge: "1", mengeEinheit: "", vorlagePreis: "" });
+    if (!zeile.kennwertManuell) zeile.kennwert = kennwertAusOptionen(zeile);
+    return data;
+  });
+  aktualisierePanelVorlage();
+  aktualisierePanelZahlen();
+  const felder = document.querySelectorAll('#panelOptionen [data-opt-feld="text"]');
+  if (felder.length) felder[felder.length - 1].focus();
+}
+
+function entferneOption(index) {
+  if (!gewaehlteZeile) return;
+  uebernimmOffeneEingabe();
+  const { nr, id } = gewaehlteZeile;
+  mutate((data) => {
+    const zeile = (data.positionen[nr] || []).find((z) => z.id === id);
+    if (!zeile || !istBuerovorlage(zeile) || !Array.isArray(zeile.optionen)) return data;
+    zeile.optionen.splice(index, 1);
+    if (!zeile.kennwertManuell) zeile.kennwert = kennwertAusOptionen(zeile);
+    return data;
+  });
+  aktualisierePanelVorlage();
+  aktualisierePanelZahlen();
 }
 
 function vorlageListeHtml(zielNr) {
@@ -2820,7 +3160,11 @@ function vorlageListeHtml(zielNr) {
   if (such) {
     // Beim Suchen bewusst im GANZEN Baum: wer tippt, sucht etwas
     // Bestimmtes, und das steht oft unter einer anderen Nummer.
-    liste = alle.filter((e) => e.pfadText.toLowerCase().includes(such));
+    liste = alle.filter(
+      (e) =>
+        e.pfadText.toLowerCase().includes(such) ||
+        buerovorlagenFuer(e.pfadText).some((v) => v.name.toLowerCase().includes(such))
+    );
     hinweis = `Gesucht in der ganzen Preisliste`;
   } else {
     const knoten = preislisteKnotenFuer(zielNr);
@@ -2865,9 +3209,29 @@ function vorlageListeHtml(zielNr) {
       <span class="bk-vorlage-preis">${
         (e.knoten.optionen || []).length
           ? zahl(vorlageEinheitspreis(e.knoten)) + (e.knoten.einheit ? " / " + escapeHtml(e.knoten.einheit) : "")
-          : "<span title=\"Diese Position führt in der Preisliste keine Preispositionen\">ohne Preis</span>"
+          : "<span title=\"Diese Position führt in der Preisliste keine Bestandteile\">ohne Preis</span>"
       }</span>
-    </button></li>`;
+    </button></li>` + buerovorlagenHtml(e);
+
+  // Die Bürovorlagen zu einer Position stehen direkt unter ihr, eingerückt
+  // und angeschrieben -- man sieht Original und eigene Zusammenstellungen
+  // nebeneinander und wählt eine davon.
+  const buerovorlagenHtml = (e) =>
+    buerovorlagenFuer(e.pfadText)
+      .map(
+        (v) => `<li class="bk-vorlage-buero-zeile"><button type="button" data-panel-action="vorlage" data-pfad="${escapeHtml(
+          e.pfadText
+        )}" data-variante="${escapeHtml(v.id)}">
+      <span class="bk-vorlage-titel">${escapeHtml(v.name)}</span>
+      <span class="bk-vorlage-buero">Bürovorlage</span>
+      <span class="bk-vorlage-preis">${
+        v.optionen.length
+          ? zahl(vorlageEinheitspreis(v)) + ((v.einheit || e.knoten.einheit) ? " / " + escapeHtml(v.einheit || e.knoten.einheit) : "")
+          : "ohne Preis"
+      }</span>
+    </button></li>`
+      )
+      .join("");
 
   return `
     <div class="bk-vorlage-quelle">${hinweis} · ${liste.length} ${liste.length === 1 ? "Vorlage" : "Vorlagen"}</div>
@@ -2889,33 +3253,52 @@ function vorlageListeHtml(zielNr) {
 
 // ---------- Bearbeitungsfenster: Optionen ----------
 
+// Die BESTANDTEILE einer Zeile (in den Dateien `optionen`): woraus sich der
+// Kennwert zusammensetzt. Aus der Preisliste sind sie, was sie sind --
+// an- und abwählen, Preis und Menge anpassen. In einer BÜROVORLAGE sind sie
+// die eigenen: Text und Einheiten bearbeitbar, × zum Entfernen und eine
+// Zeile "+ Bestandteil" (Klasse `buero`, eine Spalte mehr).
 function optionenBlockHtml(zeile) {
   const optionen = optionenVon(zeile);
-  if (!optionen.length || zeile.basis) return "";
+  const buero = istBuerovorlage(zeile) && buerovorlagenMoeglich();
+  if ((!optionen.length && !buero) || zeile.basis) return "";
   const summe = optionenSumme(zeile);
-  // Ohne Überschrift: "Position · Preis · Menge · Betrag" in der Kopfzeile
-  // sagt schon, was hier steht -- ein Titel "Preispositionen" darüber wäre
-  // bloss eine Zeile mehr im Fenster.
-  return `<ul class="bk-opt-liste">
+  const extra = buero ? "<span></span>" : "";
+  // Ohne Überschrift: "Bestandteil · Preis · Menge · Betrag" in der
+  // Kopfzeile sagt schon, was hier steht -- ein Titel darüber wäre bloss
+  // eine Zeile mehr im Fenster.
+  return `<ul class="bk-opt-liste${buero ? " buero" : ""}">
       <li class="bk-opt-kopfzeile">
-        <span></span><span>Position</span><span class="bk-opt-rechts">Preis</span>
-        <span></span><span class="bk-opt-rechts">Menge</span><span class="bk-opt-rechts">Betrag</span>
+        <span></span><span>Bestandteil</span><span class="bk-opt-rechts">Preis</span>
+        <span></span><span class="bk-opt-rechts">Menge</span><span class="bk-opt-rechts">Betrag</span>${extra}
       </li>
-      ${optionen.map((o, i) => optionZeileHtml(o, i)).join("")}
+      ${optionen.map((o, i) => optionZeileHtml(o, i, buero)).join("")}
+      ${
+        buero
+          ? `<li class="bk-opt-neu"><button type="button" class="bk-toggle" data-panel-action="opt-neu">+ Bestandteil</button></li>`
+          : ""
+      }
       <li class="bk-opt-summe">
         <span></span><span>Kennwert${zeile.einheit ? " pro " + escapeHtml(zeile.einheit) : ""}</span>
         <span></span><span></span><span></span>
-        <span class="bk-opt-rechts" data-opt-gesamt>${zahl(summe)}</span>
+        <span class="bk-opt-rechts" data-opt-gesamt>${zahl(summe)}</span>${extra}
       </li>
     </ul>`;
 }
 
-function optionZeileHtml(opt, index) {
+function optionZeileHtml(opt, index, buero) {
+  const einheitHtml = (feld, wert, label) =>
+    buero
+      ? `<input type="text" class="bk-opt-einheit-feld" data-opt-feld="${feld}" value="${escapeHtml(wert || "")}" placeholder="Einh." aria-label="${label}">`
+      : `<span class="bk-opt-einheit">${escapeHtml(wert || "")}</span>`;
+  const textHtml = buero
+    ? `<input type="text" class="bk-opt-textfeld" data-opt-feld="text" value="${escapeHtml(opt.text || "")}" placeholder="Bestandteil, z.B. Monatsmiete Kran" aria-label="Bestandteil">`
+    : escapeHtml(opt.text || "(ohne Text)");
   return `<li class="bk-opt-zeile${opt.aktiv ? "" : " aus"}" data-opt="${index}">
     <input type="checkbox" data-opt-wahl${
       opt.aktiv ? " checked" : ""
-    } aria-label="Diese Preisposition mitrechnen">
-    <span class="bk-opt-text">${escapeHtml(opt.text || "(ohne Text)")}${
+    } aria-label="Diesen Bestandteil mitrechnen">
+    <span class="bk-opt-text">${textHtml}${
       vorlagePreisAbweichung(opt) === null
         ? '<span class="bk-opt-vorlage" data-opt-vorlage hidden></span>'
         : `<span class="bk-opt-vorlage" data-opt-vorlage>Vorlagepreis: ${zahl(vorlagePreisAbweichung(opt))}</span>`
@@ -2923,15 +3306,16 @@ function optionZeileHtml(opt, index) {
     <span class="bk-opt-feld">
       <input type="text" class="bk-opt-num" data-opt-feld="preis" value="${escapeHtml(
         String(opt.preis ?? "")
-      )}" aria-label="Preis"><span class="bk-opt-einheit">${escapeHtml(opt.preisEinheit || "")}</span>
+      )}" aria-label="Preis">${einheitHtml("preisEinheit", opt.preisEinheit, "Preiseinheit")}
     </span>
     <span class="bk-opt-mal">×</span>
     <span class="bk-opt-feld">
       <input type="text" class="bk-opt-num" data-opt-feld="menge" value="${escapeHtml(
         String(opt.menge ?? "")
-      )}" aria-label="Menge"><span class="bk-opt-einheit">${escapeHtml(opt.mengeEinheit || "")}</span>
+      )}" aria-label="Menge">${einheitHtml("mengeEinheit", opt.mengeEinheit, "Mengeneinheit")}
     </span>
     <span class="bk-opt-betrag bk-opt-rechts" data-opt-betrag>${zahl(optionBetrag(opt))}</span>
+    ${buero ? `<button type="button" class="bk-opt-weg" data-opt-weg title="Bestandteil entfernen" aria-label="Bestandteil entfernen">×</button>` : ""}
   </li>`;
 }
 
@@ -4918,18 +5302,24 @@ function vorlageOrdner(eintrag, zielNr) {
 // Schätzung nicht mehr an der Datei: Einheit, Beschrieb und Optionen stehen
 // als KOPIE in der Zeile, der Pfad bleibt nur als Herkunftsangabe stehen.
 // Die Zeile wandert dabei unter die Ordner der Vorlage.
-function uebernimmVorlage(pfadText, { verschieben = true } = {}) {
+// Mit `variante` kommen die Bestandteile aus der BÜROVORLAGE statt aus der
+// Preisliste -- Beschrieb, Platz im Baum und Herkunftspfad bleiben die der
+// Position; nur die Zusammensetzung ist eine andere.
+function uebernimmVorlage(pfadText, { verschieben = true, variante = null } = {}) {
   if (!gewaehlteZeile) return;
   const eintrag = preislisteNachPfad(pfadText);
-  if (!eintrag) return;
-  const knoten = eintrag.knoten;
+  const buero = variante ? buerovorlageNachId(variante) : null;
+  if (!eintrag && !buero) return;
+  const knoten = eintrag ? eintrag.knoten : null;
   // Einmal vor dem mutate() bauen, nicht darin: mutateFn läuft zweimal
   // (lokal und auf dem frisch geholten Serverstand) und muss beide Male
   // dasselbe ergeben -- beim Einsetzen bekommt jeder Stand seine eigene
   // Kopie der Optionen.
-  const optionen = optionenKopie(Array.isArray(knoten.optionen) ? knoten.optionen : []);
-  const einheit = String(knoten.einheit || "");
-  const beschrieb = String(knoten.bezeichnung || "");
+  const optionen = optionenKopie(
+    buero ? buero.optionen : Array.isArray(knoten && knoten.optionen) ? knoten.optionen : []
+  );
+  const einheit = String((buero && buero.einheit) || (knoten && knoten.einheit) || "");
+  const beschrieb = knoten ? String(knoten.bezeichnung || "") : "";
   const { nr, id } = gewaehlteZeile;
   // Eine eigene Endposition ("Dach anheben") bleibt, wo sie ist, und behält
   // ihren Namen -- die Vorlage liefert nur Einheit und Preispositionen.
@@ -4945,7 +5335,7 @@ function uebernimmVorlage(pfadText, { verschieben = true } = {}) {
   const basisNr = [nr, ...vorfahren(nr)].find((n) => !istEigen(n)) || nr;
   // Steht die Zeile schon am richtigen Platz (Gliederung der Preisliste im
   // Baum), wird sie nicht noch einmal umgehängt.
-  const ordner = verschieben ? vorlageOrdner(eintrag, basisNr) : null;
+  const ordner = verschieben && eintrag ? vorlageOrdner(eintrag, basisNr) : null;
   let zielNr = nr;
   mutate((data) => {
     const alteListe = data.positionen[nr] || [];
@@ -4959,11 +5349,11 @@ function uebernimmVorlage(pfadText, { verschieben = true } = {}) {
       if (!data.positionen[zielNr]) data.positionen[zielNr] = [];
       data.positionen[zielNr].push(zeile);
     }
-    if (!(endposition && String(zeile.beschrieb || "").trim())) zeile.beschrieb = beschrieb;
+    if (beschrieb && !(endposition && String(zeile.beschrieb || "").trim())) zeile.beschrieb = beschrieb;
     // Eine leere Einheit der Vorlage überschreibt keine vorhandene -- im
     // echten Export tragen viele Platzhalter-Positionen gar keine.
     if (einheit) zeile.einheit = einheit;
-    zeile.vorlage = { quelle: "preisliste", pfad: pfadText };
+    zeile.vorlage = buero ? { quelle: "buero", pfad: pfadText, variante: buero.id } : { quelle: "preisliste", pfad: pfadText };
     if (optionen.length) {
       zeile.optionen = JSON.parse(JSON.stringify(optionen));
       // Eine frisch übernommene Vorlage rechnet immer automatisch -- ein
@@ -5017,7 +5407,7 @@ function loeseVorlage() {
   if (!ausVorlage(zeile)) return;
   if (
     !confirm(
-      `Herkunft "${zeile.vorlage.pfad}" entfernen?\n\nDie Zeile bleibt mit allen Preispositionen stehen und lässt sich danach löschen.`
+      `Herkunft "${zeile.vorlage.pfad}" entfernen?\n\nDie Zeile bleibt mit allen Bestandteilen stehen und lässt sich danach löschen.`
     )
   )
     return;
@@ -5089,6 +5479,7 @@ function oeffneVorlagenWahl(nr, rowId, { endposition = "" } = {}) {
   vorlagenZiel = { nr, rowId: rowId || null, endposition };
   vorlageSuche = "";
   ladePreislisteBeiBedarf();
+  ladeBuerovorlagen();
   document.getElementById("vorlagenTitel").textContent = rowId
     ? "Andere Vorlage"
     : endposition
@@ -5247,20 +5638,21 @@ function onVorlagenClick(e) {
   if (!btn || !vorlagenZiel) return;
   const { nr, rowId, endposition } = vorlagenZiel;
   const pfad = btn.dataset.pfad || "";
+  const variante = btn.dataset.variante || null; // eine Bürovorlage statt des Originals
   schliesseVorlagenWahl();
   // Neue eigene Position MIT Vorlage: die Position entsteht unter dem
   // gewählten Kapitel und behält ihren Namen, die Vorlage bringt Einheit
-  // und Preispositionen (siehe uebernimmVorlage()).
+  // und Bestandteile (siehe uebernimmVorlage()).
   if (endposition) {
     legeEndpositionAn(nr, endposition);
-    uebernimmVorlage(pfad);
+    uebernimmVorlage(pfad, { variante });
     return;
   }
   // Eine neue Zeile entsteht zuerst leer unter der BKP-Nummer;
   // uebernimmVorlage() hängt sie anschliessend unter die Ordner.
   if (!rowId) legeZeileAn(nr, { mitFenster: true });
   else gewaehlteZeile = { nr, id: rowId };
-  uebernimmVorlage(pfad);
+  uebernimmVorlage(pfad, { variante });
 }
 
 function zeichneVorlageListe() {
@@ -5310,6 +5702,8 @@ function uebernimmOffeneOption(el) {
 // ---------- Interaktion: Bearbeitungsfenster ----------
 
 function onPanelChange(e) {
+  const wahl = e.target.closest("[data-buero-wahl]");
+  if (wahl) return wechsleBuerovorlage(wahl.value);
   const optEl = e.target.closest("[data-opt-feld]");
   if (optEl) return onOptionAenderung(optEl);
   const wahlEl = e.target.closest("[data-opt-wahl]");
@@ -5329,10 +5723,21 @@ function onPanelClick(e) {
     else oeffneMarkerDialog(stand.dataset.action, stand.dataset.nr);
     return;
   }
+  const weg = e.target.closest("[data-opt-weg]");
+  if (weg && gewaehlteZeile) {
+    const li = weg.closest("[data-opt]");
+    if (li) entferneOption(Number(li.dataset.opt));
+    return;
+  }
   const btn = e.target.closest("[data-panel-action]");
   if (!btn || !gewaehlteZeile) return;
   const was = btn.dataset.panelAction;
   if (was === "close") schliessePanel();
+  else if (was === "buero-neu") legeBuerovorlageAn();
+  else if (was === "buero-speichern") aktualisiereBuerovorlage();
+  else if (was === "buero-umbenennen") benenneBuerovorlageUm();
+  else if (was === "buero-loeschen") loescheBuerovorlage();
+  else if (was === "opt-neu") ergaenzeOption();
   else if (was === "delete") loescheZeile(gewaehlteZeile.nr, gewaehlteZeile.id);
   else if (was === "prev") panelNachbar(-1);
   else if (was === "next") panelNachbar(1);
