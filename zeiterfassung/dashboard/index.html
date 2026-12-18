@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#F2EFEA">
 <title>Zeiterfassung — Auswertung</title>
 <link rel="icon" href="../../icons/zeiterfassung-192.png">
-<link rel="stylesheet" href="../../css/style.css?v=24">
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="../../css/style.css?v=25">
+<link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
 
@@ -17,6 +17,9 @@
     <a class="icon-btn" href="../../" aria-label="Startseite" title="Startseite">
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3l9 8h-3v9h-5v-6H11v6H6v-9H3z" fill="currentColor"/></svg>
     </a>
+    <button id="exportBtn" class="icon-btn" aria-label="Exportieren" title="Exportieren (Bild oder CSV)">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+    </button>
     <button id="refreshBtn" class="icon-btn" aria-label="Aktualisieren" title="Aktualisieren">
       <svg viewBox="0 0 24 24" width="20" height="20"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08a6 6 0 11-1.49-6.14L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg>
     </button>
@@ -81,6 +84,30 @@
   </section>
 </main>
 
+<!-- Exportieren: die aktuelle Ansicht (mit allen Filtern) als langes Bild
+     oder die Einträge-Liste als CSV -- siehe exportBild()/exportCsv() in
+     js/dashboard.js -->
+<div id="exportOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Exportieren</h2>
+      <button id="closeExport" class="icon-btn" aria-label="Schliessen">&times;</button>
+    </div>
+    <p class="export-filter" id="exportFilter"></p>
+    <div class="export-options">
+      <button id="exportBildBtn" class="export-option">
+        <span class="export-option-title">Ansicht als Bild speichern</span>
+        <span class="export-option-desc">Summe, Diagramme und die ganze Liste in einem langen JPG</span>
+      </button>
+      <button id="exportCsvBtn" class="export-option">
+        <span class="export-option-title">Liste als CSV exportieren</span>
+        <span class="export-option-desc">Nur die Einträge, zum Weiterrechnen in einer Tabellenkalkulation</span>
+      </button>
+    </div>
+    <div id="exportResult" class="test-result"></div>
+  </div>
+</div>
+
 <!-- Einstellungen (dieselben Element-IDs wie in allen Modulen, siehe
      shared/common.js, initSettingsUI()) -->
 <div id="settingsOverlay" class="overlay hidden">
@@ -117,7 +144,7 @@
   </div>
 </div>
 
-<script src="../../shared/common.js?v=24"></script>
-<script src="js/dashboard.js?v=24"></script>
+<script src="../../shared/common.js?v=25"></script>
+<script src="js/dashboard.js?v=25"></script>
 </body>
 </html>

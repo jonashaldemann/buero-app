@@ -15,10 +15,11 @@ Datei im selben Zug anpassen — nicht erst auf Nachfrage warten.
 ## Arbeitsablauf mit dem Nutzer
 
 - Der Nutzer sammelt Wünsche/Bugs auf Deutsch in einer **untracked**
-  Scratch-Datei `claude_todos.txt` im Repo-Root (seit November 2026 von
-  `.gitignore` erfasst -- sie war vorher versehentlich versioniert und
-  enthält Prompts mit Projekt- und Programmnamen) und sagt dann sinngemäss
-  "Nächste Todos?" / "geh die Todos durch".
+  Scratch-Datei `.temp/claude_todos.txt` (seit Dezember 2026 dort; vorher
+  lag sie im Repo-Root, und davor war sie versehentlich versioniert -- sie
+  enthält Prompts mit Projekt- und Programmnamen; `.temp/` ist von
+  `.gitignore` erfasst) und sagt dann sinngemäss "Nächste Todos?" / "geh
+  die Todos durch" / "schau dir claude_todos an".
 - Jedes Todo wird umgesetzt **und per Playwright getestet**, bevor es als
   erledigt gilt (siehe Testvorgehen unten).
 - **ECHTE DATEIEN SIND TABU** (November 2026, nachdem eine Kostenschätzung

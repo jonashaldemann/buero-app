@@ -405,6 +405,27 @@ Person) mit Summe, Balken pro Projekt und pro Tag sowie der Einzelliste.
 - **Ohne Login** zeigt die Auswertung wie alle Module **Demo-Beispieldaten**
   (siehe Abschnitt "Demomodus"), nicht die echten Zahlen. Die Statuszeile
   sagt dann "Beispieldaten" statt "Stand".
+- **Exportieren** (Pfeil-Symbol oben rechts, seit Dezember 2026): ein
+  kleines Sheet zeigt den gerade aktiven Filter (Zeitraum, Projekt, Person,
+  Anzahl Einträge) und bietet zwei Wege:
+  - **Ansicht als Bild speichern** -- ein langes JPG mit Summe, den beiden
+    Diagrammen und der **ganzen** Einträge-Liste untereinander, so lang wie
+    nötig (kein Scrollen, kein Abschneiden; lange Kommentare umbrechen).
+    Oben rechts stehen Filter und Erstellungszeit ("Stand" bzw.
+    "Beispieldaten" im Demomodus). Das Bild wird nicht vom Bildschirm
+    abfotografiert, sondern eigens gezeichnet, darum sieht es auf dem Handy
+    gleich aus wie am Desktop und läuft ohne Fremdbibliothek. Normalerweise
+    doppelt aufgelöst (1600 Punkte breit); bei sehr vielen Zeilen (ganzes
+    Jahr, mehrere Personen) geht die Auflösung zurück, weil iPhone/Safari
+    pro Bild höchstens rund 16 Millionen Pixel zulassen.
+  - **Liste als CSV exportieren** -- nur die Einträge, in derselben
+    Reihenfolge wie die Tabelle (neueste zuerst), Spalten `Datum, Projekt,
+    Person, Dauer_Min, Dauer, Kommentar` (`Dauer_Min` als Zahl zum
+    Weiterrechnen, `Dauer` lesbar wie in der Tabelle). Komma-getrennt und
+    UTF-8 mit BOM, wie der Export der Adressliste.
+  Beides gilt immer für den **aktuellen Filter**. Der Dateiname nennt den
+  Zeitraum und, falls gefiltert, Projekt und Person:
+  `auswertung_2026-12-01_bis_2026-12-31_Anna-Nussbaumer.jpg`.
 - **Früher** las dieses Dashboard als einziges Modul über einen
   **öffentlichen Nextcloud-Freigabelink**, dessen Token im (öffentlichen)
   Repo stand — jeder, der das Repo fand, konnte die Zeitdaten lesen. Das ist
