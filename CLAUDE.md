@@ -36,6 +36,15 @@ Datei im selben Zug anpassen — nicht erst auf Nachfrage warten.
   erledigt ist — nicht erst am Schluss die ganze Datei leeren; ein
   "Später:"-Abschnitt sowie noch offene Zeilen bleiben dabei unverändert
   stehen), dann committen.
+- **Grössere Aufträge kommen als Prompt von Claude Chat** in einem Ordner
+  unter `Claude outputs/` (untracked über `.git/info/exclude`): eine
+  `*_Prompt.md` plus Zielbilder und Referenz-HTML. Der Nutzer sagt dann
+  sinngemäss "schau dir den Prompt für X an". Die Vorlagen enthalten oft
+  echte Projektnamen und Beträge -- nichts davon ins Repo. **Sobald ein
+  Prompt umgesetzt und committet ist, wird sein Ordner samt Bildern
+  gelöscht** (Dezember 2026, ausdrücklich so gewünscht) -- nicht liegen
+  lassen und nicht nachfragen. Was in `Claude outputs/` liegt, ist damit
+  immer offen.
 - **Gearbeitet wird auf `main`** (Stand November 2026, ausdrücklich so
   gewünscht) — ein anderer Branch nur, wenn der Nutzer ihn in genau diesem
   Auftrag verlangt. `development` existiert weiterhin, liegt aber brach.
