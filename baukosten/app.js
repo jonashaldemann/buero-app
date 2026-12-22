@@ -813,33 +813,55 @@ const DRUCK_DEFAULTS = {
   // "211.5". Mehr führt der Katalog nicht. Was tiefer liegt, wird in den
   // Knoten der gewählten Stufe eingerechnet (zeilenDavon()).
   tiefe: 3,
-  nurVerwendete: true,
-  alleHauptgruppen: true,
+  // Bis zu welcher Stufe LEERE Knoten gedruckt werden: 0 keine, 1 nur die
+  // leeren Hauptgruppen 0-9, 2 auch leere 2-stellige usw. Knoten mit Betrag
+  // erscheinen immer. Wirkt nur bis zur Tiefe.
+  leereBis: 1,
   unterpositionen: false,
   bemerkungExtern: true,
-  // Die beiden schliessen sich aus -- genau eines ist gewählt.
-  modulSpalten: true,
-  modulSeiten: false
+  // "ignorieren" (eine Kostenspalte, kein Modulname), "spalten" (je Modul
+  // eine Spalte) oder "seiten" (je Modul ein eigener Abschnitt).
+  modulArt: "spalten",
+  // "hoch" oder "quer" -- wählt allein der Nutzer.
+  format: "hoch"
 };
+const DRUCK_MODUL_ARTEN = ["ignorieren", "spalten", "seiten"];
 
-// Druckoptionen aus älteren Dateien in Form bringen (November 2026): bis
-// dahin gab es "Eigene Unterkapitel einzeln aufführen" (`unterteilungen`)
-// und "Als Aufstellung über dem Total" (`modulSummen`), dafür keine
-// Gliederungstiefe. Eigene Unterkapitel erscheinen jetzt IMMER, und die
-// beiden Modul-Arten schliessen sich aus. Die alten Felder werden entfernt,
-// damit die Datei beim nächsten Speichern dauerhaft im neuen Format landet
-// -- selbstheilend wie bei `geprueft`/`fragen`.
+// Druckoptionen aus älteren Dateien in Form bringen und auf gültige Werte
+// prüfen. Liefert immer ein VOLLSTÄNDIGES Optionen-Objekt (fehlende Felder
+// bekommen den Standard); die alten Felder werden entfernt, damit die Datei
+// beim nächsten Speichern dauerhaft im neuen Format landet -- selbstheilend
+// wie bei `geprueft`/`fragen`.
+// Geschichte: bis November 2026 gab es `unterteilungen` und `modulSummen`,
+// bis Dezember 2026 `alleHauptgruppen`/`nurVerwendete` (jetzt `leereBis`)
+// und `modulSpalten`/`modulSeiten` (jetzt `modulArt`). Die Migration sieht
+// die ALTEN Felder und darf nicht vom neuen Standard überdeckt werden --
+// deshalb wird hier erst migriert und dann mit den Standardwerten gemischt.
 function heileDruck(druck) {
-  if (!druck) return druck;
-  delete druck.unterteilungen;
-  delete druck.modulSummen;
-  const t = Number(druck.tiefe);
-  druck.tiefe = t >= 1 && t <= 4 ? Math.round(t) : DRUCK_DEFAULTS.tiefe;
-  // Genau EINE Modul-Art. Waren früher beide (oder keine) gesetzt, gilt die
-  // ruhigere: Spalten auf einer Seite statt einer Seite je Modul.
-  druck.modulSeiten = !!druck.modulSeiten && !druck.modulSpalten;
-  druck.modulSpalten = !druck.modulSeiten;
-  return druck;
+  const d = { ...(druck || {}) };
+  delete d.unterteilungen;
+  delete d.modulSummen;
+  if ("nurVerwendete" in d || "alleHauptgruppen" in d) {
+    // "Nur verwendete" aus hiess: auch leere Positionen bis ganz unten;
+    // sonst entschied "Leere Hauptgruppen" über die 1-stelligen.
+    d.leereBis = d.nurVerwendete === false ? 4 : d.alleHauptgruppen === false ? 0 : 1;
+    delete d.nurVerwendete;
+    delete d.alleHauptgruppen;
+  }
+  if ("modulSpalten" in d || "modulSeiten" in d) {
+    d.modulArt = d.modulSeiten && !d.modulSpalten ? "seiten" : "spalten";
+    delete d.modulSpalten;
+    delete d.modulSeiten;
+  }
+  const t = Number(d.tiefe);
+  d.tiefe = t >= 1 && t <= 4 ? Math.round(t) : DRUCK_DEFAULTS.tiefe;
+  const l = Number(d.leereBis);
+  d.leereBis = d.leereBis !== undefined && d.leereBis !== null && l >= 0 && l <= 4 ? Math.round(l) : DRUCK_DEFAULTS.leereBis;
+  if (!DRUCK_MODUL_ARTEN.includes(d.modulArt)) d.modulArt = DRUCK_DEFAULTS.modulArt;
+  if (d.format !== "quer") d.format = DRUCK_DEFAULTS.format;
+  d.unterpositionen = d.unterpositionen === undefined ? DRUCK_DEFAULTS.unterpositionen : !!d.unterpositionen;
+  d.bemerkungExtern = d.bemerkungExtern === undefined ? DRUCK_DEFAULTS.bemerkungExtern : !!d.bemerkungExtern;
+  return d;
 }
 
 // Die Stellenzahl einer KATALOG-Nummer, auf die sich die Gliederungstiefe
@@ -3671,8 +3693,9 @@ function migriere(data) {
       }
     });
   });
-  data.druck = { ...DRUCK_DEFAULTS, ...(data.druck || {}) };
-  heileDruck(data.druck);
+  // Erst migrieren, dann Standardwerte: heileDruck() muss die alten Felder
+  // der Datei sehen, bevor ein neuer Standard sie überdecken könnte.
+  data.druck = heileDruck(data.druck);
   migriereAuf2017(data);
   return data;
 }
@@ -5975,13 +5998,21 @@ async function loescheOffene() {
 
 // ---------- Ausdruck ----------
 
-// Die Schalter-Zeilen des Druckfensters. Gliederungstiefe und Module sind
-// Umschaltleisten und laufen über ihre eigenen Knöpfe (siehe unten).
+// Die Schalter-Zeilen des Druckfensters. Gliederungstiefe, leere
+// Positionen, Module und Format sind Umschaltleisten und laufen über ihre
+// eigenen Knöpfe (siehe unten).
 const DRUCK_FELDER = {
-  optAlleHauptgruppen: "alleHauptgruppen",
-  optNurVerwendete: "nurVerwendete",
   optUnterpositionen: "unterpositionen",
   optBemerkungExtern: "bemerkungExtern"
+};
+
+// Die Umschaltleisten des Druckfensters: Element-ID -> Feld in den
+// Druckoptionen. Der Wert steht im data-Attribut gleichen Namens am Knopf.
+const DRUCK_SEGS = {
+  druckTiefeSeg: "tiefe",
+  druckLeereSeg: "leereBis",
+  druckModulSeg: "modulArt",
+  druckFormatSeg: "format"
 };
 
 // Was gerade im Fenster eingestellt ist -- die Umschaltleisten merken sich
@@ -5992,15 +6023,14 @@ function druckOptionenLesen() {
   Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
     neu[key] = document.getElementById(id).checked;
   });
-  const tiefeBtn = document.querySelector("#druckTiefeSeg button.active");
-  neu.tiefe = Number(tiefeBtn && tiefeBtn.dataset.tiefe) || DRUCK_DEFAULTS.tiefe;
+  Object.entries(DRUCK_SEGS).forEach(([segId, key]) => {
+    const btn = document.querySelector(`#${segId} button.active`);
+    if (btn) neu[key] = btn.dataset[key];
+  });
   // Im groben Aufbau gibt es nur die Hauptgruppen -- eine andere Tiefe
   // druckte garantiert dieselbe Tabelle, der Umschalter ist ausgeblendet.
   if (istGrob()) neu.tiefe = 1;
-  const modulBtn = document.querySelector("#druckModulSeg button.active");
-  neu.modulSeiten = !!modulBtn && modulBtn.dataset.modul === "seiten";
-  neu.modulSpalten = !neu.modulSeiten;
-  return neu;
+  return heileDruck(neu);
 }
 
 function setzeSegAktiv(segId, attr, wert) {
@@ -6009,14 +6039,31 @@ function setzeSegAktiv(segId, attr, wert) {
   });
 }
 
+// "Leere Positionen" zeigt nur Stufen bis zur gewählten Gliederungstiefe:
+// "bis 3-stellige" bei Tiefe 2 druckte dasselbe wie "bis 2-stellige". Wird
+// die Tiefe kleiner, springt die Auswahl auf die höchste noch mögliche
+// Stufe. Im groben Aufbau gibt es nur Hauptgruppen, also nur Keine/1-stellige.
+function druckLeereAnpassen() {
+  const tiefe = istGrob() ? 1 : Number(document.querySelector("#druckTiefeSeg button.active")?.dataset.tiefe) || 1;
+  const knoepfe = [...document.querySelectorAll("#druckLeereSeg button")];
+  knoepfe.forEach((b) => {
+    b.hidden = Number(b.dataset.leereBis) > tiefe;
+  });
+  const aktiv = knoepfe.find((b) => b.classList.contains("active"));
+  if (!aktiv || aktiv.hidden) setzeSegAktiv("druckLeereSeg", "leereBis", tiefe);
+}
+
 function oeffneDruckDialog() {
-  const druck = heileDruck({ ...DRUCK_DEFAULTS, ...offen.druck });
+  const druck = heileDruck({ ...offen.druck });
   Object.entries(DRUCK_FELDER).forEach(([id, key]) => {
     document.getElementById(id).checked = !!druck[key];
   });
   setzeSegAktiv("druckTiefeSeg", "tiefe", istGrob() ? 1 : druck.tiefe);
   document.getElementById("druckTiefeBlock").hidden = istGrob();
-  setzeSegAktiv("druckModulSeg", "modul", druck.modulSeiten ? "seiten" : "spalten");
+  setzeSegAktiv("druckLeereSeg", "leereBis", druck.leereBis);
+  druckLeereAnpassen();
+  setzeSegAktiv("druckModulSeg", "modulArt", druck.modulArt);
+  setzeSegAktiv("druckFormatSeg", "format", druck.format);
   // Ohne Module gibt es nichts aufzuteilen -- die Zeile fällt weg.
   document.getElementById("druckModuleBlock").hidden = !module_().length;
   druckUmfangAnzeigen();
@@ -6024,50 +6071,43 @@ function oeffneDruckDialog() {
 }
 
 // "1 Seite · 21 Zeilen" in der Fusszeile: was dieser Ausdruck wird, BEVOR
-// man ihn auslöst. Gerechnet wird über dieselbe Auswahl wie der Ausdruck
-// selbst (druckKnoten()) -- eine zweite Zählweise würde sofort auseinander
-// laufen.
-function druckUmfangAnzeigen() {
+// man ihn auslöst. Beides kommt aus demselben Umbruch, den auch der Druck
+// benutzt (renderDruck()) -- keine zweite Rechnung, die auseinanderlaufen
+// könnte. Weil der Umbruch auf die Schriften wartet, ist das asynchron:
+// bei schnellen Klicks zählt nur der jüngste Lauf, ein älterer darf kein
+// veraltetes Ergebnis mehr hinschreiben.
+let druckLauf = 0;
+async function druckUmfangAnzeigen() {
   const el = document.getElementById("druckUmfang");
   if (!el || !offen) return;
+  const lauf = ++druckLauf;
   const opt = druckOptionenLesen();
-  const zeilen = druckZeilenZahl(opt);
-  let seiten = 1;
-  if (opt.modulSeiten) {
-    const { summen } = modulSummen();
-    seiten += module_().filter((m) => summen[m.id]).length;
-  }
+  const { seiten, zeilen, zuEng } = await renderDruck(opt);
+  if (lauf !== druckLauf) return;
   el.innerHTML = `<b>${seiten} ${seiten === 1 ? "Seite" : "Seiten"}</b> · ${zeilen} ${
     zeilen === 1 ? "Zeile" : "Zeilen"
   }`;
+  const hinweis = document.getElementById("druckHinweis");
+  hinweis.hidden = !zuEng;
+  hinweis.textContent = `Die Modulspalten haben im ${
+    opt.format === "quer" ? "Querformat" : "Hochformat"
+  } nicht genug Platz.`;
 }
 
-// Wie viele Zeilen die GESAMTSEITE bekommt (ohne Kopf- und Totalzeilen):
-// je gedrucktem Knoten eine, plus die Unterpositionen, falls sie einzeln
-// aufgeführt werden.
-function druckZeilenZahl(opt) {
-  const { knoten, zeilenDavon } = druckKnoten(opt, () => true);
-  // Dieselben Bedingungen wie in druckSeite(): die Unterzeilen hängen an
-  // JEDEM gedruckten Knoten mit Zeilen (nicht erst ab der dritten Stelle),
-  // und mit "Nur verwendete" fallen die ohne Preis weg.
-  const zaehlt = (z) => !opt.nurVerwendete || !!zeilenKosten(z);
-  return knoten.reduce(
-    (n, k) => n + 1 + (opt.unterpositionen ? zeilenDavon(k.nr).filter(zaehlt).length : 0),
-    0
-  );
-}
-
-function starteDruck() {
-  const neu = heileDruck(druckOptionenLesen());
+async function starteDruck() {
+  const neu = druckOptionenLesen();
   overlay("druckOverlay", false);
   verbergeFrageTip();
   // Die Druckoptionen gehören zum Dokument, nicht zum Gerät: "so wird diese
   // Schätzung ausgegeben" ist eine Eigenschaft der Schätzung.
   mutate((data) => {
-    data.druck = { ...DRUCK_DEFAULTS, ...neu };
+    data.druck = heileDruck({ ...neu });
     return data;
   });
-  renderDruck(neu);
+  // Ein noch laufender Fusstext-Lauf darf den fertigen Ausdruck nicht mehr
+  // überschreiben.
+  druckLauf++;
+  await renderDruck(neu);
   window.print();
 }
 
@@ -6076,31 +6116,30 @@ function starteDruck() {
 // eingestellten Ansicht umsetzen.
 //
 // Der Ausdruck ist SCHWARZ/WEISS und kennt eine einzige Schriftgrösse
-// (siehe @media print): er geht an die Bauherrschaft, nicht ans Büro.
-// Und er zeigt NIE Ausmass, Einheit oder Kennwert -- je Zeile nur den
-// Betrag. Die Kennwerte sind Arbeitsmaterial des Büros und gehen niemanden
-// sonst etwas an; das gilt auch bei "Unterpositionen einzeln".
+// (siehe die .pr-*-Regeln in index.html): er geht an die Bauherrschaft,
+// nicht ans Büro. Und er zeigt NIE Ausmass, Einheit oder Kennwert -- je
+// Zeile nur den Betrag. Die Kennwerte sind Arbeitsmaterial des Büros und
+// gehen niemanden sonst etwas an; das gilt auch bei "Unterpositionen
+// einzeln".
 //
-// druckSeite() rendert eine Seite. Ohne Modul ist das die ganze Schätzung;
-// mit Modul dieselbe Tabelle, aber nur mit dessen Zeilen und dessen Summen
-// -- eine vollwertige, für sich lesbare Berechnung des Teilbereichs.
+// druckAbschnitt() rendert einen Abschnitt (Kopf, Tabelle, Bemerkungen).
+// Ohne Modul ist das die ganze Schätzung; mit Modul dieselbe Tabelle, aber
+// nur mit dessen Zeilen und dessen Summen -- eine vollwertige, für sich
+// lesbare Berechnung des Teilbereichs. Auf Blätter verteilt wird danach
+// (umbrechen()).
 
-// WELCHE Knoten gedruckt werden und was auf ihrer Zeile landet -- einmal
-// definiert, benutzt vom Ausdruck UND vom Fusstext des Druckfensters
-// ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich auseinander.
+// WELCHE Knoten gedruckt werden und was auf ihrer Zeile landet.
 function druckKnoten(opt, filter) {
-  // "Nur verwendete" heisst im AUSDRUCK: nur, wo ein Preis steht. Gezählt
-  // wird deshalb der BETRAG (`summen`), nicht das blosse Vorhandensein
-  // einer Zeile wie bei `verwendeteKnoten()`. Am Bildschirm ist dessen
-  // Definition richtig und bleibt -- dort soll eine eben angelegte Zeile
-  // mit noch offenem Preis nicht sofort wieder verschwinden. Auf dem
-  // Papier ist sie dagegen eine Zeile mit "–" im Total, und davon standen
-  // bei 3-stellig viele herum (November 2026 gemeldet: "scheinbar random
-  // Positionen, wo ich nichts drin habe"). Häufigster Fall: eine
-  // angeklickte Position der Preisliste ohne Ausmass -- die hat eine
-  // Zeile, aber `ausmassFehlt()` macht daraus 0.
-  // `summen` ist genau die Zahl der Total-Spalte (gerundet, inkl. MwSt):
-  // was dort leer bliebe, wird gar nicht erst gedruckt.
+  // `summen` ist genau die Zahl der Total-Spalte (gerundet, inkl. MwSt).
+  // Ein Knoten mit Betrag erscheint IMMER; ein leerer nur, wenn seine
+  // Stufe innerhalb von "Leere Positionen" liegt (`leereBis`, zusätzlich
+  // gedeckelt durch die Tiefe). Am Bildschirm heisst "verwendet" dagegen
+  // "hat eine Zeile" (verwendeteKnoten()) -- dort soll eine eben angelegte
+  // Zeile mit noch offenem Preis nicht sofort wieder verschwinden. Auf dem
+  // Papier wäre sie eine Zeile mit "–" im Total, und davon standen bei
+  // 3-stellig viele herum (November 2026 gemeldet). Häufigster Fall: eine
+  // angeklickte Position der Preisliste ohne Ausmass -- die hat eine Zeile,
+  // aber `ausmassFehlt()` macht daraus 0.
   const { summen } = summenMit(filter);
   // Die Tiefe ist ein HARTER DECKEL: gedruckt wird NUR, was der Katalog
   // führt, und nur bis zur gewählten Stellenzahl. Bei 2 also wirklich nur
@@ -6116,14 +6155,23 @@ function druckKnoten(opt, filter) {
   // genau so gemeldet (November 2026). Wer die einzelnen Zeilen sehen
   // will, schaltet "Unterpositionen einzeln" ein.
   const eigenstaendig = (nr) => !istEigen(nr) && katalogStufe(nr) <= opt.tiefe;
-  const knoten = alleKnoten().filter((k) => {
-    if (!eigenstaendig(k.nr)) return false;
-    // Die LEEREN Hauptgruppen hängen an ihrem eigenen Schalter: sie halten
-    // die Gliederung 0-9 vollständig und sind der einzige Ort, an dem ein
-    // "–" absichtlich steht.
-    if (katalogStufe(k.nr) === 1) return opt.alleHauptgruppen || !!summen[k.nr];
-    return !opt.nurVerwendete || !!summen[k.nr];
+  const leereBis = Math.min(opt.leereBis, opt.tiefe);
+  const alle = alleKnoten();
+  const gewaehlt = new Set();
+  alle.forEach((k) => {
+    if (!eigenstaendig(k.nr)) return;
+    if (summen[k.nr] || katalogStufe(k.nr) <= leereBis) gewaehlt.add(k.nr);
   });
+  // Zu jedem gedruckten Knoten stehen alle Katalog-Vorfahren mit im
+  // Ausdruck, auch wenn ihre Summe 0 ist (Plus und Minus können sich
+  // aufheben) -- eine "211" ohne ihre "21" und "2" darüber wäre nicht
+  // lesbar.
+  [...gewaehlt].forEach((nr) => {
+    vorfahren(nr).forEach((v) => {
+      if (eigenstaendig(v)) gewaehlt.add(v);
+    });
+  });
+  const knoten = alle.filter((k) => gewaehlt.has(k.nr));
 
   // Jede Zeile gehört GENAU EINEM gedruckten Knoten: dem nächsten
   // gedruckten Vorfahren (oder sich selbst). Vorher hiess die Regel "alle
@@ -6178,19 +6226,72 @@ function modulAnteileJeKnoten(mods, filter) {
   return map;
 }
 
-// Quer oder hoch? Hochkant ist der Normalfall; erst die Bemerkungsspalte
-// oder mehr als zwei Modulspalten sprengen die Breite.
+// Quer oder hoch entscheidet allein der Nutzer (Zeile "Format" im
+// Druckfenster). Die App schaltet nie von selbst um -- weder wegen
+// Bemerkungen noch wegen der Anzahl Module; reicht die Breite nicht, sagt
+// das Druckfenster das als Hinweis (druckUmfangAnzeigen()).
 function druckQuer(opt) {
-  return !!opt.bemerkungExtern || (!!opt.modulSpalten && module_().length > 2);
+  return opt.format === "quer";
 }
 
-function druckSeite(opt, modul) {
+// Blattmasse in mm: Ränder oben/rechts/unten/links. Die Blatthöhe liegt
+// 0.5 mm unter A4, sonst entstehen im PDF leere Folgeseiten.
+const DRUCK_BLATT = {
+  hoch: { breite: 210, hoehe: 296.5, rand: [15, 14, 16, 18] },
+  quer: { breite: 297, hoehe: 209.5, rand: [13, 15, 15, 15] }
+};
+// Spaltenbreiten in mm. Beträge brechen nie um; wird es zu eng, schrumpfen
+// die Betragsspalten gemeinsam, die Bezeichnung behält mindestens
+// DRUCK_BEZ_MIN -- und das Druckfenster zeigt den Hinweis.
+const DRUCK_SPALTE = { nr: 11, betrag: 19, total: 27, bezMin: 40 };
+
+// Spaltenbreiten in mm für die Betragsspalten: ohne Modul, je Modul, Total.
+// Eine Modulspalte wird so breit wie ihr längstes Wort (grob 1.6 mm je
+// Zeichen bei 8.6 pt), mindestens aber so breit wie ein Betrag; mehrere
+// Wörter brechen im Kopf um.
+function druckSpalten(opt, mods) {
+  const blatt = DRUCK_BLATT[druckQuer(opt) ? "quer" : "hoch"];
+  const inhalt = blatt.breite - blatt.rand[1] - blatt.rand[3];
+  const breiten = [];
+  if (mods.length) {
+    breiten.push(DRUCK_SPALTE.betrag);
+    mods.forEach((m) => {
+      const wort = Math.max(0, ...String(m.name || "").split(/\s+/).map((w) => w.length));
+      breiten.push(Math.min(30, Math.max(DRUCK_SPALTE.betrag, wort * 1.6 + 3.5)));
+    });
+  }
+  breiten.push(DRUCK_SPALTE.total);
+  const summe = breiten.reduce((s, b) => s + b, 0);
+  const frei = inhalt - DRUCK_SPALTE.nr - DRUCK_SPALTE.bezMin;
+  const faktor = summe > frei ? frei / summe : 1;
+  return breiten.map((b) => b * faktor);
+}
+
+// Die Kopfdaten-Bemerkungen als einzelne Zeilen: Zeilenumbrüche bleiben
+// erhalten, Zeilen mit "- " davor bekommen einen hängenden Einzug. Jede
+// Zeile ist ein eigener Eintrag, damit der Umbruch dazwischen trennen kann.
+function schlussZeilen(text) {
+  const zeilen = String(text || "")
+    .split("\n")
+    .map((z) => z.replace(/\s+$/, ""))
+    .filter((z) => z.trim());
+  return zeilen.map((z, i) => {
+    const m = z.match(/^\s*[-–•]\s+(.*)$/);
+    const naechste = zeilen[i + 1] || "";
+    const strich = !!m;
+    const eng = strich && /^\s*[-–•]\s+/.test(naechste);
+    return { text: m ? m[1] : z, strich, eng };
+  });
+}
+
+function druckAbschnitt(opt, modul) {
   const filter = modul ? (z) => z.modul === modul.id : () => true;
   const { gesamt } = summenMit(filter);
   const { summen, zeilenDavon, knoten: druckbar } = druckKnoten(opt, filter);
-  // Modulspalten nur auf der Gesamtseite -- eine Modulseite IST schon die
-  // Aufteilung.
-  const mods = !modul && opt.modulSpalten ? module_() : [];
+  // Modulspalten nur auf der Gesamtseite und nur bei "Spalten" -- eine
+  // Modulseite IST schon die Aufteilung, und "Ignorieren" druckt alles in
+  // einer einzigen Kostenspalte, ohne dass ein Modulname erscheint.
+  const mods = !modul && opt.modulArt === "spalten" ? module_() : [];
   const anteile = mods.length ? modulAnteileJeKnoten(mods, filter) : {};
   const anteilVon = (nr) => anteile[nr] || {};
 
@@ -6208,7 +6309,9 @@ function druckSeite(opt, modul) {
 
   const geld = (n) => (n ? franken(n) : "");
   // Mit Modulspalten kommt IMMER ZUERST "ohne Modul" (ohne Spaltentitel),
-  // dann je Modul eine Spalte, dann das Total.
+  // dann je Modul eine Spalte, dann das Total. Modulspalten ohne Betrag
+  // bleiben in ALLEN Zeilen leer; nur das Total einer leeren Zeile zeigt
+  // den Strich.
   const zahlen = (summe, teil, leer) =>
     (mods.length
       ? `<td class="r pr-geld">${
@@ -6216,13 +6319,27 @@ function druckSeite(opt, modul) {
         }</td>` + mods.map((m) => `<td class="r pr-geld">${geld(teil[m.id] || 0)}</td>`).join("")
       : "") + `<td class="r pr-geld">${leer ? "–" : geld(summe)}</td>`;
 
+  const breiten = druckSpalten(opt, mods);
+  const colgroup =
+    `<colgroup><col style="width:${DRUCK_SPALTE.nr}mm"><col>` +
+    breiten.map((b) => `<col style="width:${b.toFixed(2)}mm">`).join("") +
+    `</colgroup>`;
   const kopf =
     `<th class="pr-nr">BKP</th><th>Bezeichnung</th>` +
-    (opt.bemerkungExtern ? `<th style="width:30%">Bemerkungen</th>` : "") +
     (mods.length
       ? `<th class="r"></th>` + mods.map((m) => `<th class="r">${escapeHtml(m.name)}</th>`).join("")
       : "") +
     `<th class="r">Total</th>`;
+
+  // Bemerkungen zu Positionen als FUSSNOTEN: hochgestellte Ziffer hinter
+  // der Bezeichnung, fortlaufend in Druckreihenfolge, unten Ziffer und
+  // BKP-Nummer. Je Abschnitt beginnt die Zählung bei 1.
+  const noten = [];
+  const marke = (nr, text) => {
+    if (!text) return "";
+    noten.push({ nr, text });
+    return `<sup>${noten.length}</sup>`;
+  };
 
   let zeilen = "";
   druckbar.forEach((k) => {
@@ -6230,49 +6347,41 @@ function druckSeite(opt, modul) {
     // jede Zeile ihre BKP-Nummer und die Ebene ist die Stellenzahl.
     const e = katalogStufe(k.nr);
     const summe = summen[k.nr] || 0;
-    // Nur noch eine leere Hauptgruppe kann hier "leer" sein -- alles andere
-    // hat einen Betrag, sonst stünde es gar nicht da (siehe druckKnoten()).
+    // Leere und volle Zeilen sehen GLEICH aus -- einziger Unterschied ist
+    // der Strich in der Spalte Total.
     const leer = !summe;
-    const hg = e === 1;
-    const klasse = hg ? `pr-hg${leer ? " pr-leer" : ""}` : e === 2 ? "pr-g2" : "";
-    // Anteil am Gesamttotal, nur auf der Hauptgruppe -- die Frage "wo
-    // steckt das Geld?" beantwortet sich damit auf einen Blick.
-    const anteilText =
-      hg && summe && gesamt
-        ? `<span class="pr-anteil">${Math.round((summe / gesamt) * 100)}%</span>`
-        : "";
+    const klasse = e === 1 ? "pr-hg" : "pr-pos";
     const eigeneZeilen = zeilenDavon(k.nr);
-    // Bemerkungen stehen auf den Zeilen, unter denen nichts mehr gedruckt
+    // Bemerkungen hängen an den Zeilen, unter denen nichts mehr gedruckt
     // wird -- zusammengezogen, wie am Bildschirm. OHNE Stellen-Schranke:
     // mit der Tiefe als hartem Deckel ist die unterste gedruckte Zeile der
-    // Ort für das Detail, auch wenn das eine Hauptgruppe ist. Eine
-    // Schranke bei 3 hiesse: wer bei 2-stellig die Bemerkungen einschaltet,
-    // bekommt eine Spalte, die garantiert leer bleibt.
-    const zeigtBemerkung = !keinBlatt.has(k.nr);
+    // Ort für das Detail, auch wenn das eine Hauptgruppe ist. Bei
+    // "Unterpositionen einzeln" trägt jede Unterposition ihre eigene.
     const bemerkung =
-      opt.bemerkungExtern && zeigtBemerkung && !opt.unterpositionen
+      opt.bemerkungExtern && !keinBlatt.has(k.nr) && !opt.unterpositionen
         ? eigeneZeilen.map((z) => (z.extern || "").trim()).filter(Boolean).join(" · ")
         : "";
 
     zeilen += `<tr class="${klasse}">
       <td class="pr-nr">${escapeHtml(k.nr)}</td>
-      <td>${escapeHtml(k.titel)}${anteilText}</td>
-      ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(bemerkung)}</td>` : ""}
+      <td>${escapeHtml(k.titel)}${marke(k.nr, bemerkung)}</td>
       ${zahlen(summe, anteilVon(k.nr), leer)}
     </tr>`;
 
     if (!opt.unterpositionen) return;
     eigeneZeilen.forEach((z) => {
       const kosten = zeilenKosten(z);
-      // Dieselbe Zusage wie oben: mit "Nur verwendete" steht keine Zeile
-      // ohne Preis im Ausdruck, auch keine Unterzeile.
-      if (opt.nurVerwendete && !kosten) return;
+      // "Unterpositionen einzeln" zeigt nur Unterpositionen mit Betrag,
+      // unabhängig von "Leere Positionen".
+      if (!kosten) return;
       const teil = {};
       mods.forEach((m) => (teil[m.id] = z.modul === m.id ? kosten : 0));
       zeilen += `<tr class="pr-up">
         <td></td>
-        <td style="padding-left:14pt">${escapeHtml(z.beschrieb || "")}</td>
-        ${opt.bemerkungExtern ? `<td class="pr-bem">${escapeHtml(z.extern || "")}</td>` : ""}
+        <td style="padding-left:14pt">${escapeHtml(z.beschrieb || "")}${marke(
+          k.nr,
+          opt.bemerkungExtern ? (z.extern || "").trim() : ""
+        )}</td>
         ${zahlen(kosten, teil, false)}
       </tr>`;
     });
@@ -6283,19 +6392,18 @@ function druckSeite(opt, modul) {
   // damit, sie sagte dasselbe ein zweites Mal.
   const gesamtTeil = {};
   mods.forEach((m) => {
-    gesamtTeil[m.id] = mods.length ? modulGesamt(m.id, filter) : 0;
+    gesamtTeil[m.id] = modulGesamt(m.id, filter);
   });
   zeilen += `<tr class="pr-tot">
     <td></td>
     <td>${escapeHtml(modul ? `Total Modul ${modul.name}` : totalBeschriftung())}</td>
-    ${opt.bemerkungExtern ? "<td></td>" : ""}
     ${
       mods.length
-        ? `<td class="r">${geld(gesamt - mods.reduce((s, m) => s + gesamtTeil[m.id], 0))}</td>` +
-          mods.map((m) => `<td class="r">${geld(gesamtTeil[m.id])}</td>`).join("")
+        ? `<td class="r pr-geld">${geld(gesamt - mods.reduce((s, m) => s + gesamtTeil[m.id], 0))}</td>` +
+          mods.map((m) => `<td class="r pr-geld">${geld(gesamtTeil[m.id])}</td>`).join("")
         : ""
     }
-    <td class="r">CHF ${franken(gesamt)}</td>
+    <td class="r pr-geld">CHF ${franken(gesamt)}</td>
   </tr>`;
 
   // Kopf: Titel und Gesamtpreis gross, darunter grau die Einordnung.
@@ -6316,7 +6424,45 @@ function druckSeite(opt, modul) {
     .filter(Boolean)
     .join(" · ");
 
-  return `<section class="pr-seite">
+  // Die Grundlagen zeilenweise, damit der Umbruch auch einen langen Text
+  // nicht abschneidet.
+  const grundlagen =
+    offen.grundlagen && !modul
+      ? `<div class="pr-grundlagen">${String(offen.grundlagen)
+          .split("\n")
+          .map((z) => `<div>${escapeHtml(z)}</div>`)
+          .join("")}</div>`
+      : "";
+
+  // EIN Block unter der Totalzeile: zuerst die Bemerkungen aus den
+  // Kopfdaten (immer, sobald das Feld Text hat -- unabhängig vom Schalter
+  // für Positionsbemerkungen, und nur auf der Gesamtschätzung), danach die
+  // Fussnoten zu den Positionen. Fehlen die Kopfdaten-Bemerkungen, steht
+  // "Bemerkungen" als Titel über den Fussnoten. Ohne jeden Text entfällt
+  // der Block samt Linie.
+  const schluss = !modul ? schlussZeilen(offen.schlussbemerkung) : [];
+  const eintraege = [];
+  schluss.forEach((z, i) => {
+    eintraege.push(
+      `<div class="pr-note${z.eng ? " pr-eng" : ""}"><div class="pr-note-l${
+        i === 0 ? " pr-m" : ""
+      }">${i === 0 ? "Bemerkungen" : ""}</div><div class="pr-note-r${
+        z.strich ? " pr-strich" : ""
+      }">${escapeHtml(z.text)}</div></div>`
+    );
+  });
+  noten.forEach((n, i) => {
+    const titel = !schluss.length && i === 0 ? `<div class="pr-note-titel pr-m">Bemerkungen</div>` : "";
+    eintraege.push(
+      `<div class="pr-note"><div class="pr-note-l">${titel}<sup>${i + 1}</sup> BKP ${escapeHtml(
+        n.nr
+      )}</div><div class="pr-note-r">${titel ? `<div class="pr-note-titel">&nbsp;</div>` : ""}${escapeHtml(
+        n.text
+      )}</div></div>`
+    );
+  });
+
+  return `<section class="pr-abschnitt">
     <div class="pr-kopf">
       <div class="pr-kopf-gross">
         <span>${escapeHtml(offen.titel || "")}${
@@ -6328,27 +6474,13 @@ function druckSeite(opt, modul) {
         bandbreite
       )}</span></div>
     </div>
-    ${
-      offen.grundlagen && !modul
-        ? `<div class="pr-grundlagen" style="max-width:${druckQuer(opt) ? 70 : 100}%">${escapeHtml(
-            offen.grundlagen
-          )}</div>`
-        : ""
-    }
+    ${grundlagen}
     <table class="pr-table" style="--s:${DRUCK_ZEILENHOEHE[opt.tiefe] || 1}">
+      ${colgroup}
       <thead><tr>${kopf}</tr></thead>
       <tbody>${zeilen}</tbody>
     </table>
-    ${
-      // Die Bemerkungen am Schluss (Vorbehalte, nicht Einberechnetes)
-      // stehen wie die Grundlagen EINMAL auf der Gesamtschätzung, nicht
-      // auf jeder Modulseite -- sie gelten für das Ganze.
-      offen.schlussbemerkung && !modul
-        ? `<div class="pr-schluss"><div class="pr-schluss-titel">Bemerkungen</div>${escapeHtml(
-            offen.schlussbemerkung
-          )}</div>`
-        : ""
-    }
+    ${eintraege.length ? `<div class="pr-noten">${eintraege.join("")}</div>` : ""}
   </section>`;
 }
 
@@ -6363,43 +6495,176 @@ function modulGesamt(modulId, filter) {
   return summe;
 }
 
-// Je flacher die Gliederung, desto höher die Zeilen: eine Seite mit elf
-// Hauptgruppen soll ruhig gefüllt sein und nicht oben kleben.
-const DRUCK_ZEILENHOEHE = { 1: 1.9, 2: 1.25, 3: 1, 4: 1 };
+// Nur bei Tiefe 1 sind die Zeilen höher: eine Seite mit elf Hauptgruppen
+// soll ruhig gefüllt sein und nicht oben kleben. Darunter gilt der
+// Innenabstand von 2.3 pt.
+const DRUCK_ZEILENHOEHE = { 1: 1.9 };
 
-function renderDruck(opt) {
-  const seiten = [druckSeite(opt, null)];
-  if (opt.modulSeiten) {
+// Rendert den ganzen Ausdruck nach #printView und verteilt ihn selbst auf
+// A4-Blätter (umbrechen()). Liefert Seitenzahl, Zeilenzahl und ob die
+// Betragsspalten zu eng sind -- dieselben Zahlen, die das Druckfenster
+// zeigt und die nachher gedruckt werden.
+//
+// Gemessen wird am BILDSCHIRM: #printView steht dafür ausserhalb des
+// sichtbaren Bereichs (position: fixed, 0 x 0, overflow: hidden) und die
+// .pr-*-Regeln gelten nicht nur in @media print. Vor dem Messen müssen
+// beide Nudica-Schnitte geladen sein, sonst misst man die Ersatzschrift.
+async function renderDruck(opt) {
+  await Promise.all([
+    document.fonts.load('8.6pt "Nudica-Light"'),
+    document.fonts.load('8.6pt "Nudica-Medium"')
+  ]).catch(() => {});
+  const abschnitte = [druckAbschnitt(opt, null)];
+  if (opt.modulArt === "seiten") {
     const { summen } = modulSummen();
     // Module ohne eine einzige Zeile bekommen keine Seite -- ein Blatt mit
     // lauter Nullen hilft niemandem.
     module_()
       .filter((m) => summen[m.id])
-      .forEach((m) => seiten.push(druckSeite(opt, m)));
+      .forEach((m) => abschnitte.push(druckAbschnitt(opt, m)));
   }
-  // Seitenformat und Fusszeile gehören zum gerechneten Ausdruck, nicht in
-  // die feste Regel: ob hoch oder quer hängt von den Optionen ab. Die
-  // Fusszeile läuft über die @page-Randfelder -- Chromium kann sie und
-  // zählt `counter(pages)` richtig.
   const quer = druckQuer(opt);
+  const view = document.getElementById("printView");
+  // Nur das Seitenformat steht noch im eigenen <style>: die Ränder sitzen
+  // als Innenabstand im Blatt (.pr-blatt), die Fusszeile ist ein eigenes
+  // Element auf jedem Blatt -- @page-Randfelder druckte nur Chromium,
+  // Firefox und Safari liessen die Fusszeile weg.
+  view.innerHTML =
+    `<style>@page { size: A4 ${quer ? "landscape" : "portrait"}; margin: 0; }</style>` +
+    `<div class="pr-quelle">${abschnitte.join("")}</div><div class="pr-blaetter"></div>`;
+  const quelle = view.querySelector(".pr-quelle");
+  const ziel = view.querySelector(".pr-blaetter");
+  const blaetter = umbrechen(quelle, ziel, quer);
+  quelle.remove();
+
   const fuss = [projektLabel(offen), offen.titel].filter(Boolean).join(" · ");
-  const stil = `@page {
-      size: A4 ${quer ? "landscape" : "portrait"};
-      margin: ${quer ? "13mm 15mm 15mm 15mm" : "15mm 14mm 16mm 18mm"};
-      @bottom-left { content: "${cssText(fuss)}"; font-family: ${CSS_FONT_LIGHT}; font-size: 8.6pt; color: #8c8c8c; }
-      @bottom-right { content: "Seite " counter(page) " / " counter(pages); font-family: ${CSS_FONT_LIGHT}; font-size: 8.6pt; color: #8c8c8c; }
-    }`;
-  document.getElementById("printView").innerHTML =
-    `<style>${stil}</style>` + seiten.join("");
+  blaetter.forEach((b, i) => {
+    const f = document.createElement("div");
+    f.className = "pr-fuss";
+    f.innerHTML = `<span>${escapeHtml(fuss)}</span><span>Seite ${i + 1} / ${blaetter.length}</span>`;
+    b.append(f);
+  });
+
+  const zeilen = view.querySelectorAll("tr.pr-hg, tr.pr-pos, tr.pr-up").length;
+  // Beträge brechen nie um: ragt einer über seine Zelle hinaus, ist die
+  // Breite in dieser Ausrichtung zu knapp.
+  const zuEng = [...view.querySelectorAll("td.pr-geld")].some(
+    (td) => td.scrollWidth > td.clientWidth + 1
+  );
+  return { seiten: blaetter.length, zeilen, zuEng };
 }
 
-// Ein Text als CSS-String-Literal: in `content:` darf weder ein
-// Anführungszeichen noch ein Backslash roh stehen, und ein Projektname
-// kann beides enthalten.
-function cssText(text) {
-  return String(text || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+// Verteilt die Abschnitte aus `quelle` auf Blätter in `ziel`. Jeder
+// Abschnitt beginnt auf einem neuen Blatt; der Kopf steht nur auf dessen
+// erstem Blatt, der Tabellenkopf auf jedem Blatt mit Tabelle.
+// Gemessen wird gegen die Unterkante des Blattinhalts; je Gruppe
+// (Grundlagen-Zeilen, Tabellenzeilen, Bemerkungs-Einträge) wird alles auf
+// einmal angehängt und die erste Einheit gesucht, die hinausragt -- ein
+// Layout je Blatt statt eines je Zeile.
+function umbrechen(quelle, ziel, quer) {
+  const blaetter = [];
+  let blatt;
+  const neuesBlatt = () => {
+    blatt = document.createElement("div");
+    blatt.className = `pr-blatt ${quer ? "pr-quer" : "pr-hoch"}`;
+    ziel.append(blatt);
+    blaetter.push(blatt);
+  };
+  const grenze = () =>
+    blatt.getBoundingClientRect().bottom - parseFloat(getComputedStyle(blatt).paddingBottom) + 0.5;
+  const innenHoehe = () => {
+    const s = getComputedStyle(blatt);
+    return blatt.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+  };
+
+  // `einheiten` nacheinander in Hüllen auf Blätter verteilen. huelle(n)
+  // liefert für den n-ten Anlauf die Hülle (z.B. eine Tabelle mit Kopf)
+  // und das Element darin, das die Einheiten aufnimmt. `regel` darf den
+  // Schnitt verschieben (Hauptgruppe nie als letzte Zeile usw.); liefert
+  // sie 0, wandert alles aufs nächste Blatt.
+  const fliesse = (einheiten, huelle, regel) => {
+    let rest = einheiten;
+    let anlauf = 0;
+    while (rest.length) {
+      const warLeer = !blatt.children.length;
+      const { wrap, aufnahme } = huelle(anlauf++);
+      blatt.append(wrap);
+      aufnahme.append(...rest);
+      const g = grenze();
+      const idx = rest.findIndex((e) => e.getBoundingClientRect().bottom > g);
+      if (idx < 0) return;
+      let schnitt = regel ? regel(idx, rest, warLeer, wrap) : idx;
+      // Eine einzelne Einheit, die höher ist als ein leeres Blatt, bleibt
+      // stehen (und wird abgeschnitten) -- sonst käme man nie weiter.
+      if (schnitt <= 0 && warLeer) schnitt = 1;
+      if (schnitt <= 0) {
+        wrap.remove();
+        neuesBlatt();
+        anlauf--;
+        continue;
+      }
+      rest.slice(schnitt).forEach((e) => e.remove());
+      rest = rest.slice(schnitt);
+      neuesBlatt();
+    }
+  };
+
+  const hatKlasse = (el, k) => !!el && el.classList.contains(k);
+  const zeilenRegel = (idx, rest) => {
+    let s = idx;
+    // Die Totalzeile steht nie allein: sie nimmt die Zeile davor mit.
+    if (hatKlasse(rest[s], "pr-tot") && s > 0) s--;
+    // Eine Hauptgruppe steht nie als letzte Zeile, wenn ihre erste
+    // Position erst auf dem nächsten Blatt folgt.
+    while (
+      s > 0 &&
+      hatKlasse(rest[s - 1], "pr-hg") &&
+      rest[s] &&
+      !hatKlasse(rest[s], "pr-hg") &&
+      !hatKlasse(rest[s], "pr-tot")
+    ) {
+      s--;
+    }
+    return s;
+  };
+  // Der Bemerkungsblock bleibt zusammen und rückt sonst aufs nächste Blatt;
+  // nur wenn er auch dort nicht Platz hätte, wird zwischen den Einträgen
+  // getrennt.
+  const notenRegel = (idx, rest, warLeer, wrap) =>
+    !warLeer && wrap.getBoundingClientRect().height <= innenHoehe() ? 0 : idx;
+
+  [...quelle.querySelectorAll(".pr-abschnitt")].forEach((abschnitt) => {
+    neuesBlatt();
+    blatt.append(abschnitt.querySelector(".pr-kopf"));
+    const grund = abschnitt.querySelector(".pr-grundlagen");
+    if (grund) {
+      fliesse([...grund.children], () => {
+        const w = grund.cloneNode(false);
+        return { wrap: w, aufnahme: w };
+      });
+    }
+    const tabelle = abschnitt.querySelector("table");
+    fliesse([...tabelle.tBodies[0].rows], () => {
+      const t = tabelle.cloneNode(false);
+      t.append(tabelle.querySelector("colgroup").cloneNode(true), tabelle.tHead.cloneNode(true));
+      return { wrap: t, aufnahme: t.createTBody() };
+    }, zeilenRegel);
+    const noten = abschnitt.querySelector(".pr-noten");
+    if (noten) {
+      fliesse(
+        [...noten.children],
+        (n) => {
+          const w = noten.cloneNode(false);
+          if (n > 0) w.classList.add("pr-folge");
+          return { wrap: w, aufnahme: w };
+        },
+        notenRegel
+      );
+    }
+  });
+  return blaetter;
 }
-const CSS_FONT_LIGHT = '"Nudica-Light", system-ui, sans-serif';
+
 
 // ---------- Init ----------
 
@@ -6544,11 +6809,13 @@ function init() {
   const druckBox = document.getElementById("druckOverlay");
   druckBox.addEventListener("change", druckUmfangAnzeigen);
   druckBox.addEventListener("click", (e) => {
-    const seg = e.target.closest("#druckTiefeSeg button, #druckModulSeg button");
+    const seg = e.target.closest(".bk-druck-seg button");
     if (!seg) return;
-    const istTiefe = !!seg.dataset.tiefe;
-    setzeSegAktiv(istTiefe ? "druckTiefeSeg" : "druckModulSeg",
-      istTiefe ? "tiefe" : "modul", istTiefe ? seg.dataset.tiefe : seg.dataset.modul);
+    const segId = seg.parentElement.id;
+    const key = DRUCK_SEGS[segId];
+    if (!key) return;
+    setzeSegAktiv(segId, key, seg.dataset[key]);
+    if (segId === "druckTiefeSeg") druckLeereAnpassen();
     druckUmfangAnzeigen();
   });
 

@@ -2562,9 +2562,9 @@ Tabelle steht zuerst das Total der Positionen *ohne* Modulzuordnung
 ("Total ±25% ohne Module"), darunter je Modul eine eigene Zeile mit "+",
 zuletzt das Gesamttotal über alles. Dieselbe Reihenfolge haben die
 Kennzahl-Kacheln oben: nach "Durchgegangen" zuerst "Baukosten ohne Module",
-dann je Modul eine Kachel mit Betrag und Anteil am Total. Im Ausdruck wird
-entweder je Modul eine Spalte eingeblendet oder je Modul eine eigene Seite
-gedruckt — eines von beidem, siehe "Ausdruck".
+dann je Modul eine Kachel mit Betrag und Anteil am Total. Im Ausdruck werden
+die Module ignoriert, als Spalten eingeblendet oder je Modul auf eine eigene
+Seite gedruckt — eines von dreien, siehe "Ausdruck".
 
 Die Beträge **im Baum bleiben vollständig**: eine Positions- oder
 Gruppenzeile zeigt, was diese BKP-Nummer kostet — unabhängig davon, welchem
@@ -2647,97 +2647,119 @@ als sei die Berechnung weg, obwohl die Datei unberührt im Ordner lag.
 
 Der Ausdruck ist **unabhängig von der Bildschirmansicht** und hat einen
 eigenen Dialog ("Drucken …"); er rendert eine eigene Tabelle (`renderDruck()`
-nach `#printView`) statt die Ansicht zu drucken. Nur so lassen sich die
-folgenden Regeln unabhängig von der gerade eingestellten Ebene umsetzen.
-Die Einstellungen gehören zur Schätzung (nicht zum Gerät) und werden
-mitgespeichert.
+nach `#printView`) statt die Ansicht zu drucken, und **verteilt sie selbst
+auf A4-Blätter** (siehe unten). Nur so lassen sich die folgenden Regeln
+unabhängig von der gerade eingestellten Ebene umsetzen. Die Einstellungen
+gehören zur Schätzung (nicht zum Gerät) und werden mitgespeichert.
 
-Das Fenster ist eine **Liste aus Zeilen**: links die Beschriftung, rechts
-das Bedienelement (Schalter oder Umschaltleiste). Die Erklärung zu einer
-Zeile steht nicht mehr darunter, sondern in einem dunklen Kasten, der beim
-Überfahren des runden **?** erscheint — sechs Erklärungstexte unter sechs
-Häkchen machten aus dem Fenster eine Textwand. Unten links steht, was
-dieser Ausdruck wird (**"1 Seite · 21 Zeilen"**), und zwar schon *bevor*
-man ihn auslöst; die Zahl rechnet bei jeder Änderung neu. Kopfzeile und
-Fusszeile stehen fest, nur die Mitte scrollt — vorher war das Fenster ein
-Bottom-Sheet und rutschte unten aus dem Bild.
+Das Fenster ("Drucken · A4") ist eine **Liste aus Zeilen**: links die
+Beschriftung, rechts das Bedienelement (Schalter oder Umschaltleiste). Die
+Erklärung zu einer Zeile steht in einem dunklen Kasten, der beim Überfahren
+des runden **?** erscheint. Unten links steht, was dieser Ausdruck wird
+(**"2 Seiten · 31 Zeilen"**), und zwar schon *bevor* man ihn auslöst: die
+Zahlen kommen aus demselben Seitenumbruch, der nachher gedruckt wird, und
+rechnen bei jeder Änderung neu. Kopfzeile und Fusszeile stehen fest, nur die
+Mitte scrollt.
 
 | Option | Standard | Wirkung |
 |---|---|---|
 | **Gliederungstiefe** 1 / 2 / 3 / 4 | **3** | Bis zu welcher Stelle der BKP-Nummer eine eigene Zeile gedruckt wird: 1 = nur die Hauptgruppen 0–9, 2 = bis "10, 11, 12 …", 3 = bis "111, 112 …", 4 = bis zur Gattung "112.1". Tiefer führt der Katalog nicht. Ein **harter Deckel**: alles darunter wird in die gewählte Stufe **eingerechnet** — das Gesamttotal ist in jeder Tiefe dasselbe |
-| Leere Hauptgruppen | an | Die einstelligen Gruppen 0–9 erscheinen auch ohne Eintrag, damit die Gliederung vollständig bleibt und nichts vergessen geht. Sie sind damit der **einzige** Ort, an dem absichtlich ein "–" steht; wer auch das nicht will, schaltet sie aus |
-| Nur verwendete Positionen | an | **Nur, wo ein Preis steht.** Gezählt wird der Betrag, nicht das blosse Vorhandensein einer Zeile: eine angeklickte Position der Preisliste ohne Ausmass hat zwar eine Zeile, aber keinen Betrag — und erschien früher mit "–" im Total. Mit dieser Option steht im Ausdruck **keine Zeile ohne Preis**, auch keine Unterzeile. Einzige Ausnahme sind die leeren Hauptgruppen, die an ihrem eigenen Schalter hängen |
-| Unterpositionen einzeln | **aus** | Aus: nur die Positionssummen; die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst (wie es in der Excel die `TEXTJOIN`-Formel tat). Ausmass/Einheit/Kennwert bleiben dann leer, sobald mehr als eine Unterposition dahintersteckt — eine Summe aus "m²" und "Stk" wäre schlicht falsch |
-| Bemerkungen mitdrucken | an | Die Spalte **Notizen** wird nie gedruckt — die ist intern; auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen. Diese Spalte **bricht um**: aneinandergereihte Bemerkungen werden lang und liefen sonst über den Blattrand |
-| Module: Eigene Spalten *oder* Je Modul eine Seite | Eigene Spalten | Genau eines von beidem. Spalten: je Modul eine Kostenspalte, "Kosten" bleibt die Gesamtsumme. Seiten: siehe unten. Die Zeile erscheint nur, wenn es Module gibt |
+| **Leere Positionen** Keine / 1-stellige / bis 2-stellige / … | **1-stellige** | Welche Positionen **ohne Betrag** trotzdem gedruckt werden. "Keine": nur, wo ein Preis steht. "1-stellige": die Hauptgruppen 0–9 erscheinen auch leer, damit die Gliederung vollständig bleibt und nichts vergessen geht. "bis 2-stellige": zusätzlich leere Gruppen wie 21, 22 … usw. Es erscheinen nur Stufen bis zur gewählten Gliederungstiefe; wird die Tiefe kleiner, springt die Auswahl auf die höchste noch mögliche Stufe. Positionen **mit** Betrag erscheinen immer, und zu jeder gedruckten Position stehen alle übergeordneten Gruppen mit im Ausdruck (auch wenn deren Summe 0 ist, etwa weil sich Plus und Minus aufheben). Im groben Aufbau gibt es nur "Keine" und "1-stellige" |
+| **Module**: Ignorieren / Spalten / Je eine Seite | Spalten | Ignorieren: alle Beträge in einer einzigen Kostenspalte, kein Modulname erscheint irgendwo. Spalten: je Modul eine Kostenspalte, zuerst die Beträge ohne Modul (ohne Spaltentitel), rechts das Total. Je eine Seite: siehe unten. Die Zeile erscheint nur, wenn es Module gibt |
+| **Format**: Hoch / Quer | **Hoch** | Gilt für den ganzen Ausdruck, auch für die Modulseiten. Die App schaltet **nie von selbst** um — weder wegen Bemerkungen noch wegen der Anzahl Module. Reicht die Breite in der gewählten Ausrichtung nicht für alle Beträge (viele Modulspalten im Hochformat), steht im Fenster der Hinweis "Die Modulspalten haben im Hochformat nicht genug Platz"; Drucken bleibt trotzdem möglich. Bestehende Schätzungen ohne das Feld drucken hoch |
+| Unterpositionen einzeln | **aus** | Aus: nur die Positionssummen; die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst. An: jede Unterposition **mit Betrag** als eigene, eingerückte Zeile (Unterpositionen ohne Betrag nie, unabhängig von "Leere Positionen"). Ausmass/Einheit/Kennwert erscheinen auch dann nicht |
+| Bemerkungen zu Positionen | an | Die Bemerkungen der Unterpositionen als **Fussnoten** unter der Tabelle (siehe unten). Die Spalte **Notizen** wird nie gedruckt — die ist intern. Unter dem Schalter steht der Hinweis: "Grundlagen und Bemerkungen aus den Kopfdaten werden immer gedruckt" |
 
 **Jede gedruckte Zeile trägt ihre BKP-Nummer.** Eigene Unterkapitel haben
 keine Nummer (sie sind frei benannte Gliederung unterhalb der Norm) und
 bekommen deshalb **keine eigene Zeile im Ausdruck** — ihre Beträge rechnen
 in den tiefsten gedruckten Katalogknoten hoch. Wer die einzelnen Zeilen
-sehen will, schaltet "Unterpositionen einzeln" ein. Die frühere Option
-"Eigene Unterkapitel einzeln aufführen" entfällt damit, ebenso die
-Modul-Aufstellung über dem Total (die Modulspalten zeigen dasselbe).
-Bestehende Schätzungen werden beim Öffnen umgestellt (`migriere()` →
-`heileDruck()`): die alten Felder verschwinden, eine fehlende Tiefe wird 3,
-und waren beide Modul-Arten gesetzt, bleiben die Spalten.
+sehen will, schaltet "Unterpositionen einzeln" ein.
 
-**Je Modul eine eigene Seite** gibt jedem Modul ein eigenes Blatt: gleiche
-Tabelle, gleiche Regeln, aber nur mit den Zeilen dieses Moduls, mit dessen
-Summen auf allen Ebenen und einem eigenen Schluss ("Total Modul Dach").
-Gedacht für Teilbereiche, über die separat entschieden oder abgerechnet wird
-— man kann das Blatt für sich weitergeben. Die Modulspalten bleiben dort weg
-(eine Modulseite *ist* schon die Aufteilung), und Module ohne eine einzige
-Zeile bekommen kein Blatt (`druckSeite()` in `baukosten/app.js`).
+Bestehende Schätzungen werden beim Öffnen umgestellt (`migriere()` →
+`heileDruck()`), die alten Felder verschwinden beim nächsten Speichern:
+die früheren Schalter "Leere Hauptgruppen" und "Nur verwendete Positionen"
+werden zu "Leere Positionen" (war "Nur verwendete" aus → "bis 4-stellige";
+sonst war "Leere Hauptgruppen" aus → "Keine"; sonst "1-stellige"),
+"Eigene Spalten"/"Je Modul eine Seite" zu "Spalten"/"Je eine Seite" (waren
+beide oder keines gesetzt, bleiben die Spalten); eine fehlende Tiefe wird 3,
+ein fehlendes Format "Hoch". Noch ältere Felder ("Eigene Unterkapitel
+einzeln aufführen", "Als Aufstellung über dem Total") entfallen ersatzlos.
+
+**Je eine Seite** gibt jedem Modul einen eigenen Abschnitt auf einem neuen
+Blatt: gleiche Tabelle, gleiche Regeln, aber nur mit den Zeilen dieses
+Moduls, mit dessen Summen auf allen Ebenen und einem eigenen Schluss ("Total
+Modul Dach"). Gedacht für Teilbereiche, über die separat entschieden oder
+abgerechnet wird — man kann das Blatt für sich weitergeben. Die Modulspalten
+bleiben dort weg (eine Modulseite *ist* schon die Aufteilung), und Module
+ohne eine einzige Zeile bekommen kein Blatt (`druckAbschnitt()` in
+`baukosten/app.js`). Die Seitenzahl läuft über den ganzen Ausdruck durch.
 
 #### Wie der Ausdruck aussieht
 
 **Schwarz/Weiss und Graustufen** — kein Akzentblau, kein Beige. Und **eine
 einzige Schriftgrösse** (8.6pt) für alles: Spaltentitel, Tabelle, Totalzeile,
-Fusszeile. Unterschieden wird nur über Nudica Light, Nudica Medium und Grau.
-Einzige Ausnahme sind Titel und Gesamtpreis zuoberst (Medium, 15pt). Eine
-Kostenschätzung geht an die Bauherrschaft: dort soll nichts bunt sein und
-nichts wichtiger aussehen, als es ist.
+Fussnoten, Fusszeile. Unterschieden wird nur über Nudica Light, Nudica Medium
+und Grau. Einzige Ausnahme sind Titel und Gesamtpreis zuoberst (Medium, 15pt).
+Eine Kostenschätzung geht an die Bauherrschaft: dort soll nichts bunt sein
+und nichts wichtiger aussehen, als es ist.
 
 **Ausmass, Einheit und Kennwert erscheinen NIE** — auch nicht bei
 "Unterpositionen einzeln". Je Zeile steht nur der Betrag. Die Kennwerte sind
 Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
 
-- **Kopf**: links der Titel, rechts `CHF <Gesamttotal>`; darunter grau links
-  "Genauigkeit ±25% · 027 – Dachausbau Lindenweg · Kostenstand Oktober 2026",
-  rechts "Bandbreite 219'100 – 365'100" (dieselbe Rechnung wie die Kachel).
-  Dann eine 1.2pt-Linie und die "Grundlagen" aus den Kopfdaten. Genauigkeit
-  und MwSt-Satz stehen je **genau einmal** auf der Seite.
-- **Format**: hochkant — ausser die Bemerkungsspalte ist an **oder** es
-  stehen mehr als zwei Modulspalten. Dann quer. Die Modulseiten folgen dem
-  Format der Gesamtseite.
-- **Spalten**: `BKP | Bezeichnung | [Bemerkungen] | [ohne Modul | je Modul] |
-  Total`. Mit Modulspalten kommt **immer zuerst** die Spalte "ohne Modul"
-  (ohne Spaltentitel), dann je Modul eine. So rechnet jede Zeile von links
-  nach rechts auf — auch die Totalzeile (235'700 + 28'300 + 28'100 =
-  292'100).
-- **Bemerkungen** stehen auf den Zeilen, unter denen nichts mehr gedruckt
-  wird — bei 2-stellig also auf "21", bei 4-stellig auf "211.1".
-- **Hauptgruppen** stehen auf grauem Band, mit ihrem Anteil am Gesamttotal in
-  Prozent dahinter. Eine **leere** Hauptgruppe steht grau, ohne Band, mit "–"
-  als Total: sie gehört zur Gliederung, hat aber nichts zu sagen.
-  Zweistellige Gruppen sind Medium, drei- und vierstellige Light. Eigene
-  Unterkapitel stehen ohne Nummer und leicht eingerückt.
-- **Zeilenhöhe nach Tiefe**: bei 1-stellig ×1.9, bei 2-stellig ×1.25 — eine
-  Seite mit elf Hauptgruppen soll ruhig gefüllt sein und nicht oben kleben.
-- **Fusszeile** über die `@page`-Randfelder: links Projekt und Titel, rechts
-  "Seite x / y". **Chrome druckt sie, Safari nicht** — WebKit verwirft die
-  Randfelder. In Safari fehlt die Fusszeile also; der Ausdruck ist sonst
-  identisch.
-- Die frühere Aufstellung "Total ohne Module / Modul … / Total" unter der
-  Tabelle entfällt — das steht jetzt in der Totalzeile.
-- **Bemerkungen am Schluss**: unter der Totalzeile, nach einer feinen Linie
-  und der grauen Überschrift "Bemerkungen", steht der Freitext aus den
-  Kopfdaten ("Bemerkungen am Schluss des Ausdrucks") — der Ort für
-  Vorbehalte und alles, was *nicht* einberechnet ist. Zeilenumbrüche
-  bleiben erhalten, der Block ist auf rund 120 mm Breite begrenzt, damit er
-  lesbar bleibt. Bewusst nicht grau wie die Grundlagen: er ist Teil der
-  Aussage. Ist das Feld leer, fehlt der Block samt Linie.
+- **Kopf** (nur auf dem ersten Blatt eines Abschnitts): links der Titel,
+  rechts `CHF <Gesamttotal>`; darunter grau links "Genauigkeit ±25% · 027 –
+  Dachausbau Lindenweg · Kostenstand Oktober 2026", rechts "Bandbreite
+  219'100 – 365'100" (dieselbe Rechnung wie die Kachel). Dann eine
+  1.2pt-Linie und die "Grundlagen" aus den Kopfdaten. Genauigkeit und
+  MwSt-Satz stehen je **genau einmal** auf der Seite, keine Prozentanteile
+  bei den Hauptgruppen.
+- **Blatt**: A4 hoch (Ränder 15/14/16/18 mm) oder quer (13/15/15/15 mm,
+  oben/rechts/unten/links), je nach "Format".
+- **Spalten**: `BKP | Bezeichnung | [ohne Modul | je Modul] | Total`, mit
+  **festen Breiten**, damit sie auf allen Blättern fluchten. Mit
+  Modulspalten kommt **immer zuerst** die Spalte "ohne Modul" (ohne
+  Spaltentitel), dann je Modul eine. So rechnet jede Zeile von links nach
+  rechts auf — auch die Totalzeile (235'700 + 28'300 + 28'100 = 292'100).
+  Modulnamen und Bezeichnungen dürfen umbrechen, Beträge nie; Modulspalten
+  ohne Betrag bleiben in allen Zeilen leer.
+- **Hauptgruppen** stehen in Medium, mit 7pt Luft darüber und einer
+  schwarzen Linie (0.8pt) darunter — keine grauen Balken mehr. Alles
+  darunter steht in Light mit feiner grauer Linie. **Leere und volle Zeilen
+  sehen gleich aus**: gleiche Schrift, Farbe, Höhe und Linien; der einzige
+  Unterschied ist das "–" in der Spalte Total. Bei Tiefe 1 sind die Zeilen
+  höher (×1.9), damit eine Seite mit elf Hauptgruppen nicht oben klebt.
+- **Bemerkungen** — EIN Block unter der Totalzeile, nach einer feinen Linie,
+  links eine 32-mm-Spalte, rechts der Text, in normaler Textfarbe:
+  - Zuerst die **Bemerkungen aus den Kopfdaten** ("Bemerkungen am Schluss
+    des Ausdrucks"), links "Bemerkungen" in Medium. Sie werden immer
+    gedruckt, sobald das Feld Text hat — unabhängig vom Schalter.
+    Zeilenumbrüche bleiben erhalten; Zeilen, die mit "- " beginnen, stehen
+    mit hängendem Einzug. Nur auf der Gesamtschätzung, nicht auf den
+    Modulseiten.
+  - Danach die **Bemerkungen zu Positionen** als Fussnoten: hochgestellte
+    Ziffer hinter der Bezeichnung, fortlaufend in Druckreihenfolge; unten
+    links Ziffer und BKP-Nummer ("¹ BKP 21"), rechts der Text. Die Ziffer
+    steht auf der untersten gedruckten Zeile (bei 2-stellig also auf "21"),
+    mehrere Bemerkungen darunter werden mit " · " zusammengezogen. Bei
+    "Unterpositionen einzeln" hat jede Unterposition mit Bemerkung ihre
+    eigene Ziffer, unten steht die BKP-Nummer der Position. Auf den
+    Modulseiten nur Bemerkungen aus Zeilen dieses Moduls, Zählung ab 1.
+  - Fehlen die Kopfdaten-Bemerkungen, steht "Bemerkungen" als Titel über
+    den Fussnoten. Ohne jeden Text entfällt der Block samt Linie.
+- **Seitenumbruch macht die App selbst** (`umbrechen()`): die Zeilen werden
+  am Bildschirm gemessen und auf Blätter verteilt, die genau eine
+  Papierseite gross sind. Deshalb stimmt die Seitenzahl im Dialog mit dem
+  PDF überein, und die **Fusszeile** (links Projekt und Titel, rechts
+  "Seite 2 / 3", über den ganzen Ausdruck gezählt) steht in **jedem
+  Browser** auf jedem Blatt — vorher lief sie über `@page`-Randfelder, die
+  nur Chrome druckte. Der Tabellenkopf wiederholt sich auf jedem Blatt. Eine
+  Hauptgruppe steht nie als letzte Zeile, wenn ihre erste Position erst auf
+  dem nächsten Blatt folgt; die Totalzeile steht nie allein; der
+  Bemerkungsblock bleibt zusammen und rückt sonst aufs nächste Blatt (ist er
+  länger als ein Blatt, wird zwischen den Absätzen bzw. Fussnoten getrennt);
+  lange Grundlagen werden zeilenweise umbrochen, nichts wird abgeschnitten.
 
 Die Modulseiten tragen denselben Kopf mit dem Zusatz "— Modul Dach", ihr
 eigenes Total und ihre eigene Bandbreite (ohne die "Grundlagen" und ohne die

@@ -769,23 +769,31 @@ in die Root-Datei.
   standen bei 2-stellig sämtliche Unterpositionen ohne Nummer da.
   Wer die einzelnen Zeilen sehen will, schaltet "Unterpositionen einzeln"
   ein -- das ist der Detailgrad, nicht die Tiefe.
-- **"Nur verwendete" heisst im AUSDRUCK: nur, wo ein PREIS steht**
-  (`druckKnoten()` filtert über `summen[nr]`, November 2026 gemeldet:
-  "bei 3-stellig scheinbar random Positionen, wo ich nichts drin habe").
-  `verwendeteKnoten()` heisst "hat eine Zeile" -- am BILDSCHIRM ist das
-  richtig und bleibt (eine eben angelegte Zeile mit offenem Preis soll
-  nicht sofort wieder verschwinden, siehe dort), auf dem Papier ist es eine
-  Zeile mit "–" im Total. Häufigster Fall: eine angeklickte Position der
-  Preisliste ohne Ausmass -- `ausmassFehlt()` macht daraus 0.
-  Gefiltert wird über `summen` und nicht über eine eigene Rechnung: das ist
-  genau die Zahl der Total-Spalte (gerundet, inkl. MwSt), also bleibt
-  nichts stehen, was dort leer wäre. Dieselbe Zusage gilt für die
-  Unterzeilen (`druckSeite()` überspringt Zeilen ohne `zeilenKosten()`) --
-  und `druckZeilenZahl()` MUSS dieselbe Bedingung führen, sonst verspricht
-  der Fusstext des Dialogs etwas anderes.
-  EINZIGE Ausnahme sind die leeren HAUPTGRUPPEN: die hängen an ihrem
-  eigenen Schalter (`alleHauptgruppen`) und sind der einzige Ort, an dem
-  ein "–" absichtlich steht.
+- **Leere Positionen hängen an EINEM Umschalter** (`leereBis` 0-4,
+  Dezember 2026; davor die zwei unabhängigen Schalter `alleHauptgruppen` /
+  `nurVerwendete`, die zusammen 36 leere 2-stellige ohne ihre Hauptgruppe
+  stehen liessen): ein LEERER Katalogknoten wird gedruckt, wenn
+  `katalogStufe(nr) <= min(leereBis, tiefe)`; ein Knoten MIT Betrag immer.
+  "Leer" heisst im Ausdruck: kein PREIS (`summen[nr]` aus `summenMit()`,
+  also genau die Zahl der Total-Spalte, gerundet inkl. MwSt). Am BILDSCHIRM
+  heisst "verwendet" dagegen "hat eine Zeile" (`verwendeteKnoten()`) -- dort
+  soll eine eben angelegte Zeile mit offenem Preis nicht verschwinden; auf
+  dem Papier wäre sie ein "–" (November 2026 gemeldet: "scheinbar random
+  Positionen, wo ich nichts drin habe"). Zusätzliche Zusage in
+  `druckKnoten()`: zu jedem gedruckten Knoten kommen alle Katalog-Vorfahren
+  mit, auch mit Summe 0 (Plus und Minus können sich aufheben).
+  Unterpositionen (bei "einzeln") erscheinen nur mit Betrag, unabhängig
+  von `leereBis`. Im Dialog zeigt `druckLeereAnpassen()` nur Stufen bis
+  zur Tiefe; im groben Aufbau also nur Keine/1-stellige.
+- **`heileDruck()` migriert VOR dem Mischen der Standardwerte** und liefert
+  immer ein vollständiges Objekt: `migriere()` ruft
+  `data.druck = heileDruck(data.druck)`. Früher wurden erst
+  `DRUCK_DEFAULTS` eingemischt -- damit hätte der neue Standard `leereBis:
+  1` die Migration der alten Felder überdeckt. Regeln: `nurVerwendete ===
+  false` -> 4, sonst `alleHauptgruppen === false` -> 0, sonst 1;
+  `modulSeiten && !modulSpalten` -> "seiten", sonst "spalten"; alte Felder
+  werden gelöscht; `format` fehlt -> "hoch". Ungültige Werte fallen auf den
+  Standard.
 - **Eine Zeile gehört GENAU EINEM gedruckten Knoten** (`zeilenJeKnoten` in
   `druckKnoten()`): dem nächsten gedruckten VORFAHREN, sonst sich selbst.
   Die frühere Regel ("alle Nachfahren, die nicht selber gedruckt werden")
@@ -798,14 +806,16 @@ in die Root-Datei.
   Gebaut wird die Zuordnung EINMAL (ein Durchlauf über `positionen`), nicht
   je Knoten gesucht: mit der Preisliste stünden hunderte gedruckte Knoten
   tausenden Nummern gegenüber.
-- **Auswahl und Zählung des Ausdrucks laufen über EINE Funktion**
-  (`druckKnoten(opt, filter)`): sie liefert `verwendet`, `eigenstaendig`,
-  `zeilenDavon` und die Liste der zu druckenden Knoten. `druckSeite()`
-  zeichnet daraus, `druckZeilenZahl()` zählt daraus den Fusstext des
-  Dialogs ("1 Seite · 21 Zeilen"). Zwei Zählweisen liefen unweigerlich
-  auseinander, und der Fusstext ist eine Zusage an den Nutzer, BEVOR er
-  druckt -- getestet wird deshalb Fusstext == tatsächlich gedruckte Zeilen,
-  für jede Tiefe.
+- **Seiten- und Zeilenzahl im Druckfenster kommen aus dem ECHTEN Umbruch**
+  (`renderDruck()` liefert `{ seiten, zeilen, zuEng }`, Dezember 2026):
+  `druckUmfangAnzeigen()` rendert den Ausdruck vollständig nach
+  `#printView` und liest Blätter und Zeilen aus dem DOM -- keine zweite
+  Zählfunktion mehr (`druckZeilenZahl()` ist weg; vorher rechnete der
+  Dialog "1 Seite", das PDF hatte 4). Das ist asynchron (Schriften laden),
+  deshalb der Zähler `druckLauf`: nur der jüngste Lauf schreibt, und
+  `starteDruck()` zählt ihn hoch, damit kein Fusstext-Lauf den fertigen
+  Ausdruck überschreibt. Kostet bei 876 Zeilen rund 250 ms, bei 30 Zeilen
+  5 ms.
 - **Das Druckfenster ist als SPALTE aufgebaut** (`.bk-druck` in
   `baukosten/index.html`, November 2026 als "klebt unten und rutscht raus"
   gemeldet): Kopf und Fusszeile stehen fest, nur `.bk-druck-body` scrollt --
@@ -854,9 +864,18 @@ in die Root-Datei.
   der Block darunter klebt oben; seine gemessene Höhe steht in der
   CSS-Variable `--bk-sticky-h`, an der die Spaltentitel einrasten.
 - **Der Ausdruck ist SCHWARZ/WEISS und kennt EINE Schriftgrösse** (8.6pt,
-  `@media print` in `baukosten/index.html`, November 2026): unterschieden
+  `.pr-*`-Regeln in `baukosten/index.html`, November 2026): unterschieden
   wird nur über Light/Medium und Grau, einzige Ausnahme sind Titel und
   Gesamtpreis (15pt). Er geht an die Bauherrschaft, nicht ans Büro.
+  Layout "Variante C" (Dezember 2026): Hauptgruppen Medium mit 7pt Luft
+  darüber und 0.8pt schwarzer Linie darunter, alles tiefere Light mit
+  0.4pt `#e6e6e6`, Innenabstand 2.3pt, KEINE grauen Balken, KEINE
+  Prozentanteile, `table-layout: fixed` mit `<colgroup>` in mm
+  (`druckSpalten()`). Leere und volle Zeilen sehen GLEICH aus -- der Test
+  vergleicht `getComputedStyle` -- einziger Unterschied ist das "–" im
+  Total. Die `.pr-*`-Regeln stehen bewusst AUSSERHALB von `@media print`,
+  weil der Umbruch am Bildschirm misst (siehe unten); `@media print`
+  versteckt nur den Rest der Seite und holt `#printView` in den Fluss.
 - **Ausmass, Einheit und Kennwert kommen NIE in den Ausdruck** -- auch
   nicht bei "Unterpositionen einzeln". Je Zeile nur `zeilenKosten()`. Die
   Kennwerte sind Arbeitsmaterial des Büros; wer eine Spalte dazunimmt,
@@ -864,17 +883,41 @@ in die Root-Datei.
   Kennwert der Zeile dürfen in ihren Zellen nicht vorkommen) -- über den
   ganzen Seitentext zu suchen taugt nicht, ein Kennwert kann zufällig wie
   der Betrag einer anderen Zeile aussehen.
-- **Seitenformat und Fusszeile setzt `renderDruck()`** in ein eigenes
-  `<style>` in `#printView`, NICHT die feste Regel in `index.html`: ob hoch
-  oder quer hängt von den Optionen ab (`druckQuer()`: Bemerkungsspalte ODER
-  mehr als zwei Modulspalten). Deshalb steht im `@media print`-Block
-  bewusst KEIN `@page` -- sonst gewänne die feste Regel.
-  Die Fusszeile läuft über die `@page`-Randfelder (`@bottom-left` /
-  `@bottom-right` mit `counter(page)`): **Chromium kann sie, WebKit
-  verwirft sie** (nachgemessen über `cssRules`). In Safari fehlt die
-  Fusszeile deshalb ersatzlos -- der Ausdruck ist sonst identisch, und das
-  ist besser als eine zweite, selbstgebaute Fusszeile, die bei jedem
-  Seitenumbruch an der falschen Stelle stünde.
+- **Hoch oder quer wählt allein der Nutzer** (`format` in den
+  Druckoptionen, `druckQuer(opt)` ist nur noch `opt.format === "quer"`,
+  Dezember 2026). Vorher schaltete die App bei Bemerkungen oder mehr als
+  zwei Modulspalten selbst auf quer -- das war nicht vorhersehbar. Reicht
+  die Breite nicht, schrumpfen die Betragsspalten gemeinsam bis die
+  Bezeichnung noch 40 mm hat, Beträge überragen dann ihre Zelle
+  (`scrollWidth > clientWidth`), und GENAU DAS misst `renderDruck()` als
+  `zuEng` für den Hinweis im Dialog -- keine Schätzung über Zeichenzahlen.
+  "Drucken" bleibt möglich. Im eigenen `<style>` steht nur noch
+  `@page { size: A4 portrait|landscape; margin: 0 }`; die Ränder sitzen als
+  Innenabstand im `.pr-blatt`. Im `@media print`-Block steht bewusst KEIN
+  `@page`, sonst gewänne die feste Regel.
+- **Die App bricht die Seiten SELBST um** (`umbrechen()`, Dezember 2026):
+  ein `.pr-blatt` ist genau eine Papierseite (hoch 210 x 296.5 mm, quer
+  297 x 209.5 mm -- 0.5 mm unter A4, sonst entstehen leere Folgeseiten),
+  `overflow: hidden`, `break-before: page` zwischen den Blättern. Dafür
+  wird am BILDSCHIRM gemessen: `#printView` ist nicht `display: none`,
+  sondern `position: fixed; width: 0; height: 0; overflow: hidden` (so
+  erzeugt es weder Scrollbalken noch Klickflächen, und `getBoundingClientRect()`
+  liefert trotzdem Masse), und vor dem Messen werden beide Nudica-Schnitte
+  mit `document.fonts.load()` geladen -- sonst misst man die Ersatzschrift.
+  Verteilt wird je Gruppe (Grundlagen-Zeilen, Tabellenzeilen,
+  Bemerkungs-Einträge) in EINEM Durchgang: alles ans Blatt hängen, erste
+  überragende Einheit suchen, Rest aufs nächste Blatt -- ein Layout je
+  Blatt statt je Zeile. Regeln (`zeilenRegel`/`notenRegel`): Totalzeile
+  nie allein, Hauptgruppe nie als letzte Zeile vor ihrer ersten Position,
+  Bemerkungsblock bleibt zusammen und rückt sonst aufs nächste Blatt
+  (länger als ein Blatt -> zwischen Einträgen getrennt, Folgeblock ohne
+  Linie). Kopf nur auf dem ersten Blatt eines Abschnitts, `<thead>` auf
+  jedem Blatt mit Tabelle, Modulabschnitte beginnen auf einem neuen Blatt.
+  Die **Fusszeile ist ein Element auf jedem Blatt** (`.pr-fuss`, absolut im
+  unteren Rand): vorher lief sie über `@page`-Randfelder, die nur Chromium
+  druckte -- in Firefox und Safari fehlte sie ersatzlos. Geprüft: Blätter ==
+  Dialog == PDF-Seiten in Chromium (1 bis 57 Seiten, hoch und quer), gleiche
+  Blattzahl und Fusszeilen in WebKit; Firefox ist lokal nicht installiert.
 - **`html` trägt den beigen Hintergrund, nicht nur `body`** (`html, body`
   in `css/style.css`): der Hintergrund des WURZELelements färbt die
   Seitenleinwand, und `body { background: #fff }` deckte davon nur seinen
@@ -897,25 +940,36 @@ in die Root-Datei.
   fehlten 4'000 von 18'800). Bewusste Abweichung vom Entwurf: der Prompt
   sagt ausdrücklich, das Referenzskript sei "nur als Referenz für
   Masse/Farben -- die Logik in druckSeite() bleibt".
-  `druckZeilenZahl()` muss dieselbe Bedingung benutzen -- stand dort eine
-  Schranke (`>= 3`), log der Fusstext des Dialogs bei Tiefe 1 und 2.
-- **Bemerkungen stehen auf der untersten gedruckten Zeile, OHNE
-  Stellen-Schranke**: mit der Tiefe als hartem Deckel ist das der Ort fürs
-  Detail, auch wenn es eine Hauptgruppe ist. Eine Schranke bei 3 (so das
-  Referenzskript) hiesse: wer bei 2-stellig die Bemerkungen einschaltet,
-  bekommt eine Spalte, die garantiert leer bleibt.
+  Die Zeilenzahl im Dialog kommt seit Dezember 2026 aus dem gerenderten
+  DOM, eine zweite Bedingung gibt es nicht mehr.
+- **Bemerkungen zu Positionen sind FUSSNOTEN, keine Spalte** (Dezember
+  2026): hochgestellte Ziffer hinter der Bezeichnung, fortlaufend in
+  Druckreihenfolge je Abschnitt (Modulseiten zählen ab 1 und nur mit
+  Zeilen des Moduls), unten "¹ BKP 21" und der Text. Die Ziffer hängt an
+  der untersten gedruckten Zeile, OHNE Stellen-Schranke -- mit der Tiefe
+  als hartem Deckel ist das der Ort fürs Detail, auch wenn es eine
+  Hauptgruppe ist; mehrere Bemerkungen darunter werden mit " · "
+  zusammengezogen. Bei "Unterpositionen einzeln" hat jede Unterposition
+  ihre eigene Ziffer, unten steht die BKP der Position darüber.
+  Der Bemerkungsblock ist EIN Raster (`.pr-noten` > `.pr-note`, 32 mm
+  links): zuerst die Kopfdaten-Bemerkungen (`schlussZeilen()`: eine
+  Rasterzeile je Textzeile, damit der Umbruch dazwischen trennen kann;
+  "- " am Anfang wird zum hängenden Einzug), dann die Fussnoten. Die
+  Kopfdaten-Bemerkungen kommen IMMER, unabhängig vom Schalter.
 - **Druckansicht `baukosten/`**: wird als eigene Tabelle nach `#printView`
-  gerendert statt die Bildschirmansicht zu drucken — die Druckregeln (alle
-  Hauptgruppen, aber nur verwendete Positionen; Unterpositionen
-  zusammengefasst) sind bewusst unabhängig von der eingestellten Ansicht.
-  `druckSeite(opt, modul)` rendert eine Seite: ohne Modul die ganze
-  Schätzung, mit Modul dieselbe Tabelle nur mit dessen Zeilen (Option "Je
-  Modul eine eigene Seite"). Der Filter läuft über `summenMit()` und
+  gerendert statt die Bildschirmansicht zu drucken — die Druckregeln sind
+  bewusst unabhängig von der eingestellten Ansicht.
+  `druckAbschnitt(opt, modul)` rendert einen Abschnitt: ohne Modul die
+  ganze Schätzung, mit Modul dieselbe Tabelle nur mit dessen Zeilen
+  (`modulArt: "seiten"`). Der Filter läuft über `summenMit()` und
   `druckKnoten(opt, filter)` — keine zweite Rendering-Logik.
-  `modulSpalten` und `modulSeiten` schliessen sich aus (genau eines ist
-  gewählt); die frühere Aufstellung über dem Total (`modulSummen`) gibt es
-  im Druck nicht mehr -- am BILDSCHIRM steht sie weiterhin, dafür ist
-  `modulAufstellung()` noch da.
+  `modulArt` ist GENAU EINES von `ignorieren | spalten | seiten`
+  (Dezember 2026; davor die zwei Booleans `modulSpalten`/`modulSeiten`,
+  "ignorieren" gab es nicht): "ignorieren" druckt eine einzige
+  Kostenspalte und keinen Modulnamen, die Beträge sind identisch mit der
+  Total-Spalte bei "spalten" (getestet). Die frühere Aufstellung über dem
+  Total (`modulSummen`) gibt es im Druck nicht mehr -- am BILDSCHIRM steht
+  sie weiterhin, dafür ist `modulAufstellung()` noch da.
 - **Prozent-Zeilen `baukosten/`**: eine Unterposition kann statt
   "Ausmass × Kennwert" ein Prozentsatz der Baukosten sein (fürs
   Architektenhonorar). Es gibt bewusst nur EINE Bemessungsgrundlage
@@ -976,11 +1030,13 @@ in die Root-Datei.
 - **Zwei Freitexte im Ausdruck, an zwei Enden** (`grundlagen` oben unter
   dem Kopf, `schlussbemerkung` unter der Totalzeile, Dezember 2026):
   beide kommen aus den Kopfdaten, beide stehen NUR auf der Gesamtseite
-  (`druckSeite(opt, null)`), nie auf den Modulseiten -- sie gelten für das
-  Ganze. `schlussbemerkung` wird beim Übernehmen getrimmt, damit ein leeres
+  (`druckAbschnitt(opt, null)`), nie auf den Modulseiten -- sie gelten für
+  das Ganze. `schlussbemerkung` wird beim Übernehmen getrimmt, damit ein leeres
   Feld den Block samt Linie weglässt; `grundlagen` bleibt wie es war.
   Wer einen dritten Text braucht, hängt ihn an dieselbe Stelle, nicht an
-  `renderDruck()` -- dort gibt es nur die Seitenliste und das `@page`.
+  `renderDruck()` -- dort gibt es nur Abschnittsliste, `@page` und Umbruch.
+  Beide Texte sind ZEILENWEISE gerendert (ein `div` je Zeile), damit
+  `umbrechen()` auch einen langen Text nicht abschneidet.
 - **Die Modulsicht hängt an EINEM Zeilenfilter** (`zeilenFilter()`,
   Dezember 2026): ein Klick auf eine Modul-Kachel setzt `modulFilter`, und
   alles Weitere ergibt sich daraus -- `sichtSummen()` rechnet über

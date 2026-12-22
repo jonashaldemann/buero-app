@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=90">
+<link rel="stylesheet" href="../css/style.css?v=91">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -524,6 +524,13 @@
     content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none;
     background: var(--st-erledigt); transform: translateY(-1px);
   }
+  /* Der Hinweis "zu eng" steht unter dem grünen Punkt, mit gelbem Punkt
+     -- "Drucken" bleibt trotzdem möglich. display:flex schlägt hidden. */
+  .bk-druck-hinweis { margin-top: 6px; color: var(--text); }
+  .bk-druck-hinweis::before { background: var(--st-pendent); }
+  .bk-druck-hinweis[hidden] { display: none; }
+  /* "Leere Positionen" zeigt nur Stufen bis zur Gliederungstiefe. */
+  .bk-druck-seg button[hidden] { display: none; }
 
   .bk-druck-fuss {
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -888,100 +895,124 @@
 
   /* ---------- Ausdruck ----------
      Der Ausdruck rendert eine EIGENE Tabelle (#printView, siehe
-     renderDruck() in app.js) statt die Bildschirmansicht zu drucken --
-     nur so lassen sich "alle Hauptgruppen, aber nur die verwendeten
-     Positionen" und die Modul-Spalten unabhängig von der gerade
-     eingestellten Ansicht ausgeben. */
-  #printView { display: none; }
-
-  /* ---------- Ausdruck ----------
+     renderDruck() in app.js) statt die Bildschirmansicht zu drucken, und
+     verteilt sie SELBST auf A4-Blätter (umbrechen()): ein .pr-blatt ist
+     eine Papierseite, die Ränder sitzen als Innenabstand darin, die
+     Fusszeile ist ein eigenes Element auf jedem Blatt. Dafür muss der
+     Umbruch am BILDSCHIRM messen: #printView ist deshalb nicht display:none,
+     sondern ein 0 x 0 grosser, abgeschnittener Kasten ausserhalb des
+     Flusses -- und die .pr-*-Regeln gelten auch am Bildschirm, nicht nur
+     in @media print.
      Schwarz/Weiss und Graustufen, und EINE einzige Schriftgrösse (8.6pt)
      für alles ausser Titel und Gesamtpreis. Unterschieden wird nur über
      Light/Medium und Grau. Eine Kostenschätzung geht an die Bauherrschaft:
      dort soll nichts bunt sein und nichts wichtiger aussehen, als es ist.
-     Das SEITENFORMAT (hoch/quer) und die Fusszeile setzt renderDruck()
-     selbst in ein eigenes <style> -- hier steht bewusst kein `@page`,
-     sonst gewänne die feste Regel gegen die gerechnete. */
+     Das SEITENFORMAT (hoch/quer) setzt renderDruck() in ein eigenes <style>
+     -- hier steht bewusst kein `@page`, sonst gewänne die feste Regel. */
+  #printView {
+    position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden;
+    pointer-events: none;
+    font-family: var(--font-light); color: #1a1a1a;
+    font-size: 8.6pt; line-height: 1.35;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  #printView * { box-sizing: border-box; }
+
+  /* Ein Blatt = eine Papierseite, 0.5 mm Reserve gegen leere Folgeseiten.
+     Ränder oben/rechts/unten/links. */
+  .pr-blatt { position: relative; overflow: hidden; background: #fff; }
+  .pr-blatt.pr-hoch { width: 210mm; height: 296.5mm; padding: 15mm 14mm 16mm 18mm; }
+  .pr-blatt.pr-quer { width: 297mm; height: 209.5mm; padding: 13mm 15mm 15mm 15mm; }
+  .pr-blatt + .pr-blatt { break-before: page; page-break-before: always; }
+  .pr-fuss {
+    position: absolute; display: flex; justify-content: space-between; gap: 16pt;
+    color: #6b6b6b; white-space: nowrap;
+  }
+  .pr-fuss span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .pr-hoch > .pr-fuss { left: 18mm; right: 14mm; bottom: 8mm; }
+  .pr-quer > .pr-fuss { left: 15mm; right: 15mm; bottom: 7mm; }
+
+  .pr-kopf { padding-bottom: 8pt; border-bottom: 1.2pt solid #1a1a1a; margin-bottom: 8pt; }
+  .pr-kopf-gross {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16pt;
+    font-family: var(--font-medium); font-size: 15pt; line-height: 1.15;
+  }
+  .pr-kopf-klein {
+    display: flex; justify-content: space-between; gap: 16pt;
+    color: #6b6b6b; margin-top: 3pt;
+  }
+  .pr-kopf .r { text-align: right; white-space: nowrap; }
+  /* Die Grundlagen zeilenweise (eine Zeile je div), damit der Umbruch auch
+     einen langen Text nicht abschneidet. */
+  .pr-grundlagen { color: #6b6b6b; margin: 0 0 12pt; max-width: 160mm; }
+  .pr-grundlagen > div { white-space: pre-wrap; min-height: 1.35em; }
+
+  /* Feste Spaltenbreiten (colgroup), damit die Spalten auf allen Blättern
+     fluchten. css/style.css setzt td { white-space: nowrap } -- die
+     Bezeichnungen und Modulnamen müssen hier umbrechen dürfen, Beträge
+     holen es sich mit .r zurück. */
+  table.pr-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.6pt; }
+  .pr-table thead th {
+    font-family: var(--font-light); font-weight: normal; color: #6b6b6b; font-size: 8.6pt;
+    text-align: left; padding: 0 4pt 4pt; vertical-align: bottom;
+    border-bottom: 0.6pt solid #9a9a9a; white-space: normal; overflow-wrap: break-word;
+    background: none;
+  }
+  .pr-table td {
+    padding: calc(2.3pt * var(--s, 1)) 4pt; vertical-align: top;
+    border-bottom: 0.4pt solid #e6e6e6; white-space: normal; overflow-wrap: break-word;
+    background: none; color: inherit;
+  }
+  .pr-table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Modulnamen im Kopf dürfen umbrechen (die .r-Regel darüber gilt sonst
+     auch für sie); Beträge in den Zellen nie. */
+  .pr-table thead th.r { white-space: normal; }
+  .pr-table .pr-nr { font-variant-numeric: tabular-nums; }
+  .pr-table sup { font-size: 6.5pt; line-height: 0; }
+  /* Hauptgruppe: Medium, 7 pt Luft darüber, schwarze Linie darunter. Leere
+     und volle Zeilen sehen GLEICH aus -- einziger Unterschied ist der
+     Strich in der Spalte Total. Alles darunter in Light mit feiner Linie. */
+  .pr-table tr.pr-hg td {
+    font-family: var(--font-medium); padding-top: calc(7pt * var(--s, 1));
+    border-bottom: 0.8pt solid #1a1a1a;
+  }
+  .pr-table tr.pr-up td { color: #6b6b6b; }
+  .pr-table tr.pr-tot td {
+    border-bottom: none; border-top: 1.2pt solid #1a1a1a;
+    padding-top: 6pt; font-family: var(--font-medium);
+  }
+
+  /* EIN Bemerkungsblock unter der Totalzeile: links 32 mm (Titel bzw.
+     Fussnotenziffer und BKP), rechts der Text. Normale Textfarbe, nicht
+     grau -- er ist Teil der Aussage. Jeder Eintrag ist eine eigene
+     Rasterzeile, damit der Umbruch dazwischen trennen kann; ein Folgeblock
+     (.pr-folge) wiederholt Linie und Abstand nicht. */
+  .pr-noten { margin-top: 14pt; padding-top: 7pt; border-top: 0.6pt solid #9a9a9a; }
+  .pr-noten.pr-folge { margin-top: 0; padding-top: 0; border-top: none; }
+  .pr-note { display: grid; grid-template-columns: 32mm 1fr; }
+  .pr-note > div { padding: 0 4pt 4pt; }
+  .pr-note.pr-eng > div { padding-bottom: 0; }
+  .pr-note-r { white-space: pre-wrap; }
+  .pr-m { font-family: var(--font-medium); }
+  .pr-note-titel { margin-bottom: 4pt; }
+  .pr-note sup { font-size: 6.5pt; line-height: 0; }
+  .pr-strich { padding-left: 9pt; text-indent: -9pt; }
+  .pr-strich::before { content: "–"; display: inline-block; width: 9pt; text-indent: 0; }
+
   @media print {
     /* `html, body` in css/style.css tragen `height: 100%` und den beigen
        `--bg`. Der Hintergrund des WURZELelements färbt die Seitenleinwand,
        und body deckte davon nur seinen eigenen Kasten weiss ab -- unter der
        Tabelle blieb ein beiger Streifen stehen. Beide hier zurücksetzen. */
     html, body { background: #fff; height: auto; }
-    body { display: block; }
+    body { display: block; margin: 0; }
     /* Das gelbe Demo-Band steht als erstes Kind im body und wurde bisher
        mitgedruckt. */
     body > header, body > main, body > .overlay, body > datalist,
     body > #demoBanner { display: none !important; }
 
-    #printView {
-      display: block !important;
-      font-family: var(--font-light); color: #1a1a1a;
-      font-size: 8.6pt; line-height: 1.35;
-      -webkit-print-color-adjust: exact; print-color-adjust: exact;
-    }
-    .pr-seite + .pr-seite { break-before: page; }
-
-    .pr-kopf { padding-bottom: 8pt; border-bottom: 1.2pt solid #1a1a1a; margin-bottom: 8pt; }
-    .pr-kopf-gross {
-      display: flex; justify-content: space-between; align-items: baseline; gap: 16pt;
-      font-family: var(--font-medium); font-size: 15pt; line-height: 1.15;
-    }
-    .pr-kopf-klein {
-      display: flex; justify-content: space-between; gap: 16pt;
-      color: #6b6b6b; margin-top: 3pt;
-    }
-    .pr-grundlagen { color: #6b6b6b; margin: 0 0 12pt; white-space: pre-wrap; }
-    /* Die Bemerkungen am Schluss (Kopfdaten): Vorbehalte und was nicht
-       einberechnet ist. Bewusst NICHT grau wie die Grundlagen -- sie sind
-       Teil der Aussage, nicht Beiwerk. */
-    .pr-schluss {
-      margin-top: 14pt; padding-top: 6pt; border-top: 0.6pt solid #9a9a9a;
-      white-space: pre-wrap; color: #3a3a3a; max-width: 120mm;
-    }
-    .pr-schluss-titel { font-family: var(--font-light); color: #8c8c8c; margin-bottom: 3pt; }
-
-    table.pr-table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
-    .pr-table thead { display: table-header-group; }
-    .pr-table thead th {
-      font-family: var(--font-light); font-weight: normal; color: #8c8c8c;
-      text-align: left; padding: 0 5pt 4pt; vertical-align: bottom;
-      border-bottom: 0.6pt solid #9a9a9a;
-    }
-    /* css/style.css setzt td { white-space: nowrap } -- die Bezeichnungen
-       müssen hier aber umbrechen dürfen. Zahlen holen es sich mit .r
-       zurück. */
-    .pr-table td {
-      padding: calc(3.2pt * var(--s, 1)) 5pt; vertical-align: top;
-      border-bottom: 0.4pt solid #e2e2e2; white-space: normal;
-    }
-    .pr-table tr { break-inside: avoid; }
-    .pr-table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .pr-table .pr-nr { width: 42pt; font-variant-numeric: tabular-nums; }
-    .pr-table .pr-geld { width: 64pt; }
-    .pr-table .pr-bem { overflow-wrap: anywhere; }
-
-    /* Hauptgruppe: graues Band mit Linien. Eine LEERE Hauptgruppe steht
-       ohne Band und grau da -- sie gehört zur Gliederung, aber sie hat
-       nichts zu sagen. */
-    .pr-table tr.pr-hg td {
-      font-family: var(--font-medium); background: #ececec;
-      border-top: 0.6pt solid #9a9a9a; border-bottom: 0.6pt solid #9a9a9a;
-      padding-top: calc(5pt * var(--s, 1)); padding-bottom: calc(4.5pt * var(--s, 1));
-    }
-    .pr-table tr.pr-hg.pr-leer td {
-      background: none; color: #a8a8a8; border-top: none;
-      padding-top: calc(3.2pt * var(--s, 1)); padding-bottom: calc(3.2pt * var(--s, 1));
-    }
-    .pr-table tr.pr-g2 td { font-family: var(--font-medium); }
-    .pr-table tr.pr-up td {
-      color: #6b6b6b; padding-top: 2pt; padding-bottom: 2pt; border-bottom-color: #f0f0f0;
-    }
-    .pr-table tr.pr-tot td {
-      border-bottom: none; border-top: 1.2pt solid #1a1a1a;
-      padding-top: 6pt; font-family: var(--font-medium);
-    }
-    .pr-anteil { color: #8c8c8c; margin-left: 6pt; }
+    /* Im Druck kommt der Kasten in den Fluss zurück: ein Blatt je Seite. */
+    #printView { position: static; width: auto; height: auto; overflow: visible; }
   }
 
 </style>
@@ -1283,7 +1314,7 @@
 <div id="druckOverlay" class="overlay hidden">
   <div class="sheet bk-druck">
     <div class="sheet-head">
-      <h2>Drucken <span class="bk-druck-format">A4 quer</span></h2>
+      <h2>Drucken <span class="bk-druck-format">A4</span></h2>
       <button id="closeDruck" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
 
@@ -1301,34 +1332,45 @@
       </div>
 
       <div class="bk-druck-zeile">
-        <span class="bk-druck-label"><label for="optAlleHauptgruppen">Leere Hauptgruppen</label><button type="button" class="bk-hilfe" data-hilfe="Die einstelligen Gruppen 0–9 erscheinen auch ohne Eintrag, damit die Gliederung vollständig bleibt und nichts vergessen geht.">?</button></span>
-        <input type="checkbox" id="optAlleHauptgruppen" class="bk-schalter">
+        <span class="bk-druck-label">Leere Positionen<button type="button" class="bk-hilfe" data-hilfe="Positionen ohne Betrag: Keine lässt sie alle weg. 1-stellige druckt die Hauptgruppen 0–9 auch leer, damit die Gliederung vollständig bleibt; bis 2-stellige zusätzlich leere Gruppen wie 21, 22 … Positionen mit Betrag erscheinen immer.">?</button></span>
+        <div class="bk-seg bk-druck-seg" id="druckLeereSeg">
+          <button type="button" data-leere-bis="0">Keine</button>
+          <button type="button" data-leere-bis="1">1-stellige</button>
+          <button type="button" data-leere-bis="2">bis 2-stellige</button>
+          <button type="button" data-leere-bis="3">bis 3-stellige</button>
+          <button type="button" data-leere-bis="4">bis 4-stellige</button>
+        </div>
+      </div>
+
+      <div class="bk-druck-zeile" id="druckModuleBlock">
+        <span class="bk-druck-label">Module<button type="button" class="bk-hilfe" data-hilfe="Ignorieren: alle Beträge in einer Spalte, kein Modulname erscheint. Spalten: je Modul eine Kostenspalte, zuerst die Beträge ohne Modul, rechts das Total. Je eine Seite: nach der Gesamtschätzung folgt pro Modul eine vollständige eigene Berechnung.">?</button></span>
+        <div class="bk-seg bk-druck-seg" id="druckModulSeg">
+          <button type="button" data-modul-art="ignorieren">Ignorieren</button>
+          <button type="button" data-modul-art="spalten">Spalten</button>
+          <button type="button" data-modul-art="seiten">Je eine Seite</button>
+        </div>
       </div>
 
       <div class="bk-druck-zeile">
-        <span class="bk-druck-label"><label for="optNurVerwendete">Nur verwendete Positionen</label><button type="button" class="bk-hilfe" data-hilfe="Dreistellige Positionen ohne eine einzige erfasste Zeile weglassen.">?</button></span>
-        <input type="checkbox" id="optNurVerwendete" class="bk-schalter">
+        <span class="bk-druck-label">Format<button type="button" class="bk-hilfe" data-hilfe="A4 hoch oder quer, für den ganzen Ausdruck. Bei vielen Modulspalten reicht die Breite im Hochformat nicht für alle Beträge — dann steht hier ein Hinweis.">?</button></span>
+        <div class="bk-seg bk-druck-seg" id="druckFormatSeg">
+          <button type="button" data-format="hoch">Hoch</button>
+          <button type="button" data-format="quer">Quer</button>
+        </div>
       </div>
 
       <div class="bk-druck-zeile">
-        <span class="bk-druck-label"><label for="optUnterpositionen">Unterpositionen einzeln</label><button type="button" class="bk-hilfe" data-hilfe="Aus: nur Positionssummen, die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst.">?</button></span>
+        <span class="bk-druck-label"><label for="optUnterpositionen">Unterpositionen einzeln</label><button type="button" class="bk-hilfe" data-hilfe="Aus: nur Positionssummen, die Beschriebe der Unterpositionen werden in der Positionszeile zusammengefasst. An: jede Unterposition mit Betrag als eigene Zeile.">?</button></span>
         <input type="checkbox" id="optUnterpositionen" class="bk-schalter">
       </div>
 
       <div class="bk-druck-zeile">
-        <span class="bk-druck-label"><label for="optBemerkungExtern">Bemerkungen mitdrucken</label><button type="button" class="bk-hilfe" data-hilfe="Die Spalte »Notizen« wird nie gedruckt — die ist intern. Auf der Positionszeile stehen die Bemerkungen der Unterpositionen zusammengezogen.">?</button></span>
+        <span class="bk-druck-label"><label for="optBemerkungExtern">Bemerkungen zu Positionen</label><button type="button" class="bk-hilfe" data-hilfe="Als Fussnoten unter der Tabelle: hochgestellte Ziffer hinter der Bezeichnung, unten Ziffer, BKP-Nummer und Text. Die Spalte »Notizen« wird nie gedruckt — die ist intern.">?</button></span>
         <input type="checkbox" id="optBemerkungExtern" class="bk-schalter">
       </div>
 
-      <div class="bk-druck-zeile" id="druckModuleBlock">
-        <span class="bk-druck-label">Module<button type="button" class="bk-hilfe" data-hilfe="Eigene Spalten: je Modul eine Kostenspalte, die Spalte »Kosten« bleibt die Gesamtsumme. Je Modul eine Seite: nach der Gesamtschätzung folgt pro Modul eine vollständige eigene Berechnung.">?</button></span>
-        <div class="bk-seg bk-druck-seg" id="druckModulSeg">
-          <button type="button" data-modul="spalten">Eigene Spalten</button>
-          <button type="button" data-modul="seiten">Je Modul eine Seite</button>
-        </div>
-      </div>
-
-      <p class="bk-druck-immer">Gedruckt wird bis zur gewählten Stelle; alles darunter wird eingerechnet.</p>
+      <p class="bk-druck-immer">Grundlagen und Bemerkungen aus den Kopfdaten werden immer gedruckt.</p>
+      <p class="bk-druck-immer bk-druck-hinweis" id="druckHinweis" hidden></p>
     </div>
 
     <div class="bk-druck-fuss">
@@ -1542,8 +1584,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=90"></script>
-<script src="bkp.js?v=90"></script>
-<script src="app.js?v=90"></script>
+<script src="../shared/common.js?v=91"></script>
+<script src="bkp.js?v=91"></script>
+<script src="app.js?v=91"></script>
 </body>
 </html>
