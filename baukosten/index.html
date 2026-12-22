@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=92">
+<link rel="stylesheet" href="../css/style.css?v=93">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -995,6 +995,17 @@
   .pr-fuss span:first-child { overflow: hidden; text-overflow: ellipsis; }
   .pr-hoch > .pr-fuss { left: 18mm; right: 14mm; bottom: 8mm; }
   .pr-quer > .pr-fuss { left: 15mm; right: 15mm; bottom: 7mm; }
+  /* Büroname und Adresse im oberen Rand jedes Blatts (aus config.json):
+     eine Zeile, keine Linie, fluchtet mit Tabelle und Fusszeile. Reicht die
+     Breite nicht, wird der NAME mit "…" gekürzt, die Adresse bleibt ganz. */
+  .pr-buero {
+    position: absolute; display: flex; justify-content: space-between; gap: 16pt;
+    white-space: nowrap; line-height: 1.35;
+  }
+  .pr-buero-name { font-family: var(--font-medium); color: #1a1a1a; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pr-buero-adresse { color: #6b6b6b; flex: none; margin-left: auto; }
+  .pr-hoch > .pr-buero { left: 18mm; right: 14mm; top: 7mm; }
+  .pr-quer > .pr-buero { left: 15mm; right: 15mm; top: 6mm; }
 
   .pr-kopf { padding-bottom: 8pt; border-bottom: 1.2pt solid #1a1a1a; margin-bottom: 8pt; }
   .pr-kopf-gross {
@@ -1662,8 +1673,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=92"></script>
-<script src="bkp.js?v=92"></script>
-<script src="app.js?v=92"></script>
+<script src="../shared/common.js?v=93"></script>
+<script src="bkp.js?v=93"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>

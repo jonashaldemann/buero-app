@@ -1,4 +1,4 @@
-const CACHE_NAME = "protokoll-v28";
+const CACHE_NAME = "protokoll-v29";
 const ASSETS = [
   "./",
   "./index.html",

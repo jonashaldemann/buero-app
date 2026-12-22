@@ -311,7 +311,9 @@ Büros — alle optional. Sie stehen als Kopfzeile oben rechts auf dem
 **Protokoll-PDF**, zusammengefasst auf **höchstens zwei Zeilen**
 (`bueroAdressZeilen()` in `shared/common.js`): oben "Büro-Name · Zusatz",
 darunter "Strasse · PLZ Ort · E-Mail". Was fehlt, fällt weg; fehlt alles,
-bleibt die Kopfzeile ganz aus. Die
+bleibt die Kopfzeile ganz aus. Dieselben zwei Zeilen stehen auf jedem Blatt
+des **Baukosten-Ausdrucks** im oberen Rand (Name links, Anschrift rechts,
+siehe dort). Die
 Offerten/Rechnungen nutzen dafür weiterhin ihre eigene `_absender.json`
 (siehe dort) — die trägt zusätzlich Telefon, Website und IBAN für den
 QR-Einzahlungsschein.
@@ -2738,6 +2740,17 @@ Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
   bei den Hauptgruppen.
 - **Blatt**: A4 hoch (Ränder 15/14/16/18 mm) oder quer (13/15/15/15 mm,
   oben/rechts/unten/links), je nach "Format".
+- **Büroname und Adresse im oberen Rand jedes Blatts** (auch auf
+  Folgeseiten und bei "Je eine Seite"): links "Büro-Name · Zusatz" in
+  Medium, rechts "Strasse · PLZ Ort · E-Mail" in Grau, eine Zeile ohne
+  Linie, bündig mit Tabelle und Fusszeile (hoch 7 mm ab Blattkante, quer
+  6 mm). Die Angaben kommen aus der zentralen `config.json` auf Nextcloud,
+  dieselben wie auf dem Protokoll-PDF — nichts steht fest im Code, es gibt
+  keinen Schalter dafür. Was in der Konfiguration fehlt, fällt weg (nur
+  Name → nur links, nur Adresse → nur rechts); fehlt alles, entfällt die
+  Zeile. Ein zu langer Name wird mit "…" gekürzt, die Adresse bleibt ganz.
+  Die Zeile zählt nicht zum Inhalt: Seitenzahl und Umbruch sind mit und
+  ohne Kopfzeile gleich.
 - **Spalten**: `BKP | Bezeichnung | [ohne Modul | je Modul] | Total`, mit
   **festen Breiten**, damit sie auf allen Blättern fluchten. Mit
   Modulspalten kommt **immer zuerst** die Spalte "ohne Modul" (ohne

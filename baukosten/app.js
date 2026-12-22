@@ -6642,8 +6642,26 @@ function zeichneDruck(opt) {
   const blaetter = umbrechen(quelle, ziel, quer);
   quelle.remove();
 
+  // Kopfzeile mit Büroname (links) und Adresse (rechts) auf JEDEM Blatt,
+  // aus der zentralen config.json wie beim Protokoll (bueroNameZeile() /
+  // bueroAnschriftZeile() in shared/common.js, dieselben zwei Zeilen wie
+  // bueroAdressZeilen()) -- keine zweite Datenquelle, nichts fest im Code.
+  // Bewusst die beiden EINZELNEN Zeilen: bueroAdressZeilen() lässt leere
+  // weg, und mit nur einer Zeile wüsste man nicht, ob Name oder Adresse
+  // fehlt. Fehlt beides, entfällt die Zeile ersatzlos. Sie sitzt absolut
+  // im oberen Rand, zählt nicht zum Inhalt und verschiebt nichts.
+  const bueroName = bueroNameZeile();
+  const bueroAdresse = bueroAnschriftZeile();
   const fuss = [projektLabel(offen), offen.titel].filter(Boolean).join(" · ");
   blaetter.forEach((b, i) => {
+    if (bueroName || bueroAdresse) {
+      const k = document.createElement("div");
+      k.className = "pr-buero";
+      k.innerHTML = `<span class="pr-buero-name">${escapeHtml(bueroName)}</span><span class="pr-buero-adresse">${escapeHtml(
+        bueroAdresse
+      )}</span>`;
+      b.append(k);
+    }
     const f = document.createElement("div");
     f.className = "pr-fuss";
     f.innerHTML = `<span>${escapeHtml(fuss)}</span><span>Seite ${i + 1} / ${blaetter.length}</span>`;

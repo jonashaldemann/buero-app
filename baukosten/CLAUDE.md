@@ -925,6 +925,19 @@ in die Root-Datei.
   450 Nummern x 3 Zeilen, 6 Module): Tiefe 4 mit 876 Zeilen 75-85 ms, mit
   Unterpositionen 2228 Zeilen 165 ms, "Je eine Seite" 8384 Zeilen auf 357
   Blättern 230 ms. Wer hier etwas ändert, misst nach (Test 9 im Skript).
+- **Büroname und Adresse stehen im oberen Rand JEDES Blatts** (`.pr-buero`,
+  Dezember 2026), angehängt dort, wo auch `.pr-fuss` entsteht
+  (`zeichneDruck()`), absolut positioniert -- sie zählen nicht zum Inhalt
+  und verschieben nichts (Test: Seitenzahl und Blattinhalt mit und ohne
+  Kopfzeile identisch). Quelle ist die zentrale `config.json` über
+  `bueroNameZeile()` / `bueroAnschriftZeile()` in `shared/common.js` --
+  die beiden Hälften von `bueroAdressZeilen()`, das das Protokoll-PDF
+  benutzt. Bewusst die EINZELNEN Zeilen und nicht `bueroAdressZeilen()`:
+  das lässt leere Zeilen weg, und mit nur einer Zeile wüsste man nicht,
+  ob Name oder Adresse fehlt (ein Versuch, es am Präfix zu erkennen,
+  schob einen Zusatz ohne Büronamen nach rechts). Keine zweite
+  Datenquelle, nichts fest im Code, kein Schalter. Der Name wird per
+  `text-overflow: ellipsis` gekürzt, die Adresse ist `flex: none`.
 - **Hoch oder quer wählt allein der Nutzer** (`format` in den
   Druckoptionen, `druckQuer(opt)` ist nur noch `opt.format === "quer"`,
   Dezember 2026). Vorher schaltete die App bei Bemerkungen oder mehr als

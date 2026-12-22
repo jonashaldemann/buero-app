@@ -362,13 +362,21 @@ async function refreshAppConfig() {
 // aus der Kopfzeile einen Briefkopf). Leere Felder fallen weg, ist alles
 // leer, bleibt die Kopfzeile ganz aus. Wird von protokoll/pdf.js benutzt.
 function bueroAdressZeilen() {
+  return [bueroNameZeile(), bueroAnschriftZeile()].filter(Boolean);
+}
+// Die beiden Zeilen einzeln, für Stellen, die wissen müssen, WELCHE fehlt
+// (die Kopfzeile des Baukosten-Ausdrucks: Name links, Anschrift rechts --
+// fehlt der Name, muss die Anschrift trotzdem rechts stehen).
+function bueroNameZeile() {
+  return bueroTeil(appConfig.bueroName, appConfig.bueroZusatz);
+}
+function bueroAnschriftZeile() {
   const adr = appConfig.adresse || {};
-  const teil = (...felder) => felder.map((f) => (f || "").trim()).filter(Boolean).join(" · ");
   const plzOrt = [adr.plz, adr.ort].map((f) => (f || "").trim()).filter(Boolean).join(" ");
-  return [
-    teil(appConfig.bueroName, appConfig.bueroZusatz),
-    teil(adr.strasse, plzOrt, appConfig.email)
-  ].filter(Boolean);
+  return bueroTeil(adr.strasse, plzOrt, appConfig.email);
+}
+function bueroTeil(...felder) {
+  return felder.map((f) => (f || "").trim()).filter(Boolean).join(" · ");
 }
 
 // MKCOL legt jeweils nur eine Ebene an -> Pfad Stück für Stück aufbauen.
