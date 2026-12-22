@@ -6653,6 +6653,9 @@ function zeichneDruck(opt) {
   const bueroName = bueroNameZeile();
   const bueroAdresse = bueroAnschriftZeile();
   const fuss = [projektLabel(offen), offen.titel].filter(Boolean).join(" · ");
+  // Druckdatum rechts neben der Seitenzahl, auf jedem Blatt: der Tag, an
+  // dem der Ausdruck gemacht wurde (nicht der Kostenstand, der steht oben).
+  const druckdatum = heuteCH();
   blaetter.forEach((b, i) => {
     if (bueroName || bueroAdresse) {
       const k = document.createElement("div");
@@ -6664,7 +6667,9 @@ function zeichneDruck(opt) {
     }
     const f = document.createElement("div");
     f.className = "pr-fuss";
-    f.innerHTML = `<span>${escapeHtml(fuss)}</span><span>Seite ${i + 1} / ${blaetter.length}</span>`;
+    f.innerHTML = `<span>${escapeHtml(fuss)}</span><span>${druckdatum} · Seite ${i + 1} / ${
+      blaetter.length
+    }</span>`;
     b.append(f);
   });
 
@@ -6675,6 +6680,12 @@ function zeichneDruck(opt) {
     (td) => td.scrollWidth > td.clientWidth + 1
   );
   return { seiten: blaetter.length, zeilen, zuEng };
+}
+
+// Heutiges Datum als "22.12.2026" für die Fusszeile.
+function heuteCH() {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
 }
 
 // Verteilt die Abschnitte aus `quelle` auf Blätter in `ziel`. Jeder

@@ -2785,8 +2785,9 @@ Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
 - **Seitenumbruch macht die App selbst** (`umbrechen()`): die Zeilen werden
   am Bildschirm gemessen und auf Blätter verteilt, die genau eine
   Papierseite gross sind. Deshalb stimmt die Seitenzahl im Dialog mit dem
-  PDF überein, und die **Fusszeile** (links Projekt und Titel, rechts
-  "Seite 2 / 3", über den ganzen Ausdruck gezählt) steht in **jedem
+  PDF überein, und die **Fusszeile** (links Projekt und Titel, rechts das
+  **Druckdatum** und "Seite 2 / 3", also "22.12.2026 · Seite 2 / 3", über
+  den ganzen Ausdruck gezählt) steht in **jedem
   Browser** auf jedem Blatt — vorher lief sie über `@page`-Randfelder, die
   nur Chrome druckte. Der Tabellenkopf wiederholt sich auf jedem Blatt. Eine
   Hauptgruppe steht nie als letzte Zeile, wenn ihre erste Position erst auf
