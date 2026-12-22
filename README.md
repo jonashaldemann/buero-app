@@ -2652,14 +2652,35 @@ auf A4-Blätter** (siehe unten). Nur so lassen sich die folgenden Regeln
 unabhängig von der gerade eingestellten Ebene umsetzen. Die Einstellungen
 gehören zur Schätzung (nicht zum Gerät) und werden mitgespeichert.
 
-Das Fenster ("Drucken · A4") ist eine **Liste aus Zeilen**: links die
+Das Fenster ("Drucken · A4", rund 900 px breit) zeigt **links eine
+Vorschau** und rechts die Einstellungen als **Liste aus Zeilen**: links die
 Beschriftung, rechts das Bedienelement (Schalter oder Umschaltleiste). Die
 Erklärung zu einer Zeile steht in einem dunklen Kasten, der beim Überfahren
 des runden **?** erscheint. Unten links steht, was dieser Ausdruck wird
-(**"2 Seiten · 31 Zeilen"**), und zwar schon *bevor* man ihn auslöst: die
-Zahlen kommen aus demselben Seitenumbruch, der nachher gedruckt wird, und
-rechnen bei jeder Änderung neu. Kopfzeile und Fusszeile stehen fest, nur die
-Mitte scrollt.
+(**"2 Seiten · 31 Zeilen"**), und zwar schon *bevor* man ihn auslöst.
+Kopfzeile und Fusszeile stehen fest, nur die Einstellungen scrollen.
+
+**Die Vorschau** ist eine verkleinerte Seite des Ausdrucks (Blatt 300 px
+breit, im Querformat gleich breit und entsprechend niedriger; die Fläche
+bleibt so hoch wie ein Hochformat-Blatt, das Fenster behält beim Umschalten
+seine Höhe). Sie zeigt **dieselben Blätter, die gedruckt werden** -- eine
+Kopie dessen, was der Seitenumbruch erzeugt hat, kein nachgebautes Schema --
+und folgt jeder Einstellung sofort. Sie dient dem Überblick, der Text muss
+nicht lesbar sein; es gibt bewusst keine Vergrösserung und keinen Zoom.
+Darunter "Seite 1 von 2" mit Pfeilen (bei einer einzigen Seite ohne; am
+Anfang und am Ende ist der jeweilige Pfeil inaktiv). Nach einer Änderung
+bleibt die Vorschau auf der gewählten Seite; gibt es die nicht mehr, springt
+sie auf die letzte vorhandene. Bei niedrigen Fenstern wird das Blatt
+kleiner, damit Kopf und "Drucken" sichtbar bleiben. Auf dem Handy steht die
+Vorschau oben (Blatt 104 px), die Umschalter stehen in voller Breite unter
+ihrer Beschriftung, und die Fusszeile bricht um.
+
+Jede Änderung löst **genau einen Seitenumbruch** aus; Vorschau, Seitenzahl,
+Zeilenzahl, der Hinweis "zu eng" und der Ausdruck selbst stammen aus diesem
+einen Ergebnis. "Drucken" druckt den gezeigten Stand (läuft gerade noch ein
+Umbruch, wartet es ihn ab). Bei schnellen Klicks gilt immer die letzte
+Einstellung, bis das neue Bild bereit ist, bleibt das alte stehen. Gespeichert
+wird erst mit "Drucken"; "Abbrechen" verwirft alles Ausprobierte.
 
 | Option | Standard | Wirkung |
 |---|---|---|
@@ -2760,6 +2781,8 @@ Arbeitsmaterial des Büros und gehen niemanden sonst etwas an.
   Bemerkungsblock bleibt zusammen und rückt sonst aufs nächste Blatt (ist er
   länger als ein Blatt, wird zwischen den Absätzen bzw. Fussnoten getrennt);
   lange Grundlagen werden zeilenweise umbrochen, nichts wird abgeschnitten.
+  Der Umbruch ist schnell genug für die Vorschau: rund 80 ms bei 900 Zeilen,
+  rund 230 ms bei 8000 Zeilen (sechs Module, je eine Seite, Tiefe 4).
 
 Die Modulseiten tragen denselben Kopf mit dem Zusatz "— Modul Dach", ihr
 eigenes Total und ihre eigene Bandbreite (ohne die "Grundlagen" und ohne die

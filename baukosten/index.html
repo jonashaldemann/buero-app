@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/baukosten-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=91">
+<link rel="stylesheet" href="../css/style.css?v=92">
 <style>
   /* ============================================================
      Baukosten — bewusst eine Layout-Ausnahme gegenüber den übrigen
@@ -466,13 +466,46 @@
   #druckOverlay { align-items: center; justify-content: center; padding: 24px; }
   .sheet.bk-druck {
     border-radius: 18px; padding: 0; max-height: calc(100vh - 48px);
-    max-width: 560px; display: flex; flex-direction: column; overflow: hidden;
+    max-width: 900px; display: flex; flex-direction: column; overflow: hidden;
   }
   .bk-druck .sheet-head {
     margin: 0; padding: 18px 22px 14px; border-bottom: 1px solid var(--border); flex: none;
   }
   .bk-druck-format { font-family: var(--font-light); font-size: 13px; color: var(--text-muted); margin-left: 6px; }
-  .bk-druck-body { padding: 4px 22px 14px; overflow-y: auto; flex: 1 1 auto; }
+  /* Mitte: Vorschau links (feste 340px), Einstellungen rechts; nur die
+     Einstellungen scrollen. Auf dem Handy steht die Vorschau oben und die
+     ganze Mitte scrollt (siehe unten). */
+  .bk-druck-mitte { display: flex; flex: 1 1 auto; min-height: 0; }
+  .bk-druck-body { padding: 4px 22px 14px; overflow-y: auto; flex: 1 1 auto; min-width: 0; }
+
+  /* ---------- Vorschau ----------
+     Eine verkleinerte KOPIE des Blatts aus #printView (zeigeVorschau()),
+     per transform: scale(). Bewusst keine Vergrösserung: nicht anklickbar,
+     kein Zoom, kein Zeiger. Die Bühne ist so hoch wie ein Hochformat-Blatt,
+     damit das Fenster beim Umschalten auf quer seine Höhe behält; das
+     Querblatt sitzt darin in der Mitte. */
+  .bk-druck-vorschau {
+    flex: none; width: 340px; background: var(--surface-2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 16px 20px; min-height: 0;
+  }
+  .bk-druck-buehne { display: flex; align-items: center; justify-content: center; flex: none; }
+  .bk-druck-blatt {
+    position: relative; overflow: hidden; background: #fff;
+    box-shadow: 0 1px 3px rgba(58,54,47,0.18), 0 6px 18px rgba(58,54,47,0.12);
+    pointer-events: none; user-select: none;
+  }
+  .bk-druck-blatt > .pr-blatt { position: absolute; left: 0; top: 0; transform-origin: top left; }
+  /* Feste Höhe, mit und ohne Pfeile -- sonst wüchse das Fenster um die
+     Pfeilhöhe, sobald eine zweite Seite dazukommt. */
+  .bk-druck-seiten { display: flex; align-items: center; gap: 12px; min-height: 30px; font-size: 13px; color: var(--text-muted); }
+  .bk-druck-pfeil {
+    width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1px solid var(--feld-rand); background: var(--surface); color: var(--text);
+    font-size: 18px; line-height: 1;
+  }
+  .bk-druck-pfeil:disabled { opacity: 0.35; cursor: default; }
+  .bk-druck-pfeil[hidden] { display: none; }
 
   /* Eine Zeile je Einstellung: Beschriftung links, Bedienelement rechts --
      statt Häkchen mit langen Erklärungen darunter (die stehen jetzt im
@@ -540,6 +573,25 @@
   .bk-druck-umfang b { font-family: var(--font-medium); font-weight: normal; color: var(--text); }
   .bk-druck-knoepfe { display: flex; gap: 10px; }
   .bk-druck-knoepfe button { min-width: 120px; }
+
+  /* Handy: Vorschau oben (Blatt 104px), die Umschalter in voller Breite
+     unter ihrer Beschriftung -- nebeneinander sind "Leere Positionen" und
+     "Module" zu breit und würden rechts abgeschnitten. Die Fusszeile bricht
+     um: oben der Umfang, darunter die beiden Knöpfe. */
+  @media (max-width: 699px) {
+    #druckOverlay { padding: 12px; }
+    .sheet.bk-druck { max-height: calc(100vh - 24px); }
+    .bk-druck-mitte { flex-direction: column; overflow-y: auto; }
+    .bk-druck-vorschau { width: auto; padding: 16px; gap: 8px; flex: none; }
+    .bk-druck-body { overflow: visible; flex: none; }
+    .bk-druck-zeile { flex-wrap: wrap; row-gap: 10px; }
+    .bk-druck-zeile .bk-druck-seg { flex: 1 1 100%; }
+    .bk-druck-zeile .bk-druck-seg button { flex: 1 1 auto; justify-content: center; }
+    .bk-druck-fuss { flex-wrap: wrap; }
+    .bk-druck-umfang { flex: 1 1 100%; }
+    .bk-druck-knoepfe { flex: 1 1 100%; }
+    .bk-druck-knoepfe button { flex: 1 1 0; min-width: 0; }
+  }
 
   /* Unterpositionen: die eigentlichen Eingabezeilen */
   .bk-sub td { padding: 2px 6px; background: var(--surface); }
@@ -882,7 +934,7 @@
   .bk-panel-stand { display: flex; align-items: center; margin-bottom: 4px; }
   .bk-panel-stand-text { font-size: 12.5px; color: var(--text-muted); margin-left: 6px; }
 
-  #helpOverlay .sheet, #kopfOverlay .sheet, #neuOverlay .sheet, #druckOverlay .sheet { max-width: 580px; }
+  #helpOverlay .sheet, #kopfOverlay .sheet, #neuOverlay .sheet { max-width: 580px; }
   .bk-opt { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0; font-size: 13.5px; }
   .bk-opt input { width: auto; margin-top: 2px; flex: none; }
   .bk-opt span small { display: block; color: var(--text-muted); font-size: 11.5px; margin-top: 2px; }
@@ -912,15 +964,27 @@
   #printView {
     position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden;
     pointer-events: none;
-    font-family: var(--font-light); color: #1a1a1a;
-    font-size: 8.6pt; line-height: 1.35;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  #printView * { box-sizing: border-box; }
 
   /* Ein Blatt = eine Papierseite, 0.5 mm Reserve gegen leere Folgeseiten.
-     Ränder oben/rechts/unten/links. */
-  .pr-blatt { position: relative; overflow: hidden; background: #fff; }
+     Ränder oben/rechts/unten/links. Schrift und Farbe hängen am BLATT,
+     nicht an #printView: die Vorschau im Druckfenster zeigt eine Kopie des
+     Blatts an anderer Stelle, und die muss gleich aussehen. */
+  .pr-blatt {
+    position: relative; overflow: hidden; background: #fff;
+    font-family: var(--font-light); color: #1a1a1a;
+    font-size: 8.6pt; line-height: 1.35; text-align: left;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .pr-blatt, .pr-blatt * { box-sizing: border-box; }
+  /* Die Quelle ist nur der Parse-Behälter für die Abschnitte: unsichtbar,
+     damit der Browser ihre tausenden Zeilen nicht erst einmal komplett
+     setzt, bevor umbrechen() sie auf die Blätter verteilt (halbierte den
+     Umbruch bei 2000 Zeilen). Ein Blatt ist in sich abgeschlossen
+     (`contain`): was auf einem Blatt angehängt wird, lässt die übrigen
+     Blätter unberührt. */
+  .pr-quelle { display: none; }
+  .pr-blatt { contain: layout style paint; }
   .pr-blatt.pr-hoch { width: 210mm; height: 296.5mm; padding: 15mm 14mm 16mm 18mm; }
   .pr-blatt.pr-quer { width: 297mm; height: 209.5mm; padding: 13mm 15mm 15mm 15mm; }
   .pr-blatt + .pr-blatt { break-before: page; page-break-before: always; }
@@ -1318,8 +1382,21 @@
       <button id="closeDruck" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
 
-    <!-- NUR dieser Teil scrollt: Kopf und Fusszeile stehen fest, sonst
-         rutscht das Fenster unten aus dem Bild (siehe .bk-druck unten). -->
+    <!-- Mitte: links die Vorschau (eine verkleinerte Kopie des Blatts, das
+         gedruckt wird), rechts die Einstellungen. Kopf und Fusszeile stehen
+         fest, sonst rutscht das Fenster unten aus dem Bild (siehe .bk-druck
+         unten). -->
+    <div class="bk-druck-mitte">
+      <div class="bk-druck-vorschau" id="druckVorschau">
+        <div class="bk-druck-buehne" id="druckBuehne" aria-hidden="true">
+          <div class="bk-druck-blatt" id="druckBlatt"></div>
+        </div>
+        <div class="bk-druck-seiten">
+          <button type="button" class="bk-druck-pfeil" id="druckZurueck" aria-label="Vorherige Seite" hidden>&#8249;</button>
+          <span id="druckSeiteText" aria-live="polite"></span>
+          <button type="button" class="bk-druck-pfeil" id="druckVor" aria-label="Nächste Seite" hidden>&#8250;</button>
+        </div>
+      </div>
     <div class="bk-druck-body">
       <div class="bk-druck-zeile" id="druckTiefeBlock">
         <span class="bk-druck-label">Gliederungstiefe<button type="button" class="bk-hilfe" data-hilfe="Bis zu welcher Stelle der BKP-Nummer eine eigene Zeile gedruckt wird: 2 zeigt 10, 11, 12 …, 3 bis 111, 112 …, 4 bis 112.1. Was tiefer liegt — auch eigene Unterkapitel ohne Nummer — wird in die gewählte Stufe eingerechnet, das Total bleibt gleich.">?</button></span>
@@ -1372,9 +1449,10 @@
       <p class="bk-druck-immer">Grundlagen und Bemerkungen aus den Kopfdaten werden immer gedruckt.</p>
       <p class="bk-druck-immer bk-druck-hinweis" id="druckHinweis" hidden></p>
     </div>
+    </div>
 
     <div class="bk-druck-fuss">
-      <span class="bk-druck-umfang" id="druckUmfang"></span>
+      <span class="bk-druck-umfang" id="druckUmfang" aria-live="polite"></span>
       <div class="bk-druck-knoepfe">
         <button id="druckAbbrechenBtn" class="btn-secondary">Abbrechen</button>
         <button id="druckStartBtn" class="btn-primary">Drucken</button>
@@ -1584,8 +1662,8 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=91"></script>
-<script src="bkp.js?v=91"></script>
-<script src="app.js?v=91"></script>
+<script src="../shared/common.js?v=92"></script>
+<script src="bkp.js?v=92"></script>
+<script src="app.js?v=92"></script>
 </body>
 </html>

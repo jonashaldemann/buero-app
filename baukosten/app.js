@@ -6066,24 +6066,41 @@ function oeffneDruckDialog() {
   setzeSegAktiv("druckFormatSeg", "format", druck.format);
   // Ohne Module gibt es nichts aufzuteilen -- die Zeile fällt weg.
   document.getElementById("druckModuleBlock").hidden = !module_().length;
-  druckUmfangAnzeigen();
+  vorschauSeite = 1;
   overlay("druckOverlay", true);
+  druckAktualisieren();
 }
 
-// "1 Seite · 21 Zeilen" in der Fusszeile: was dieser Ausdruck wird, BEVOR
-// man ihn auslöst. Beides kommt aus demselben Umbruch, den auch der Druck
-// benutzt (renderDruck()) -- keine zweite Rechnung, die auseinanderlaufen
-// könnte. Weil der Umbruch auf die Schriften wartet, ist das asynchron:
-// bei schnellen Klicks zählt nur der jüngste Lauf, ein älterer darf kein
-// veraltetes Ergebnis mehr hinschreiben.
+// EIN Lauf, EIN Ergebnis (Dezember 2026): jede Änderung im Druckfenster
+// löst genau einen Umbruch aus (renderDruck()), und aus diesem einen
+// Ergebnis stammen die Vorschau links, "2 Seiten · 31 Zeilen" unten, der
+// Hinweis "zu eng" -- und der Ausdruck selbst, denn "Drucken" druckt den
+// gezeigten Stand. Weil der Umbruch auf die Schriften wartet, ist das
+// asynchron: bei schnellen Klicks zählt nur der jüngste Lauf, ein älterer
+// darf nichts mehr hinschreiben, und bis das neue Bild da ist, bleibt das
+// alte stehen (kein Flackern). `letzterLauf` merkt sich den jüngsten Lauf,
+// damit "Drucken" ihn abwarten kann statt ein zweites Mal zu rechnen.
 let druckLauf = 0;
-async function druckUmfangAnzeigen() {
-  const el = document.getElementById("druckUmfang");
-  if (!el || !offen) return;
-  const lauf = ++druckLauf;
+let letzterLauf = null;
+let vorschauSeite = 1;
+function druckAktualisieren() {
+  if (!offen) return;
+  const nummer = ++druckLauf;
   const opt = druckOptionenLesen();
-  const { seiten, zeilen, zuEng } = await renderDruck(opt);
-  if (lauf !== druckLauf) return;
+  const promise = (async () => {
+    await ladeDruckSchriften();
+    // Inzwischen ein neuerer Klick? Dann gar nicht erst zeichnen.
+    if (nummer !== druckLauf) return null;
+    const ergebnis = zeichneDruck(opt);
+    zeigeDruckErgebnis(opt, ergebnis);
+    return ergebnis;
+  })();
+  letzterLauf = { nummer, opt, promise };
+  return promise;
+}
+
+function zeigeDruckErgebnis(opt, { seiten, zeilen, zuEng }) {
+  const el = document.getElementById("druckUmfang");
   el.innerHTML = `<b>${seiten} ${seiten === 1 ? "Seite" : "Seiten"}</b> · ${zeilen} ${
     zeilen === 1 ? "Zeile" : "Zeilen"
   }`;
@@ -6092,22 +6109,101 @@ async function druckUmfangAnzeigen() {
   hinweis.textContent = `Die Modulspalten haben im ${
     opt.format === "quer" ? "Querformat" : "Hochformat"
   } nicht genug Platz.`;
+  zeigeVorschau();
 }
 
+// Die Vorschau links im Druckfenster zeigt DASSELBE Blatt, das der Umbruch
+// für den Druck erzeugt hat -- als Kopie, mit transform: scale() verkleinert.
+// Kein nachgebautes Schema, keine eigene Logik für Zeilen oder Seiten: was
+// in #printView steht, wird gedruckt, und genau das sieht man hier. Die
+// Kopie ist `inert` und steht in einem aria-hidden-Kasten; sie enthält
+// keine ids und nichts Fokussierbares.
+// Die Vorschau bleibt nach einer Änderung auf der gewählten Seite; gibt es
+// die nicht mehr, springt sie auf die letzte vorhandene.
+function zeigeVorschau() {
+  const blaetter = document.querySelectorAll("#printView .pr-blatt");
+  const n = blaetter.length;
+  if (!n) return;
+  vorschauSeite = Math.min(Math.max(1, vorschauSeite), n);
+  const kopie = blaetter[vorschauSeite - 1].cloneNode(true);
+  kopie.setAttribute("inert", "");
+  const halter = document.getElementById("druckBlatt");
+  halter.replaceChildren(kopie);
+  halter.classList.toggle("quer", kopie.classList.contains("pr-quer"));
+  vorschauMassstab();
+  document.getElementById("druckSeiteText").textContent = `Seite ${vorschauSeite} von ${n}`;
+  const zurueck = document.getElementById("druckZurueck");
+  const vor = document.getElementById("druckVor");
+  zurueck.hidden = vor.hidden = n === 1;
+  zurueck.disabled = vorschauSeite === 1;
+  vor.disabled = vorschauSeite === n;
+}
+
+function vorschauBlaettern(schritt) {
+  vorschauSeite += schritt;
+  zeigeVorschau();
+}
+
+// Blattbreite in der Vorschau: 300 px am Computer, 104 px auf dem Handy;
+// bei niedrigen Fenstern kleiner, damit Kopf und Fusszeile mit "Drucken"
+// sichtbar bleiben. Die Bühne ist immer so hoch wie ein HOCHFORMAT-Blatt,
+// das Querformat sitzt darin in der Mitte -- so behält das Fenster beim
+// Umschalten seine Höhe.
+// Der verfügbare Platz wird aus der HÖCHSTMÖGLICHEN Fensterhöhe gerechnet
+// (100vh - 48px, wie `.sheet` in css/style.css), nicht aus der aktuellen
+// Höhe der Vorschauspalte: die hängt selbst vom Blatt ab, und aus einem
+// einmal verkleinerten Blatt käme man sonst nie mehr heraus.
+const MM_PX = 96 / 25.4;
+function vorschauMassstab() {
+  const vorschau = document.getElementById("druckVorschau");
+  const buehne = document.getElementById("druckBuehne");
+  const halter = document.getElementById("druckBlatt");
+  const kopie = halter.firstElementChild;
+  if (!vorschau || !kopie) return;
+  const handy = window.innerWidth < 700;
+  const hochB = DRUCK_BLATT.hoch.breite * MM_PX;
+  const hochH = DRUCK_BLATT.hoch.hoehe * MM_PX;
+  let breite = 104;
+  if (!handy) {
+    const sheet = vorschau.closest(".sheet");
+    const kopf = sheet.querySelector(".sheet-head");
+    const fuss = sheet.querySelector(".bk-druck-fuss");
+    const seiten = vorschau.querySelector(".bk-druck-seiten");
+    const stil = getComputedStyle(vorschau);
+    const frei =
+      window.innerHeight - 48 - kopf.offsetHeight - fuss.offsetHeight -
+      parseFloat(stil.paddingTop) - parseFloat(stil.paddingBottom) -
+      parseFloat(stil.rowGap || 0) - (seiten ? seiten.offsetHeight : 0);
+    breite = Math.min(300, vorschau.clientWidth - 40, Math.max(120, frei) * (hochB / hochH));
+  }
+  buehne.style.width = `${breite}px`;
+  buehne.style.height = `${breite * (hochH / hochB)}px`;
+  const quer = kopie.classList.contains("pr-quer");
+  const blatt = DRUCK_BLATT[quer ? "quer" : "hoch"];
+  const faktor = breite / (blatt.breite * MM_PX);
+  halter.style.width = `${breite}px`;
+  halter.style.height = `${blatt.hoehe * MM_PX * faktor}px`;
+  kopie.style.transform = `scale(${faktor})`;
+}
+
+// "Drucken" druckt den gezeigten Stand: läuft noch ein Umbruch, wird er
+// abgewartet -- nicht noch einmal gerechnet. Die Optionen werden ERST hier
+// in die Schätzung geschrieben; wer nur ausprobiert und abbricht, ändert
+// an der Datei nichts.
 async function starteDruck() {
-  const neu = druckOptionenLesen();
+  const lauf = letzterLauf;
   overlay("druckOverlay", false);
   verbergeFrageTip();
+  let ergebnis = lauf ? await lauf.promise : null;
+  const opt = lauf ? lauf.opt : druckOptionenLesen();
+  // Kein gültiger Lauf (z.B. vom nächsten Klick verworfen)? Dann jetzt.
+  if (!ergebnis) ergebnis = await renderDruck(opt);
   // Die Druckoptionen gehören zum Dokument, nicht zum Gerät: "so wird diese
   // Schätzung ausgegeben" ist eine Eigenschaft der Schätzung.
   mutate((data) => {
-    data.druck = heileDruck({ ...neu });
+    data.druck = heileDruck({ ...opt });
     return data;
   });
-  // Ein noch laufender Fusstext-Lauf darf den fertigen Ausdruck nicht mehr
-  // überschreiben.
-  druckLauf++;
-  await renderDruck(neu);
   window.print();
 }
 
@@ -6229,7 +6325,7 @@ function modulAnteileJeKnoten(mods, filter) {
 // Quer oder hoch entscheidet allein der Nutzer (Zeile "Format" im
 // Druckfenster). Die App schaltet nie von selbst um -- weder wegen
 // Bemerkungen noch wegen der Anzahl Module; reicht die Breite nicht, sagt
-// das Druckfenster das als Hinweis (druckUmfangAnzeigen()).
+// das Druckfenster das als Hinweis (druckAktualisieren()).
 function druckQuer(opt) {
   return opt.format === "quer";
 }
@@ -6510,10 +6606,19 @@ const DRUCK_ZEILENHOEHE = { 1: 1.9 };
 // .pr-*-Regeln gelten nicht nur in @media print. Vor dem Messen müssen
 // beide Nudica-Schnitte geladen sein, sonst misst man die Ersatzschrift.
 async function renderDruck(opt) {
-  await Promise.all([
+  await ladeDruckSchriften();
+  return zeichneDruck(opt);
+}
+
+function ladeDruckSchriften() {
+  return Promise.all([
     document.fonts.load('8.6pt "Nudica-Light"'),
     document.fonts.load('8.6pt "Nudica-Medium"')
   ]).catch(() => {});
+}
+
+// Der synchrone Teil: Abschnitte bauen, umbrechen, Fusszeilen setzen.
+function zeichneDruck(opt) {
   const abschnitte = [druckAbschnitt(opt, null)];
   if (opt.modulArt === "seiten") {
     const { summen } = modulSummen();
@@ -6582,16 +6687,34 @@ function umbrechen(quelle, ziel, quer) {
   // und das Element darin, das die Einheiten aufnimmt. `regel` darf den
   // Schnitt verschieben (Hauptgruppe nie als letzte Zeile usw.); liefert
   // sie 0, wandert alles aufs nächste Blatt.
-  const fliesse = (einheiten, huelle, regel) => {
+  // Angehängt wird PORTIONSWEISE (Dezember 2026): nicht alle restlichen
+  // Zeilen auf jedes Blatt, sondern etwas mehr, als voraussichtlich Platz
+  // haben -- geschätzt aus dem vorigen Blatt. Jedes Blatt kostet damit ein
+  // Layout über rund 60 Zeilen statt über alle verbleibenden; bei 876 Zeilen
+  // auf 27 Blättern sank der Umbruch von 250 ms auf unter 100 ms. Gemessen
+  // wird weiterhin exakt am DOM. `portion: Infinity` hängt alles an -- für
+  // den Bemerkungsblock, dessen Regel die Höhe des GANZEN Blocks braucht.
+  const fliesse = (einheiten, huelle, regel, portion = 60) => {
     let rest = einheiten;
     let anlauf = 0;
     while (rest.length) {
       const warLeer = !blatt.children.length;
       const { wrap, aufnahme } = huelle(anlauf++);
       blatt.append(wrap);
-      aufnahme.append(...rest);
-      const g = grenze();
-      const idx = rest.findIndex((e) => e.getBoundingClientRect().bottom > g);
+      let dran = 0;
+      let idx = -1;
+      while (idx < 0 && dran < rest.length) {
+        const bis = Math.min(rest.length, dran + portion);
+        aufnahme.append(...rest.slice(dran, bis));
+        const g = grenze();
+        for (let i = dran; i < bis; i++) {
+          if (rest[i].getBoundingClientRect().bottom > g) {
+            idx = i;
+            break;
+          }
+        }
+        dran = bis;
+      }
       if (idx < 0) return;
       let schnitt = regel ? regel(idx, rest, warLeer, wrap) : idx;
       // Eine einzelne Einheit, die höher ist als ein leeres Blatt, bleibt
@@ -6603,8 +6726,9 @@ function umbrechen(quelle, ziel, quer) {
         anlauf--;
         continue;
       }
-      rest.slice(schnitt).forEach((e) => e.remove());
+      rest.slice(schnitt, dran).forEach((e) => e.remove());
       rest = rest.slice(schnitt);
+      if (portion !== Infinity) portion = Math.max(20, Math.ceil(schnitt * 1.3) + 5);
       neuesBlatt();
     }
   };
@@ -6658,7 +6782,8 @@ function umbrechen(quelle, ziel, quer) {
           if (n > 0) w.classList.add("pr-folge");
           return { wrap: w, aufnahme: w };
         },
-        notenRegel
+        notenRegel,
+        Infinity
       );
     }
   });
@@ -6807,7 +6932,13 @@ function init() {
   // Jede Änderung führt den Fusstext nach ("1 Seite · 21 Zeilen") -- man
   // sieht damit VOR dem Drucken, was herauskommt.
   const druckBox = document.getElementById("druckOverlay");
-  druckBox.addEventListener("change", druckUmfangAnzeigen);
+  druckBox.addEventListener("change", druckAktualisieren);
+  document.getElementById("druckZurueck").addEventListener("click", () => vorschauBlaettern(-1));
+  document.getElementById("druckVor").addEventListener("click", () => vorschauBlaettern(1));
+  // Niedriges oder schmales Fenster: das Vorschaublatt passt sich an.
+  window.addEventListener("resize", () => {
+    if (!document.getElementById("druckOverlay").classList.contains("hidden")) vorschauMassstab();
+  });
   druckBox.addEventListener("click", (e) => {
     const seg = e.target.closest(".bk-druck-seg button");
     if (!seg) return;
@@ -6816,7 +6947,7 @@ function init() {
     if (!key) return;
     setzeSegAktiv(segId, key, seg.dataset[key]);
     if (segId === "druckTiefeSeg") druckLeereAnpassen();
-    druckUmfangAnzeigen();
+    druckAktualisieren();
   });
 
   document.getElementById("helpBtn").addEventListener("click", () => overlay("helpOverlay", true));

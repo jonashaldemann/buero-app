@@ -883,6 +883,48 @@ in die Root-Datei.
   Kennwert der Zeile dürfen in ihren Zellen nicht vorkommen) -- über den
   ganzen Seitentext zu suchen taugt nicht, ein Kennwert kann zufällig wie
   der Betrag einer anderen Zeile aussehen.
+- **Die Vorschau im Druckfenster ist eine KOPIE des Druckblatts, keine
+  zweite Darstellung** (`zeigeVorschau()`, Dezember 2026): das gewählte
+  `.pr-blatt` aus `#printView` wird geklont, `inert` gesetzt und per
+  `transform: scale()` in `#druckBlatt` gezeigt -- kein nachgebautes Schema,
+  keine eigene Logik für Zeilen, Module oder Seiten. Der Test vergleicht
+  Text UND Höhe (Kopie durch Massstab == Original) Seite für Seite. Damit
+  die Kopie an anderer Stelle gleich aussieht, hängen Schrift, Farbe und
+  `box-sizing` am `.pr-blatt` selbst, nicht an `#printView`. Die Kopie
+  enthält keine ids und nichts Fokussierbares; die Bühne ist `aria-hidden`,
+  Seitenzahl und Umfang stehen als Text mit `aria-live="polite"` daneben.
+  Bewusst KEINE Vergrösserung (kein Klick, kein Zoom, kein Zeiger).
+- **EIN Lauf, EIN Ergebnis** (`druckAktualisieren()`, `letzterLauf`,
+  `druckLauf`): jede Änderung im Druckfenster startet genau einen Umbruch,
+  und aus dem kommen Vorschau, "2 Seiten · 31 Zeilen", der Hinweis "zu
+  eng" und der Ausdruck. `starteDruck()` wartet den jüngsten Lauf ab statt
+  neu zu rechnen und schreibt ERST DANN die Optionen in die Schätzung;
+  "Abbrechen" verwirft sie. Bei schnellen Klicks zeichnet ein älterer Lauf
+  gar nicht erst (Prüfung nach dem Schriften-Await), das alte Bild bleibt
+  bis zum neuen stehen. `renderDruck()` ist nur noch `ladeDruckSchriften()`
+  + `zeichneDruck()` für Tests und den Notfall ohne gültigen Lauf.
+- **Massstab der Vorschau aus der HÖCHSTMÖGLICHEN Fensterhöhe rechnen**
+  (`vorschauMassstab()`: `100vh - 48px` minus Kopf, Fusszeile, Abstände),
+  NICHT aus der aktuellen Höhe der Vorschauspalte: die hängt selbst vom
+  Blatt ab, und aus einem einmal verkleinerten Blatt käme man sonst nie
+  mehr heraus (so gemessen: 225 statt 300 px bei 1400 x 1000). Die Bühne
+  ist immer so hoch wie ein Hochformat-Blatt, `.bk-druck-seiten` hat eine
+  feste Mindesthöhe -- sonst wächst das Fenster um die Pfeilhöhe, sobald
+  eine zweite Seite dazukommt (gemessen: 627 -> 642 px). Handy (< 700 px):
+  Blatt fest 104 px, Vorschau oben, die ganze Mitte scrollt.
+- **Der Umbruch muss SCHNELL sein, weil er bei jedem Klick läuft** (Ziel
+  aus dem Auftrag: unter 300 ms, sonst den Umbruch beschleunigen, nicht die
+  Vorschau vereinfachen). Drei Massnahmen, zusammen von 416 auf 115 ms bei
+  2228 Zeilen: (1) `fliesse()` hängt PORTIONSWEISE an (geschätzt aus dem
+  vorigen Blatt x 1.3 + 5) statt alle restlichen Zeilen auf jedes Blatt --
+  ein Layout über 60 Zeilen statt über tausende; der Bemerkungsblock nimmt
+  `Infinity`, weil seine Regel die Höhe des ganzen Blocks braucht.
+  (2) `.pr-quelle { display: none }`: der Parse-Behälter wird nicht erst
+  einmal komplett gesetzt. (3) `.pr-blatt { contain: layout style paint }`:
+  ein Blatt lässt die anderen unberührt. Gemessen (synthetische Schätzung,
+  450 Nummern x 3 Zeilen, 6 Module): Tiefe 4 mit 876 Zeilen 75-85 ms, mit
+  Unterpositionen 2228 Zeilen 165 ms, "Je eine Seite" 8384 Zeilen auf 357
+  Blättern 230 ms. Wer hier etwas ändert, misst nach (Test 9 im Skript).
 - **Hoch oder quer wählt allein der Nutzer** (`format` in den
   Druckoptionen, `druckQuer(opt)` ist nur noch `opt.format === "quer"`,
   Dezember 2026). Vorher schaltete die App bei Bemerkungen oder mehr als
