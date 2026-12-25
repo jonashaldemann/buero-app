@@ -208,7 +208,7 @@ Unterordner pro Modul (`appModuleFolderPath()` in `shared/common.js`):
 | Wettbewerbsprogramme | `Buero/Admin/App/Wettbewerbe` |
 | Timeline | `Buero/Admin/App/Timeline` |
 | Finanzplanung | `Buero/Admin/App/Finanzplanung` (ein File pro Jahr) |
-| Baukosten | `Buero/Admin/App/Baukosten` (ein File pro Kostenschätzung, dazu `_bkp_katalog.json` mit dem BKP nach SN 506 500:2017, `_preisliste.json` und `_praesenz.json`) |
+| Baukosten | `Buero/Admin/App/Baukosten` (ein File pro Kostenschätzung; dazu die vier **Vorlagen**, die das Büro pflegt: `_vorlage_bkp_katalog.json` (BKP nach SN 506 500:2017), `_vorlage_preisliste.json` (Einheitspreise mit Bestandteilen), `_vorlage_buero.json` (eigene Fassungen dazu), `_vorlage_kennwerte_grob.json` (Richtwerte je Hauptgruppe); und `_app_anwesenheit.json`, das die App selbst schreibt, siehe "Stammdateien" beim Modul) |
 | Modellviewer | `Buero/Admin/App/Modellviewer` (ein ORDNER pro Modell, darin die Modelldatei(en) und `modell.json`; dazu `_passwoerter.json` mit den Freigabepasswörtern) |
 | Finanzen-Stammdaten (Kontenplan/Kategorien/MwSt, vertraulich) | `Buero/Admin/App/Finanzen` |
 | Zentrale Konfiguration: Mitarbeitende + Büro-Name | `Buero/Admin/App/config.json` |
@@ -1670,7 +1670,7 @@ weiter**, ohne Nummern — siehe "Eigene Unterkapitel".
     liegt, heisst das in der Praxis: **jede Zeile ausser Prozent-Zeilen und
     Hauptgruppe 0** zählt in die Grundlage — die Regel ist dieselbe, nur
     greift der x9x-Teil nicht mehr.
-  - **Kennwerte** (`_kennwerte_grob.json`, neben den Schätzungen auf
+  - **Kennwerte** (`_vorlage_kennwerte_grob.json`, neben den Schätzungen auf
     Nextcloud, beginnt wie die übrigen Stammdaten mit `_`): eine kleine
     Liste von Richtwerten je Hauptgruppe. "+ Zeile" zeigt die Einträge
     dieser Hauptgruppe samt Richtwert und Bandbreite ("850 (750–950) / m³")
@@ -1712,7 +1712,7 @@ Es gibt **zwei** Kataloge, und die App nimmt immer den besseren, den sie
 kriegen kann:
 
 1. **Die Norm selbst** (SN 506 500:2017, 920 Nummern) liegt als
-   `_bkp_katalog.json` auf Nextcloud **neben** den Kostenschätzungen, in
+   `_vorlage_bkp_katalog.json` auf Nextcloud **neben** den Kostenschätzungen, in
    `Buero/Admin/App/Baukosten`. Sie ist urheberrechtlich geschützt (CRB) und
    gehört deshalb **nicht ins Repo** — `.gitignore` fängt eine versehentlich
    hereinkopierte Arbeitskopie ab. `ladeKatalog()` holt sie nach dem
@@ -2278,10 +2278,33 @@ rechnen beim Öffnen auf dieser Grundlage weiter (`migriere()`).
   werden zusammengezogen, nie die Notizen; derselbe Text steht im Ausdruck
   in der zusammengefassten Positionszeile (`bemerkungenZusammen()`).
 
+### Stammdateien neben den Schätzungen
+
+Im Baukosten-Ordner liegen neben den Schätzungen fünf Dateien mit `_` am
+Anfang (der Unterstrich hält sie aus der Liste heraus). Vier davon sind
+**Vorlagen**, die das Büro pflegt, eine schreibt die App selbst:
+
+| Datei | Rolle | Pflege |
+|---|---|---|
+| `_vorlage_bkp_katalog.json` | BKP-Katalog nach SN 506 500:2017, die Gliederung im detaillierten Aufbau | Büro, selten |
+| `_vorlage_preisliste.json` | Preisliste: Einheitspreise mit Bestandteilen (die Benchmarks), rund 6 MB | Büro, Export aus dem Kalkulationsprogramm |
+| `_vorlage_buero.json` | Bürovorlagen: eigene Fassungen zu Preislisten-Positionen | App, aus dem Bearbeitungsfenster heraus |
+| `_vorlage_kennwerte_grob.json` | Richtwerte je Hauptgruppe für den groben Aufbau | Büro |
+| `_app_anwesenheit.json` | wer gerade welche Schätzung offen hat (alle 30 s geschrieben) | **nur die App**, nie von Hand anfassen |
+
+Bis Dezember 2026 hiessen sie `_bkp_katalog`, `_preisliste`,
+`_buerovorlagen`, `_kennwerte_grob` und `_praesenz`. **Umbenannt wird auf
+Nextcloud von Hand**; bis dahin liest die App bei einem fehlenden neuen
+Namen noch den alten. Geschrieben wird nur noch unter dem neuen Namen: die
+Bürovorlagen landen beim ersten Speichern vollständig in `_vorlage_buero.json`,
+die alte Datei bleibt als veraltete Kopie liegen und kann gelöscht werden.
+Die Anwesenheitsdatei legt die App unter dem neuen Namen selbst neu an, die
+alte kann weg.
+
 ### Vorlagen aus der Preisliste
 
 Das Büro pflegt seine Einheitspreise in einem eigenen Programm. Liegt ein
-Export davon als `_preisliste.json` neben den Kostenschätzungen
+Export davon als `_vorlage_preisliste.json` neben den Kostenschätzungen
 auf Nextcloud, lässt sich im Bearbeitungsfenster eine Position als
 **Vorlage** übernehmen, statt den Kennwert von Hand zusammenzusuchen.
 
@@ -2378,7 +2401,7 @@ Liste.
 ##### Fehlt die Gliederung, steht das über der Tabelle
 
 Weil diese Kapitel nicht in der Datei stehen, entstehen sie **auf jedem
-Gerät neu** aus `_preisliste.json`. Kommt die Datei nicht an (Netzfehler),
+Gerät neu** aus `_vorlage_preisliste.json`. Kommt die Datei nicht an (Netzfehler),
 fehlen genau sie — und man sieht dann weniger als die andere Person, ohne
 dass sich an der Schätzung etwas geändert hätte. Genau so wurde es
 gemeldet: "bei mir sind Positionen aufgetaucht, die mein Kollege nicht
@@ -2507,7 +2530,7 @@ Position genau einer** Büro-Fassung — ohne Namen, denn es gibt nur eine.
   behält ihre Bestandteile, lässt sich erneut aufnehmen, und zurück zur
   Preisliste geht weiterhin.
 
-Gespeichert ist die Bürovorlage in `_buerovorlagen.json` neben den
+Gespeichert ist die Bürovorlage in `_vorlage_buero.json` neben den
 Schätzungen:
 
 ```json
@@ -2911,7 +2934,7 @@ Es erscheint innerhalb von rund einer halben Minute und verschwindet von
 selbst, wenn sich jemand gut eine Minute nicht mehr gemeldet hat — beim
 Zurück zur Liste sofort.
 
-Dahinter steckt eine eigene kleine Datei `_praesenz.json` im
+Dahinter steckt eine eigene kleine Datei `_app_anwesenheit.json` im
 Baukosten-Ordner (der Unterstrich hält sie aus der Liste der Schätzungen
 heraus, wie beim BKP-Katalog). Jede Person trägt dort alle 30 Sekunden
 ein, welche Schätzung sie offen hat. Das ist die einzige Stelle in allen

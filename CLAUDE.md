@@ -102,7 +102,7 @@ Datei im selben Zug anpassen — nicht erst auf Nachfrage warten.
   erfasst, gehören NIE ins Repo): der Export der Preisliste und echte
   Projektdateien. Gegen die lässt sich wirklichkeitsnah testen -- über
   `page.route` als Nextcloud-Antwort ausliefern. Die Norm
-  `_bkp_katalog.json` liegt nicht dabei; für einen Lauf mit vollständigem
+  `_vorlage_bkp_katalog.json` liegt nicht dabei; für einen Lauf mit vollständigem
   Katalog lässt sie sich aus den BKP-Knoten des Preislisten-Baums nachbilden
   (923 Nummern gegenüber 920 der Norm). **Weder KUNDEN- und PROJEKTNAMEN noch
   die Namen der benutzten FREMDPROGRAMME gehören ins Repo** -- nicht in den

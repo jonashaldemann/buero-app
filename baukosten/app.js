@@ -55,7 +55,7 @@ const BAUKOSTEN_TARGET_FOLDER_PATH = appModuleFolderPath("Baukosten");
 // ---------- BKP-Katalog: Norm von Nextcloud, Grundkatalog aus dem Repo ----------
 //
 // Die vollständige Norm SN 506 500:2017 ist urheberrechtlich geschützt und
-// darf nicht ins öffentliche Repo. Sie liegt deshalb als "_bkp_katalog.json"
+// darf nicht ins öffentliche Repo. Sie liegt deshalb als "_vorlage_bkp_katalog.json"
 // neben den Kostenschätzungen auf Nextcloud und wird nach dem Anmelden
 // geladen. Ohne sie (Demomodus, erster Start ohne Netz) gilt der
 // mitgelieferte Grundkatalog aus bkp.js -- gröber und an ein paar Stellen
@@ -65,7 +65,7 @@ const BAUKOSTEN_TARGET_FOLDER_PATH = appModuleFolderPath("Baukosten");
 // Sync-Zeile warnt, und ob migriereAuf2017() laufen darf. Gegen einen
 // unvollständigen Katalog zu migrieren würde Zeilen in eigene Unterkapitel
 // umhängen, nur weil die Norm gerade nicht da ist.
-const KATALOG_FILENAME = "_bkp_katalog.json";
+const KATALOG_FILENAME = "_vorlage_bkp_katalog.json";
 let katalogListe = BKP_KATALOG;
 let katalogTitel = BKP_TITEL;
 let katalogQuelle = "repo"; // "repo" | "cache" | "nextcloud"
@@ -95,7 +95,7 @@ async function ladeKatalog() {
   if (zwischenstand) setzeKatalog(zwischenstand.katalog, "cache");
   if (!isConfigured()) return;
   try {
-    const daten = await fetchFile(KATALOG_FILENAME); // 404 -> null, kein Fehlerfall
+    const daten = await fetchStammdatei(KATALOG_FILENAME); // 404 -> null, kein Fehlerfall
     if (daten && setzeKatalog(daten.katalog, "nextcloud")) saveJSON(LS_KEYS.katalog, daten);
   } catch (e) {
     /* offline o.ä. -- Cache bzw. Grundkatalog bleibt stehen */
@@ -106,7 +106,7 @@ async function ladeKatalog() {
 //
 // Das Büro pflegt seine Einheitspreise in einem eigenen Programm. Ein
 // Export davon darf
-// als "_preisliste.json" neben den Kostenschätzungen
+// als "_vorlage_preisliste.json" neben den Kostenschätzungen
 // liegen; dann lässt sich im Bearbeitungsfenster eine Position als VORLAGE
 // übernehmen, statt den Kennwert von Hand zusammenzusuchen. Die Datei ist
 // die Preisdatenbank des Büros und gehört so wenig ins öffentliche Repo wie
@@ -126,7 +126,7 @@ async function ladeKatalog() {
 //     optionen: [ { aktiv, text, preis, preisEinheit, menge, mengeEinheit,
 //                   vorlagePreis } ] }
 // Einheitspreis = Summe (preis × menge) aller Optionen mit aktiv = true.
-const PREISLISTE_FILENAME = "_preisliste.json";
+const PREISLISTE_FILENAME = "_vorlage_preisliste.json";
 const PFAD_TRENNER = " › ";
 
 let preislisteBaum = null; // Liste von Wurzelknoten, null = keine Datei
@@ -168,7 +168,7 @@ function ladePreislisteBeiBedarf() {
   preislistePromise = (async () => {
     renderGliederungHinweis(); // "wird geladen …", sobald es losgeht
     try {
-      const daten = await fetchFile(PREISLISTE_FILENAME); // 404 -> null, kein Fehlerfall
+      const daten = await fetchStammdatei(PREISLISTE_FILENAME); // 404 -> null, kein Fehlerfall
       if (daten && setzePreisliste(daten.baum)) {
         /* da */
       } else if (daten) {
@@ -250,7 +250,7 @@ function ladePreislisteBeiBedarf() {
 // deshalb schon beim Öffnen einer groben Schätzung geholt, nicht erst beim
 // Erfassen. FREIWILLIG: fehlt sie, legt "+ Zeile" wie früher direkt eine
 // leere Zeile an.
-const KENNWERTE_FILENAME = "_kennwerte_grob.json";
+const KENNWERTE_FILENAME = "_vorlage_kennwerte_grob.json";
 let kennwerteListe = null;
 let kennwertePromise = null;
 let kennwerteFehlt = false;
@@ -266,7 +266,7 @@ function ladeKennwerte() {
   if (!kennwertePromise) {
     kennwertePromise = (async () => {
       try {
-        const daten = await fetchFile(KENNWERTE_FILENAME); // 404 -> null
+        const daten = await fetchStammdatei(KENNWERTE_FILENAME); // 404 -> null
         if (daten && Array.isArray(daten.kennwerte)) {
           kennwerteListe = daten.kennwerte.filter((k) => k && typeof k === "object" && k.bezeichnung);
           kennwerteFehler = "";
@@ -300,7 +300,7 @@ function kennwerteFuer(nr) {
 // zum Hin- und Herwechseln (Dezember 2026; mehrere benannte Varianten je
 // Position waren kurz gebaut und wurden auf Wunsch wieder auf eine
 // reduziert -- "Bürovorlage" ist das Ganze, nicht der einzelne Eintrag).
-// Sie liegt in "_buerovorlagen.json" neben den Schätzungen:
+// Sie liegt in "_vorlage_buero.json" neben den Schätzungen:
 //   { positionen: [ { pfad, einheit,
 //                     optionen: [ { aktiv, text, preis, preisEinheit, menge, mengeEinheit } ],
 //                     von, geaendert } ] }
@@ -311,7 +311,7 @@ function kennwerteFuer(nr) {
 // wie bei der Preisliste eine KOPIE: eine später geänderte Bürovorlage
 // verändert keine bestehende Zeile. In der Zeile steht
 // `vorlage: { quelle: "buero", pfad }`.
-const BUEROVORLAGEN_FILENAME = "_buerovorlagen.json";
+const BUEROVORLAGEN_FILENAME = "_vorlage_buero.json";
 let buerovorlagen = null; // Liste, null = noch nicht geladen
 let buerovorlagenPromise = null;
 let buerovorlagenFehler = "";
@@ -359,7 +359,7 @@ function ladeBuerovorlagen() {
   if (!buerovorlagenPromise) {
     buerovorlagenPromise = (async () => {
       try {
-        const daten = await fetchFile(BUEROVORLAGEN_FILENAME); // 404 -> null: noch keine, gültig
+        const daten = await fetchStammdatei(BUEROVORLAGEN_FILENAME); // 404 -> null: noch keine, gültig
         setzeBuerovorlagen(daten);
         buerovorlagenFehler = "";
       } catch (e) {
@@ -386,7 +386,7 @@ function buerovorlageFuer(pfad) {
 async function schreibeBuerovorlagen(aendern) {
   let daten = null;
   try {
-    daten = await fetchFile(BUEROVORLAGEN_FILENAME);
+    daten = await fetchStammdatei(BUEROVORLAGEN_FILENAME);
   } catch (e) {
     throw new Error(`Bürovorlagen konnten nicht gelesen werden (${(e && e.message) || "Fehler"})`);
   }
@@ -3444,7 +3444,7 @@ const PROPFIND_LIST_BODY =
 
 // Ordnerinhalt als [{ name, kennung }] -- eine Anfrage, zwei Verwendungen:
 // die Liste der Schätzungen (listFilenames()) und der Live-Takt, der daraus
-// die Kennung der offenen Datei UND die von "_praesenz.json" liest.
+// die Kennung der offenen Datei UND die von "_app_anwesenheit.json" liest.
 async function ordnerEintraege() {
   const relPath = davPath(bkSegments().join("/") + "/");
   const res = await proxyFetch(relPath, {
@@ -3470,7 +3470,7 @@ async function listFilenames() {
   return (await ordnerEintraege())
     .map((e) => e.name)
     // Dateien mit "_" am Anfang sind Stammdaten, keine Kostenschätzung
-    // (hier "_bkp_katalog.json", "_praesenz.json") -- gleiche Konvention wie
+    // (hier "_vorlage_*.json", "_app_anwesenheit.json") -- gleiche Konvention wie
     // "_optionen.json" in der Adressliste und "_absender.json" bei den Offerten.
     .filter((name) => name.toLowerCase().endsWith(".json") && !name.startsWith("_"));
 }
@@ -3482,6 +3482,30 @@ async function fetchFile(filename) {
   if (!res.ok) throw new Error(`${filename}: Status ${res.status}`);
   const text = await res.text();
   return text.trim() ? JSON.parse(text) : null;
+}
+
+// Die Stammdateien heissen seit Dezember 2026 "_vorlage_<was>.json" (die
+// vier Kalkulationsgrundlagen, die das Büro von Hand pflegt) bzw.
+// "_app_anwesenheit.json" (schreibt die App selbst). Vorher: _bkp_katalog,
+// _preisliste, _buerovorlagen, _kennwerte_grob, _praesenz. Umbenannt wird
+// auf Nextcloud VON HAND; bis das geschehen ist, liest die App bei 404
+// noch den alten Namen. Geschrieben wird nur noch unter dem neuen: die
+// Bürovorlagen landen beim ersten Speichern vollständig in der neuen
+// Datei (gelesen wird vorher ja noch die alte), die alte bleibt als
+// veraltete Kopie liegen, bis jemand sie löscht.
+// Den Übergang nach ein paar Wochen entfernen.
+const STAMMDATEI_ALT = {
+  [KATALOG_FILENAME]: "_bkp_katalog.json",
+  [PREISLISTE_FILENAME]: "_preisliste.json",
+  [KENNWERTE_FILENAME]: "_kennwerte_grob.json",
+  [BUEROVORLAGEN_FILENAME]: "_buerovorlagen.json"
+};
+async function fetchStammdatei(filename) {
+  const daten = await fetchFile(filename);
+  if (daten !== null || !STAMMDATEI_ALT[filename]) return daten;
+  const alt = await fetchFile(STAMMDATEI_ALT[filename]);
+  if (alt !== null) console.info(`"${filename}" fehlt noch -- gelesen wurde "${STAMMDATEI_ALT[filename]}".`);
+  return alt;
 }
 
 // Schreiben UND nachsehen, ob wirklich alles angekommen ist.
@@ -4219,8 +4243,10 @@ async function liveTakt() {
 
 // ---------- Wer ist sonst noch an dieser Schätzung? ----------
 //
-// "_praesenz.json" liegt neben den Schätzungen; der Unterstrich hält sie
-// aus deren Liste heraus (wie "_bkp_katalog.json"). Darin steht je Person
+// "_app_anwesenheit.json" liegt neben den Schätzungen; der Unterstrich hält
+// sie aus deren Liste heraus (wie die "_vorlage_*"-Dateien), und "_app_"
+// sagt: das schreibt die App selbst, niemand pflegt es von Hand -- anders
+// als die vier Vorlagen daneben. Darin steht je Person
 // das Kürzel, die offene Datei und wann sie sich zuletzt gemeldet hat.
 //
 // Das ist die einzige Stelle im Repo, die im Hintergrund regelmässig
@@ -4230,7 +4256,7 @@ async function liveTakt() {
 // einen frisch geholten Stand, damit sich zwei Leute nicht gegenseitig
 // austragen; geht dabei etwas schief, ist es nicht schlimm -- der Eintrag
 // veraltet von selbst und wird 30 Sekunden später neu gesetzt.
-const PRAESENZ_DATEI = "_praesenz.json";
+const PRAESENZ_DATEI = "_app_anwesenheit.json";
 const PRAESENZ_SCHREIB_MS = 30000;
 const PRAESENZ_FRISCH_MS = 75000; // gut zwei Schreibtakte -- einer darf ausfallen
 const PRAESENZ_ALT_MS = 10 * 60 * 1000; // so alte Einträge fliegen beim Schreiben raus

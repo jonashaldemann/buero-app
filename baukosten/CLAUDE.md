@@ -192,7 +192,7 @@ in die Root-Datei.
   `getetag` (ersatzweise `getlastmodified`) auf den ORDNER, also ein paar
   hundert Bytes statt einer Schätzung von hunderten Kilobyte. Erst eine
   geänderte Kennung löst den GET aus. Dieselbe Anfrage liefert nebenbei die
-  Kennung von `_praesenz.json`; `listFilenames()` baut jetzt darauf auf.
+  Kennung von `_app_anwesenheit.json`; `listFilenames()` baut jetzt darauf auf.
   Nach dem EIGENEN Speichern ändert sich die Kennung auch -- der nächste
   Takt holt die Datei einmal unnötig und stellt Gleichheit fest. Das ist
   Absicht: die neue Kennung schon beim Speichern zu merken ginge nur mit
@@ -265,7 +265,7 @@ in die Root-Datei.
   überschriebe die Erklärung sofort mit "Gespeichert". "Ich klicke und es
   passiert nichts" ist von aussen nicht von einem Fehler zu unterscheiden,
   und genau so wurde zweimal ein Bug gemeldet.
-- **Anwesenheit `baukosten/`** (`_praesenz.json`, `zeigePraesenz()`): die
+- **Anwesenheit `baukosten/`** (`_app_anwesenheit.json`, `zeigePraesenz()`): die
   EINZIGE Stelle im Repo, die im Hintergrund regelmässig SCHREIBT -- alle
   30 Sekunden ein paar hundert Bytes, und nur solange eine Schätzung offen
   und der Tab sichtbar ist. Inhalt `{ "<kuerzel>": { name, datei, at } }`,
@@ -329,8 +329,20 @@ in die Root-Datei.
   auf "Synchronisiert" (die Meldung von `refreshAlle()`), also hatte seit
   dem Öffnen NICHTS geschrieben -- der Klick erreichte `setzeHaken()` gar
   nie, weil es dort kein Kästchen gab.
+- **Stammdateien heissen `_vorlage_<was>.json` und `_app_anwesenheit.json`**
+  (Dezember 2026, ausdrücklich so gewünscht: "für später verständlich", und
+  die Anwesenheitsdatei soll sich sichtbar von den Vorlagen unterscheiden).
+  `_vorlage_` = die vier Kalkulationsgrundlagen, die das Büro pflegt;
+  `_app_` = schreibt die App selbst, niemand fasst es an. Alte Namen:
+  `_bkp_katalog`, `_preisliste`, `_buerovorlagen`, `_kennwerte_grob`,
+  `_praesenz`. `fetchStammdatei()` liest bei 404 noch den alten Namen
+  (`STAMMDATEI_ALT`), damit das Umbenennen auf Nextcloud von Hand und zu
+  einem beliebigen Zeitpunkt passieren kann; geschrieben wird nur noch
+  neu. Die App benennt auf Nextcloud NICHTS um (echte Dateien sind tabu).
+  Den Übergang nach ein paar Wochen entfernen -- `.gitignore` führt beide
+  Namensfamilien, damit keine Arbeitskopie ins Repo rutscht.
 - **Vorlagen aus der Preisliste `baukosten/` liegen ebenfalls auf NEXTCLOUD**
-  (`_preisliste.json`, `ladePreislisteBeiBedarf()`): die
+  (`_vorlage_preisliste.json`, `ladePreislisteBeiBedarf()`): die
   Preisdatenbank des Büros, gehört so wenig ins Repo wie die Norm
   (`.gitignore` fängt eine Arbeitskopie ab). Sie erscheint NUR angemeldet:
   im Demomodus wird sie bewusst nicht geladen -- dort gilt weiter der grobe
@@ -347,7 +359,7 @@ in die Root-Datei.
   Gliederung der Preisliste im Baum steht, klickt man die richtige
   Position an. Nur eine Zeile OHNE Vorlage bietet "Vorlage wählen"
   (`vorlage-wechseln`), über denselben Dialog.
-- **Bürovorlage `baukosten/`** (`_buerovorlagen.json`, `buerovorlageFuer()`,
+- **Bürovorlage `baukosten/`** (`_vorlage_buero.json`, `buerovorlageFuer()`,
   `schreibeZeileInBuerovorlage()`, `buerovorlagenZeileHtml()`, Dezember
   2026): die EIGENE Fassung der Preisliste -- je Preislisten-Position
   (`pfad`) HÖCHSTENS EINE Zusammenstellung der Bestandteile, OHNE Namen.
@@ -384,7 +396,7 @@ in die Root-Datei.
 - **Der Zustand der Gliederung gehört an den BAUM, nicht nur ins Fenster**
   (`renderGliederungHinweis()`, `#preislisteHinweis`, November 2026 als
   Inkonsistenz gemeldet): die Knoten unterhalb der BKP-Nummer sind
-  VIRTUELL und entstehen JE GERÄT aus `_preisliste.json`. Scheitert das
+  VIRTUELL und entstehen JE GERÄT aus `_vorlage_preisliste.json`. Scheitert das
   Laden, fehlen genau diese Kapitel -- und "lädt noch" / "geladen" /
   "gescheitert" sahen im Baum identisch aus, gemeldet wurde ein Fehler nur
   im Vorlagen-Block INNERHALB des Bearbeitungsfensters. Zwei Leute sahen
@@ -462,7 +474,7 @@ in die Root-Datei.
   in den Dateien bleibt `optionen` (wie `verifiziert`/"Vieraugenprinzip"),
   sonst müsste jede bestehende Schätzung umgeschrieben werden -- und im
   Code heissen die Funktionen weiterhin `optionen…`.
-- **Bürovorlagen `baukosten/`** (`_buerovorlagen.json` neben den
+- **Bürovorlagen `baukosten/`** (`_vorlage_buero.json` neben den
   Schätzungen, `{ varianten: [{ id, pfad, name, einheit, optionen, von,
   geaendert }] }`, Dezember 2026): eigene Zusammenstellungen von
   Bestandteilen zu einer Preislisten-Position, büroweit und in jeder
@@ -632,14 +644,14 @@ in die Root-Datei.
   verlieren.
 - **Der BKP-Katalog liegt auf NEXTCLOUD, nicht im Repo**: die vollständige
   Norm SN 506 500:2017 (920 Nummern) ist urheberrechtlich geschützt (CRB)
-  und steht als `_bkp_katalog.json` in `Buero/Admin/App/Baukosten`, neben
+  und steht als `_vorlage_bkp_katalog.json` in `Buero/Admin/App/Baukosten`, neben
   den Kostenschätzungen. `ladeKatalog()` holt sie nach dem Anmelden und
   legt sie im `localStorage` ab (Offline). Sie darf NIE ins Repo --
   `.gitignore` fängt eine Arbeitskopie ab. Format: `{ norm, ..., katalog:
   [[nr, titel], ...] }`, also dieselbe flache Liste wie `BKP_KATALOG`.
   Dateien mit `_` am Anfang werden in diesem Ordner nicht als Schätzung
   aufgelistet (`listFilenames()`), wie `_optionen.json`/`_absender.json` --
-  hier ausserdem `_preisliste.json` und `_praesenz.json`.
+  hier ausserdem `_vorlage_preisliste.json` und `_app_anwesenheit.json`.
 - **`baukosten/bkp.js` ist nur der GRUNDKATALOG** (876 Nummern, Ausgabe
   2017, aus öffentlichen Quellen zusammengesetzt -- sein Dateikopf sagt
   woher und was bereinigt wurde). Er gilt im Demomodus (dort bewusst, die
@@ -703,7 +715,7 @@ in die Root-Datei.
   dorthin, nicht nochmals als `knotenEbene(...) < 3` in den Code.
   `ladePreislisteBeiBedarf()` und `vorlagenMoeglich()` steigen im groben
   Aufbau aus -- die 6 MB wären vollständig umsonst.
-- **Kennwerte für den groben Aufbau** (`_kennwerte_grob.json`,
+- **Kennwerte für den groben Aufbau** (`_vorlage_kennwerte_grob.json`,
   `ladeKennwerte()`/`oeffneKennwertWahl()`, Dezember 2026): das Gegenstück
   zur Preisliste, nur fürs Grobe -- eine Liste von Richtwerten je
   Hauptgruppe, aus der "+ Zeile" eine vorausgefüllte Zeile anbietet.
