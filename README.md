@@ -1649,10 +1649,15 @@ weiter**, ohne Nummern — siehe "Eigene Unterkapitel".
   bei den Offerten/Protokollen.
 - **Aufbau: "Detailliert" oder "Grob"** (Feld `aufbau`, beim Anlegen zu
   wählen und in den Kopfdaten zu wechseln) — worauf die Schätzung beruht:
-  - **Detailliert** ist das Übliche: der volle BKP-Katalog bis zur Gattung,
-    darunter die Gliederung der Preisliste. Schätzungen ohne das Feld (alle
-    bestehenden) gelten als detailliert und verhalten sich unverändert.
-  - **Grob** sind nur die einstelligen **Hauptgruppen 0–9**. Darunter werden
+  - **Detailliert** ("BKP-Katalog mit Preisliste (Benchmarks)") ist das
+    Übliche: der volle BKP-Katalog bis zur Gattung, darunter die Gliederung
+    der Preisliste mit ihren Einheitspreisen. Die Preisliste wird beim
+    Öffnen der Schätzung nachgeladen (rund 6 MB, siehe "Vorlagen aus der
+    Preisliste") -- bis sie da ist, zeigt der Baum nur den Katalog.
+    Schätzungen ohne das Feld (alle bestehenden) gelten als detailliert und
+    verhalten sich unverändert.
+  - **Grob** ("Hauptgruppen 0–9 mit Kennwerten") sind nur die einstelligen
+    **Hauptgruppen 0–9**. Darunter werden
     einzelne Zeilen frei erfasst, typischerweise über Kennwerte
     ("Gebäudevolumen nach SIA 416 · 4'500 m³ × 850.–") — der übliche
     Detailgrad in einer **Vorstudie**. "+ Zeile" gibt es dort direkt auf der
