@@ -1,6 +1,6 @@
 # Hinweise für Claude Code in diesem Repo
 
-Büro-Apps für ein Architekturbüro — elf kleine statische PWAs ohne
+Büro-Apps für ein Architekturbüro — zwölf kleine statische PWAs ohne
 Build-Schritt, gehostet auf GitHub Pages (Branch `main`). Was die
 Apps jeweils tun, steht ausführlich in `README.md` — diese Datei hier ist
 bewusst kein Duplikat davon, sondern hält fest, **wie** wir zusammenarbeiten
@@ -118,7 +118,7 @@ Die Eckpunkte, die nur EIN Modul betreffen, stehen in dessen eigener
 arbeitet, und kostet sonst nichts: `baukosten/CLAUDE.md`,
 `modellviewer/CLAUDE.md`, `quittung/CLAUDE.md`, `pendenzen/CLAUDE.md`,
 `protokoll/CLAUDE.md`, `finanzplanung/CLAUDE.md`, `adressliste/CLAUDE.md`,
-`timeline/CLAUDE.md`.
+`timeline/CLAUDE.md`, `abschreibungen/CLAUDE.md`.
 **Neue modulspezifische Eckpunkte gehören dorthin, nicht hierher** -- hier
 steht nur, was für mehrere Module zugleich gilt.
 
@@ -128,6 +128,8 @@ steht nur, was für mehrere Module zugleich gilt.
   bewusst ein Redirect-Stub, damit alte Lesezeichen/Home-Icons nicht ins
   Leere laufen), `finanzplanung/` (Liquiditätsplanung pro Kalenderjahr, ein
   File pro Jahr statt einer gemeinsamen Datei — siehe README),
+  `abschreibungen/` (Abschreibungstabelle für Bürogeräte und Mobiliar,
+  eine Datei, nie unter CHF 1.00 -- siehe README),
   `baukosten/` (Kostenschätzung nach BKP, ein File pro Schätzung; der
   BKP-Katalog ist für alle Schätzungen gleich und liegt auf Nextcloud,
   siehe unten -- die Datei enthält nur das tatsächlich Erfasste),
@@ -151,7 +153,7 @@ steht nur, was für mehrere Module zugleich gilt.
   Worker-Proxys eine Attrappe (`demoFetch()` in `shared/common.js`, Daten
   aus `demo/seed.json`), Änderungen landen im `localStorage`. Der
   Einstiegspunkt sitzt bewusst auf Höhe von `proxyFetch()` — kein Modul
-  kennt den Demomodus, alle elf funktionieren unverändert. `isConfigured()`
+  kennt den Demomodus, alle zwölf funktionieren unverändert. `isConfigured()`
   ist deshalb im Demomodus `true`. Siehe README. EINZIGE Ausnahme:
   `zeigeFreigabe()` in `modellviewer/app.js` fragt `istDemo()` ab und
   blendet das Freigeben aus -- eine Nextcloud-Freigabe lässt sich nicht
@@ -255,7 +257,7 @@ steht nur, was für mehrere Module zugleich gilt.
   `registerServiceWorkerWithAutoUpdate()` stösst zusätzlich einen
   WARTENDEN Worker per `postMessage("skipWaiting")` an: liegt eine ältere
   Fassung ohne `skipWaiting()` aktiv, bliebe der neue sonst hängen, bis
-  alle Tabs zu sind -- und auf derselben Adresse liegen elf Module.
+  alle Tabs zu sind -- und auf derselben Adresse liegen zwölf Module.
 - **`cache: "reload"` beim Install JEDES Service Workers** (nicht
   wegoptimieren): `cache.addAll()` holt die Dateien sonst durch den
   HTTP-Cache, und GitHub Pages liefert alles mit

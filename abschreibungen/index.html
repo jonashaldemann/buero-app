@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#F2EFEA">
+<title>Abschreibungen</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../icons/abschreibungen-192.png">
+<link rel="apple-touch-icon" href="../icons/abschreibungen-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="../css/style.css?v=1">
+<style>
+  /* Wie die Finanzplanung ein Desktop-Werkzeug (breite Jahres-Tabelle) --
+     kein mobile-first 480px-Limit. */
+  main { max-width: 100%; padding: 0 16px 24px; }
+
+  .ab-leiste {
+    display: flex; align-items: center; justify-content: center; gap: 24px;
+    flex-wrap: wrap; margin: 4px 0 6px;
+  }
+  .ab-ansicht { display: inline-flex; background: var(--surface-2); border-radius: 12px; padding: 3px; }
+  .ab-ansicht button {
+    background: none; border: none; border-radius: 9px; padding: 7px 14px;
+    font-size: 13px; font-family: var(--font-medium); color: var(--text-muted); cursor: pointer;
+  }
+  .ab-ansicht button.aktiv { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .ab-jahr-nav { display: inline-flex; align-items: center; gap: 10px; }
+  .ab-jahr-nav button {
+    background: var(--surface-2); border: none; border-radius: 10px;
+    width: 32px; height: 32px; font-size: 17px; color: var(--text); cursor: pointer;
+  }
+  .ab-jahr-nav button:active { color: var(--accent-primary); }
+  #startJahrLabel { font-size: 13px; color: var(--text-muted); min-width: 56px; text-align: center; }
+
+  .table-scroll { max-height: 75vh; overflow: auto; margin-top: 10px; }
+  table.ab-table { font-size: 12.5px; }
+  .ab-table th, .ab-table td { padding: 6px 10px; }
+  .ab-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .ab-table th.ab-zahl, .ab-table th.ab-jahr { text-align: right; }
+  .ab-table .ab-bezeichnung { min-width: 170px; white-space: normal; }
+  .ab-table .ab-bemerkung {
+    max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted);
+  }
+  .ab-zahl, .ab-jahr { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ab-jahr { min-width: 72px; }
+  .ab-heute { background: var(--surface-2); }
+  .ab-table th.ab-heute { color: var(--text); }
+  .ab-fertig { color: var(--text-muted); }
+  .ab-row-title { cursor: pointer; }
+  .ab-row-title:hover { text-decoration: underline; }
+  .ab-row-actions { white-space: nowrap; }
+  .row-action {
+    background: none; border: none; color: var(--text-muted); font-size: 14px;
+    cursor: pointer; padding: 4px 6px;
+  }
+  .row-action:active { color: #B5654C; }
+  .row-action[disabled] { opacity: 0.25; cursor: default; }
+
+  .ab-section-row td {
+    font-family: var(--font-medium); font-size: 12px; color: var(--text-muted);
+    background: var(--surface); padding-top: 14px; border-bottom: none;
+  }
+  .ab-section-row td.ab-section-amount { text-align: right; white-space: nowrap; }
+  .ab-section-row td.ab-heute { background: var(--surface-2); }
+  .ab-add-row td { border-bottom: 1px solid var(--border); padding-top: 2px; padding-bottom: 10px; }
+  .ab-link-btn { background: none; border: none; color: var(--accent-primary); font-size: 13px; cursor: pointer; padding: 4px 0; }
+  .ab-total-row td {
+    font-family: var(--font-medium); font-size: 13px;
+    background: var(--surface-2); border-bottom: none;
+  }
+  .ab-total-row { border-top: 2px solid var(--border); }
+
+  #helpOverlay .sheet, #editOverlay .sheet { max-width: 560px; }
+  #deleteBtn { flex: 0 0 auto; color: #B5654C; }
+
+  /* Nur im Ausdruck: welche Ansicht gedruckt wurde. */
+  #ansichtTitel { display: none; }
+
+  /* Ausdruck: nur Titel, Ansicht und Tabelle -- für die Steuerunterlagen. */
+  @media print {
+    body { background: #fff; }
+    .topbar-actions, #demoBanner, .ab-leiste, .sync-line, .ab-row-actions, .ab-add-row, .overlay { display: none !important; }
+    main { padding: 0; }
+    .table-scroll { max-height: none; overflow: visible; }
+    .table-block { border-radius: 0; }
+    .ab-table { font-size: 10.5px; }
+    .ab-table th { position: static; }
+    .ab-table th, .ab-table td { padding: 3px 6px; }
+    #ansichtTitel { display: block; font-size: 13px; color: var(--text-muted); margin: 0 0 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>Abschreibungen</h1>
+  <div class="topbar-actions">
+    <a class="icon-btn" href="../" aria-label="Startseite" title="Startseite">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3l9 8h-3v9h-5v-6H11v6H6v-9H3z" fill="currentColor"/></svg>
+    </a>
+    <button id="printBtn" class="icon-btn" aria-label="Drucken" title="Drucken">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M19 8h-1V3H6v5H5a3 3 0 00-3 3v6h4v4h12v-4h4v-6a3 3 0 00-3-3zM8 5h8v3H8V5zm8 14H8v-4h8v4zm2-7a1 1 0 110-2 1 1 0 010 2z" fill="currentColor"/></svg>
+    </button>
+    <button id="helpBtn" class="icon-btn" aria-label="Hilfe" title="Hilfe">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-2h2zm0-3.6V14h-2v-1.4c0-.3.1-.5.4-.8l1.4-1.4c.3-.3.5-.6.5-1a1.5 1.5 0 00-3-.1H8.4a3.5 3.5 0 017-.3c0 .9-.4 1.5-1.1 2.2l-1 1z" fill="currentColor"/></svg>
+    </button>
+    <button id="settingsBtn" class="icon-btn" aria-label="Einstellungen" title="Einstellungen">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm8.94 3.5l1.6-1.25a.5.5 0 00.12-.65l-1.5-2.6a.5.5 0 00-.6-.22l-1.9.76a7.4 7.4 0 00-1.3-.75l-.28-2.02a.5.5 0 00-.5-.43h-3a.5.5 0 00-.5.43l-.28 2.02c-.47.2-.9.45-1.3.75l-1.9-.76a.5.5 0 00-.6.22l-1.5 2.6a.5.5 0 00.12.65l1.6 1.25a7.6 7.6 0 000 1.5l-1.6 1.25a.5.5 0 00-.12.65l1.5 2.6c.13.22.4.31.6.22l1.9-.76c.4.3.83.55 1.3.75l.28 2.02c.05.25.26.43.5.43h3c.24 0 .45-.18.5-.43l.28-2.02c.47-.2.9-.45 1.3-.75l1.9.76c.2.09.47 0 .6-.22l1.5-2.6a.5.5 0 00-.12-.65l-1.6-1.25c.05-.25.06-.5.06-.75s-.01-.5-.06-.75z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="ab-leiste">
+    <div class="ab-ansicht" role="group" aria-label="Ansicht">
+      <button type="button" data-ansicht="abschreibung">Abschreibungswert</button>
+      <button type="button" data-ansicht="restwert">Restwert</button>
+    </div>
+    <div class="ab-jahr-nav">
+      <button type="button" id="prevJahrBtn" aria-label="Ein Jahr früher beginnen">‹</button>
+      <span id="startJahrLabel"></span>
+      <button type="button" id="nextJahrBtn" aria-label="Ein Jahr später beginnen">›</button>
+    </div>
+  </div>
+
+  <div class="sync-line" id="syncLine" style="text-align:center;">&nbsp;</div>
+
+  <p id="ansichtTitel"></p>
+
+  <div class="table-block">
+    <div class="table-wrap table-scroll">
+      <table class="ab-table">
+        <thead id="abHead"></thead>
+        <tbody id="abBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- Bearbeiten / Neu -->
+<div id="editOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="editTitel">Bearbeiten</h2>
+      <button id="closeEdit" class="icon-btn" aria-label="Schliessen" type="button">&times;</button>
+    </div>
+    <form id="editForm">
+      <div class="form-group">
+        <label for="inputBezeichnung">Bezeichnung</label>
+        <input type="text" id="inputBezeichnung" placeholder="z.B. Laptop, Bürostuhl" required>
+        <label for="inputKategorie">Kategorie</label>
+        <select id="inputKategorie">
+          <option value="geraete">Bürogeräte</option>
+          <option value="mobiliar">Büromobiliar</option>
+        </select>
+        <div class="two-col">
+          <div>
+            <label for="inputKaufbetrag">Kaufbetrag (CHF)</label>
+            <input type="number" id="inputKaufbetrag" step="0.01" min="0" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label for="inputKaufjahr">Kaufjahr</label>
+            <input type="number" id="inputKaufjahr" step="1" min="1990" max="2100" inputmode="numeric">
+          </div>
+        </div>
+        <label for="inputJahre">Abschreibungsdauer (Jahre)</label>
+        <input type="number" id="inputJahre" step="1" min="1" max="50" inputmode="numeric">
+        <label for="inputBemerkung">Bemerkung</label>
+        <input type="text" id="inputBemerkung" placeholder="z.B. Occasion, darum nur 3 Jahre">
+      </div>
+      <div class="form-actions">
+        <button type="button" id="deleteBtn" class="btn-secondary" hidden>Löschen</button>
+        <button type="submit" class="btn-primary">Speichern</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Hilfe -->
+<div id="helpOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Hilfe</h2>
+      <button id="closeHelp" class="icon-btn" aria-label="Schliessen">&times;</button>
+    </div>
+    <p class="hint" style="margin-top:0;">
+      Pro Gegenstand Kaufbetrag, Kaufjahr und Abschreibungsdauer in Jahren.
+      Daraus rechnet die Tabelle für jedes Kalenderjahr linear den
+      <strong>Abschreibungswert</strong> (was in diesem Jahr abgeschrieben
+      wird -- die Zahl für die Steuererklärung) und den <strong>Restwert
+      per Ende Jahr</strong>; oben umschaltbar. Die Spalte des laufenden
+      Jahres ist hinterlegt, mit ‹ › verschiebt sich die erste Jahresspalte.
+    </p>
+    <p class="hint">
+      Abgeschrieben wird <strong>nie unter CHF 1.00</strong>: ein praktisch
+      abgeschriebenes Gerät bleibt mit einem Franken in der Tabelle, bis ihr
+      es entsorgt und hier löscht (×). Das letzte Jahr der Dauer nimmt den
+      Rest bis auf diesen Franken, die Jahre davor sind gleich gross.
+    </p>
+    <p class="hint">
+      Zwei Abschnitte: Bürogeräte und Büromobiliar, je mit Summenzeile
+      oben, das Total ganz unten. "+ Gerät" bzw. "+ Möbel" legt einen
+      Eintrag an (Dauer vorbelegt mit 5 bzw. 8 Jahren, frei änderbar). Auf
+      die Bezeichnung klicken bearbeitet ihn -- dort lässt sich auch die
+      Kategorie wechseln. In der Bemerkung festhalten, warum eine Dauer
+      abweicht (z.B. Occasionskauf). ▲▼ verschieben eine Zeile.
+    </p>
+    <p class="hint">
+      Drucken (Symbol oben) gibt nur die Tabelle in der gewählten Ansicht
+      aus -- für die Steuerunterlagen.
+    </p>
+  </div>
+</div>
+
+<!-- Einstellungen -->
+<div id="settingsOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Einstellungen</h2>
+      <button id="closeSettings" class="icon-btn" aria-label="Schliessen">&times;</button>
+    </div>
+
+    <div class="form-group">
+      <label>Benutzername</label>
+      <input type="text" id="inputUser" placeholder="max">
+      <label>App-Passwort</label>
+      <div class="password-field">
+        <input type="password" id="inputPass" placeholder="App-Passwort (Einstellungen → Sicherheit)">
+        <button type="button" id="togglePassBtn" class="password-toggle" aria-label="Passwort anzeigen" title="Passwort anzeigen">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5c-5 0-9.27 3.11-11 7 1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button id="testConnBtn" class="btn-secondary">Verbindung testen</button>
+      <button id="saveSettingsBtn" class="btn-primary">Speichern</button>
+    </div>
+    <div id="testResult" class="test-result"></div>
+
+    <p class="hint">
+      Das App-Passwort erstellst du in Nextcloud unter
+      Einstellungen → Sicherheit → App-Passwörter. Alle Daten bleiben
+      nur auf diesem Gerät gespeichert. Diese Zugangsdaten gelten auch
+      für die anderen Büro-Apps (einmal einrichten, überall nutzbar).
+    </p>
+  </div>
+</div>
+
+<script src="../shared/common.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

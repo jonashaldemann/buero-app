@@ -3328,5 +3328,85 @@
     ],
     "experten_ohne_stimmrecht": [],
     "quelldokument": "Wettbewerbsprogramm (Demo)"
+  },
+  "Buero/Admin/App/Abschreibungen/abschreibungen.json": {
+    "geraete": [
+      {
+        "id": "demo-ab1",
+        "bezeichnung": "Laptop Anna",
+        "kaufbetrag": 1980.0,
+        "kaufjahr": 2025,
+        "jahre": 5,
+        "bemerkung": ""
+      },
+      {
+        "id": "demo-ab2",
+        "bezeichnung": "Laptop Tobias",
+        "kaufbetrag": 1425.0,
+        "kaufjahr": 2024,
+        "jahre": 3,
+        "bemerkung": "Occasion, darum 3 Jahre"
+      },
+      {
+        "id": "demo-ab3",
+        "bezeichnung": "Bildschirm 27\"",
+        "kaufbetrag": 649.0,
+        "kaufjahr": 2023,
+        "jahre": 5,
+        "bemerkung": ""
+      },
+      {
+        "id": "demo-ab4",
+        "bezeichnung": "Plotter A1",
+        "kaufbetrag": 3860.0,
+        "kaufjahr": 2021,
+        "jahre": 5,
+        "bemerkung": ""
+      },
+      {
+        "id": "demo-ab5",
+        "bezeichnung": "Tablet von 2019",
+        "kaufbetrag": 1.0,
+        "kaufjahr": 2026,
+        "jahre": 1,
+        "bemerkung": "Privat eingebracht, Erinnerungswert"
+      },
+      {
+        "id": "demo-ab6",
+        "bezeichnung": "Kaffeemaschine",
+        "kaufbetrag": 2032.0,
+        "kaufjahr": 2026,
+        "jahre": 5,
+        "bemerkung": ""
+      }
+    ],
+    "mobiliar": [
+      {
+        "id": "demo-ab7",
+        "bezeichnung": "Zwei Arbeitstische",
+        "kaufbetrag": 2400.0,
+        "kaufjahr": 2022,
+        "jahre": 8,
+        "bemerkung": ""
+      },
+      {
+        "id": "demo-ab8",
+        "bezeichnung": "Bürostühle (2)",
+        "kaufbetrag": 1580.0,
+        "kaufjahr": 2022,
+        "jahre": 8,
+        "bemerkung": ""
+      },
+      {
+        "id": "demo-ab9",
+        "bezeichnung": "Planschrank",
+        "kaufbetrag": 760.0,
+        "kaufjahr": 2024,
+        "jahre": 4,
+        "bemerkung": "Occasion"
+      }
+    ],
+    "updatedAt": "2026-11-02T09:12:00.000Z",
+    "updatedBy": "Demo"
   }
 }

@@ -1,6 +1,6 @@
 # Büro-Apps
 
-Elf kleine PWAs für den Büroalltag, alle im gleichen Repo, alle einzeln als
+Zwölf kleine PWAs für den Büroalltag, alle im gleichen Repo, alle einzeln als
 App auf dem Homescreen installierbar:
 
 - **[Zeiterfassung](zeiterfassung/)** — Zeit pro Projekt erfassen, Sync auf Nextcloud.
@@ -12,6 +12,7 @@ App auf dem Homescreen installierbar:
 - **[Protokoll](protokoll/)** — Sitzungsprotokolle erfassen, PDF-Export, automatische Pendenzen.
 - **[Timeline](timeline/)** — Terminplanung als horizontaler Zeitbalken (Gantt-artig).
 - **[Finanzplanung](finanzplanung/)** — Liquiditätsplanung pro Kalenderjahr.
+- **[Abschreibungen](abschreibungen/)** — Abschreibungstabelle für Bürogeräte und Büromobiliar, Abschreibungswert und Restwert pro Jahr.
 - **[Baukosten](baukosten/)** — Kostenschätzung nach BKP, mit Unterpositionen, Ausmassen und zwei Bemerkungsspalten.
 - **[Modellviewer](modellviewer/)** — 3D-Modelle hochladen und Kunden über einen passwortgeschützten Link zeigen (ohne Nextcloud-Zugang).
 
@@ -47,7 +48,7 @@ greifen jetzt ineinander:
 3. **Auto-Update.** Wird im Hintergrund doch ein neuer Worker aktiv, lädt
    die Seite sich einmal selbst neu. Ein wartender Worker wird dabei
    ausdrücklich angestossen, sonst bliebe er hängen, bis alle Tabs
-   geschlossen sind — und alle elf Module liegen auf derselben Adresse.
+   geschlossen sind — und alle zwölf Module liegen auf derselben Adresse.
 
 Beim Entwickeln gehört deshalb zu jeder Änderung **`node version.mjs
 <modul>`** (bzw. `--alle` nach einer Änderung an `shared/common.js` oder
@@ -208,6 +209,7 @@ Unterordner pro Modul (`appModuleFolderPath()` in `shared/common.js`):
 | Wettbewerbsprogramme | `Buero/Admin/App/Wettbewerbe` |
 | Timeline | `Buero/Admin/App/Timeline` |
 | Finanzplanung | `Buero/Admin/App/Finanzplanung` (ein File pro Jahr) |
+| Abschreibungen | `Buero/Admin/App/Abschreibungen` (eine Datei `abschreibungen.json` für beide Kategorien) |
 | Baukosten | `Buero/Admin/App/Baukosten` (ein File pro Kostenschätzung; dazu die vier **Vorlagen**, die das Büro pflegt: `_vorlage_bkp_katalog.json` (BKP nach SN 506 500:2017), `_vorlage_preisliste.json` (Einheitspreise mit Bestandteilen), `_vorlage_buero.json` (eigene Fassungen dazu), `_vorlage_kennwerte_grob.json` (Richtwerte je Hauptgruppe); und `_app_anwesenheit.json`, das die App selbst schreibt, siehe "Stammdateien" beim Modul) |
 | Modellviewer | `Buero/Admin/App/Modellviewer` (ein ORDNER pro Modell, darin die Modelldatei(en) und `modell.json`; dazu `_passwoerter.json` mit den Freigabepasswörtern) |
 | Finanzen-Stammdaten (Kontenplan/Kategorien/MwSt, vertraulich) | `Buero/Admin/App/Finanzen` |
@@ -1632,6 +1634,65 @@ berechnet der Saldo pro Monat.
   tatsächlichen Schreiben gelesen) — sonst würde ein noch hängender
   Speichervorgang beim schnellen Weiterklicken aufs nächste Jahr versehentlich
   dort landen.
+
+---
+
+## Abschreibungen
+
+Abschreibungstabelle für **Bürogeräte** und **Büromobiliar** — der Ersatz
+für die bisherige Excel-Tabelle. Pro Gegenstand: Bezeichnung, Kaufbetrag,
+Kaufjahr, Abschreibungsdauer in Jahren und eine Bemerkung (z.B. "Occasion,
+darum 3 Jahre"). Daraus rechnet die Tabelle für jedes Kalenderjahr linear
+beide Zahlen, die man für die Steuererklärung braucht; oben umschaltbar:
+
+- **Abschreibungswert**: was in diesem Jahr abgeschrieben wird.
+- **Restwert**: der Buchwert per **Ende** Jahr, also nach der Abschreibung
+  dieses Jahres. (Die Excel-Tabelle zeigte in der Restwert-Sicht den Wert
+  zu Jahresbeginn — hier gehören beide Sichten zur selben Spalte.)
+
+Eckpunkte:
+
+- **Nie unter CHF 1.00**: ein praktisch abgeschriebener Gegenstand bleibt
+  mit einem Franken in der Tabelle, bis er entsorgt und mit × gelöscht wird
+  — so sieht man, was im Büro noch steht. Der Franken ist Absicht, kein
+  Rundungsrest. Die Jahre der Dauer sind gleich gross (Kaufbetrag ÷ Jahre,
+  auf den Rappen gerundet); nur das **letzte Jahr** nimmt den Rest bis auf
+  CHF 1.00, damit kein Rundungsrest als weiteres Jahr übrigbleibt. Ein
+  Kaufbetrag von CHF 1.00 (z.B. privat eingebrachtes Gerät zum
+  Erinnerungswert) wird gar nicht abgeschrieben. In der Restwert-Ansicht
+  steht der Franken nach dem Ende in jeder weiteren Spalte, dezent
+  abgesetzt; in der Abschreibungs-Ansicht bleiben diese Zellen leer.
+- **Spalten = Jahre**: die erste Spalte ist standardmässig das **Vorjahr**
+  (die Steuererklärung wird im Frühling fürs vergangene Jahr gemacht), die
+  Spalte des laufenden Jahres ist hinterlegt, die letzte Spalte ist das
+  späteste Ende aller Dauern. Mit ‹ › verschiebt sich die erste Spalte in
+  beide Richtungen, z.B. um alte Käufe nachzusehen.
+- **Zwei Abschnitte in einer Tabelle**: Bürogeräte und Büromobiliar, jeder
+  mit Titel UND Summen (Kaufbeträge, pro Jahr) in seiner obersten Zeile wie
+  bei der Finanzplanung, ganz unten das Total über beide. Kein Filter
+  nötig — man sieht beides auf einen Blick.
+- **Erfassen und bearbeiten**: "+ Gerät" bzw. "+ Möbel" öffnet den
+  Dialog (Kaufjahr vorbelegt mit dem laufenden Jahr, Dauer mit **5 Jahren**
+  für Geräte und **8 Jahren** für Mobiliar — die linearen Sätze aus dem
+  ESTV-Merkblatt A, 20% bzw. 12.5%; nur ein Vorschlag, frei änderbar).
+  Klick auf die Bezeichnung bearbeitet einen Eintrag; dort lässt sich auch
+  die Kategorie wechseln (der Eintrag wandert dann ans Ende des anderen
+  Abschnitts). ▲▼ verschieben eine Zeile innerhalb ihres Abschnitts, ×
+  löscht sie (mit Rückfrage — gedacht für entsorgte Gegenstände, der
+  Restwert verschwindet damit aus der Tabelle). Die Bemerkung steht als
+  eigene Spalte neben "Jahre" und wird bei Platzmangel abgeschnitten
+  (vollständig als Tooltip).
+- **Drucken** (Symbol oben): gibt nur die Tabelle in der gewählten Ansicht
+  aus, mit Angabe der Ansicht darüber — für die Steuerunterlagen.
+- **Speicherort**: eine Datei `Buero/Admin/App/Abschreibungen/
+  abschreibungen.json` (`{ geraete: [...], mobiliar: [...] }`, pro Eintrag
+  `id, bezeichnung, kaufbetrag, kaufjahr, jahre, bemerkung`). Speichern
+  wie bei der Finanzplanung: jede Änderung wird als reine Funktion sofort
+  lokal und danach, seriell, auf den frisch vom Server geholten Stand
+  angewendet — zwei Geräte überschreiben sich so nicht gegenseitig.
+- **Demomodus**: neun Beispiel-Gegenstände, darunter ein Occasionskauf mit
+  verkürzter Dauer, ein längst abgeschriebener Plotter (nur noch der
+  Franken) und ein zum Erinnerungswert eingebrachtes Tablet.
 
 ---
 
@@ -3337,8 +3398,8 @@ Kundenlink gibt es dafür nicht: der bräuchte eine echte Nextcloud-Freigabe.
 - **App-Icons**: liegen unter `icons/home-*.png`, `icons/zeiterfassung-*.png`,
   `icons/quittung-*.png`, `icons/wettbewerb-*.png`, `icons/offerten-*.png`,
   `icons/adressliste-*.png`, `icons/pendenzen-*.png`, `icons/protokoll-*.png`,
-  `icons/timeline-*.png`, `icons/finanzplanung-*.png`, `icons/baukosten-*.png`,
-  `icons/modellviewer-*.png` (je 192px + 512px PNG).
+  `icons/timeline-*.png`, `icons/finanzplanung-*.png`, `icons/abschreibungen-*.png`,
+  `icons/baukosten-*.png`, `icons/modellviewer-*.png` (je 192px + 512px PNG).
   Zum Ändern einfach unter denselben Dateinamen ersetzen — keine
   Code-/Manifest-Änderung nötig.
 
@@ -3349,7 +3410,7 @@ python3 -m http.server 8080
 # im Browser: http://localhost:8080 (Startseite)
 # bzw. http://localhost:8080/zeiterfassung/, /quittung/, /wettbewerbsprogramme/,
 # /offerten/, /adressliste/, /pendenzen/, /protokoll/, /timeline/,
-# /finanzplanung/, /baukosten/, /modellviewer/
+# /finanzplanung/, /abschreibungen/, /baukosten/, /modellviewer/
 ```
 
 ## Auf GitHub veröffentlichen (GitHub Pages)

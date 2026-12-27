@@ -1,4 +1,4 @@
-const CACHE_NAME = "buero-startseite-v29";
+const CACHE_NAME = "buero-startseite-v30";
 const ASSETS = [
   "./",
   "./index.html",
