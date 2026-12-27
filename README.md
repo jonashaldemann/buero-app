@@ -1667,10 +1667,11 @@ Eckpunkte:
   Spalte des laufenden Jahres ist hinterlegt, die letzte Spalte ist das
   späteste Ende aller Dauern. Mit ‹ › verschiebt sich die erste Spalte in
   beide Richtungen, z.B. um alte Käufe nachzusehen.
-- **Zwei Abschnitte in einer Tabelle**: Bürogeräte und Büromobiliar, jeder
-  mit Titel UND Summen (Kaufbeträge, pro Jahr) in seiner obersten Zeile wie
-  bei der Finanzplanung, ganz unten das Total über beide. Kein Filter
-  nötig — man sieht beides auf einen Blick.
+- **Zwei getrennte Tabellen**: Bürogeräte und Büromobiliar, jede mit
+  Titel darüber und eigener Summenzeile unten (Kaufbeträge und pro Jahr).
+  Bewusst **kein Gesamttotal** über beide — für die Steuererklärung zählen
+  die Kategorien einzeln. Kein Filter nötig, man sieht beides
+  untereinander.
 - **Erfassen und bearbeiten**: "+ Gerät" bzw. "+ Möbel" öffnet den
   Dialog (Kaufjahr vorbelegt mit dem laufenden Jahr, Dauer mit **5 Jahren**
   für Geräte und **8 Jahren** für Mobiliar — die linearen Sätze aus dem
@@ -1682,8 +1683,13 @@ Eckpunkte:
   Restwert verschwindet damit aus der Tabelle). Die Bemerkung steht als
   eigene Spalte neben "Jahre" und wird bei Platzmangel abgeschnitten
   (vollständig als Tooltip).
-- **Drucken** (Symbol oben): gibt nur die Tabelle in der gewählten Ansicht
-  aus, mit Angabe der Ansicht darüber — für die Steuerunterlagen.
+- **Drucken** (Symbol oben): gibt nur die beiden Tabellen in der gewählten
+  Ansicht aus, mit Angabe der Ansicht darüber — für die Steuerunterlagen.
+  Jede Kategorie ist ein eigener Block mit Linie unter dem Titel und über
+  der Summenzeile und wird nicht über den Seitenumbruch gerissen. Die
+  **Spalte des laufenden Jahres** steht als ganze Spalte (Kopf, Zeilen,
+  Summe) in dunkel-türkiser Schrift — Hintergründe druckt kaum ein Browser,
+  darum Farbe statt Hinterlegung.
 - **Speicherort**: eine Datei `Buero/Admin/App/Abschreibungen/
   abschreibungen.json` (`{ geraete: [...], mobiliar: [...] }`, pro Eintrag
   `id, bezeichnung, kaufbetrag, kaufjahr, jahre, bemerkung`). Speichern

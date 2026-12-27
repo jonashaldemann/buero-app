@@ -13,9 +13,10 @@
    noch steht). Der Franken Restwert ist also kein Rundungsrest, sondern
    Absicht -- siehe berechne().
 
-   Zwei Abschnitte in EINER Tabelle (Bürogeräte, Büromobiliar), jeder mit
-   eigener Summenzeile, ganz unten das Total -- so sieht man beides auf
-   einen Blick, braucht aber keinen Filter.
+   Zwei getrennte Tabellen (Bürogeräte, Büromobiliar), jede mit Titel und
+   eigener Summenzeile unten. Bewusst KEIN Gesamttotal über beide (Dezember
+   2026, ausdrücklich so gewünscht) -- für die Steuererklärung zählen die
+   Kategorien einzeln.
 
    Alle Gegenstände liegen in EINER JSON-Datei auf Nextcloud
    (Buero/Admin/App/Abschreibungen/abschreibungen.json). Speichern wie bei
@@ -308,38 +309,13 @@ function summenZellenHtml(sum, jahre, heute, klasse) {
   }).join("");
 }
 
-// Titel UND Summen in derselben, obersten Zeile des Abschnitts (wie in der
-// Finanzplanung) -- die Zahlen sieht man so sofort.
-function sectionHtml(sec, data, jahre, heute, colspan) {
-  const items = data[sec.key] || [];
-  const sum = summen(items, jahre);
-  let html = `<tr class="ab-section-row">
-    <td>${escapeHtml(sec.label)}</td>
-    <td class="ab-section-amount">${sum.kauf ? chBetragRp(sum.kauf) : ""}</td>
-    <td></td><td></td><td></td>
-    ${summenZellenHtml(sum, jahre, heute, "ab-section-amount")}
-    <td></td>
-  </tr>`;
-  items.forEach((item, idx) => { html += rowHtml(sec, item, idx, items.length, jahre, heute); });
-  html += `<tr class="ab-add-row"><td colspan="${colspan}"><button type="button" class="ab-link-btn" data-action="add" data-section="${sec.key}">+ ${escapeHtml(sec.einzahl)}</button></td></tr>`;
-  return html;
-}
-
-function totalRowHtml(data, jahre, heute) {
-  const sum = summen(alleItems(data), jahre);
-  return `<tr class="ab-total-row">
-    <td>Total</td>
-    <td class="ab-zahl">${sum.kauf ? chBetragRp(sum.kauf) : ""}</td>
-    <td></td><td></td><td></td>
-    ${summenZellenHtml(sum, jahre, heute, "ab-zahl")}
-    <td></td>
-  </tr>`;
-}
-
-function renderKopf(jahre, heute) {
+// Eine Tabelle je Kategorie: Titel darüber, Spaltenkopf, Zeilen, "+"-Knopf,
+// Summenzeile unten. Die Summenzeile ist die der Kategorie -- ein Total
+// über beide gibt es bewusst nicht (siehe Kopf).
+function kopfHtml(jahre, heute) {
   const spalte = ANSICHTEN[ansicht].spalte;
   const jahrKoepfe = jahre.map((j) => `<th class="ab-jahr${j === heute ? " ab-heute" : ""}" title="${spalte} ${j}">${j}</th>`).join("");
-  document.getElementById("abHead").innerHTML = `<tr>
+  return `<thead><tr>
     <th>Bezeichnung</th>
     <th class="ab-zahl">Kaufbetrag</th>
     <th class="ab-zahl">Kaufjahr</th>
@@ -347,8 +323,32 @@ function renderKopf(jahre, heute) {
     <th>Bemerkung</th>
     ${jahrKoepfe}
     <th></th>
+  </tr></thead>`;
+}
+
+function summenZeileHtml(sec, items, jahre, heute) {
+  const sum = summen(items, jahre);
+  return `<tr class="ab-summe-row">
+    <td>Total ${escapeHtml(sec.label)}</td>
+    <td class="ab-zahl">${sum.kauf ? chBetragRp(sum.kauf) : ""}</td>
+    <td></td><td></td><td></td>
+    ${summenZellenHtml(sum, jahre, heute, "ab-zahl")}
+    <td></td>
   </tr>`;
-  document.getElementById("ansichtTitel").textContent = spalte;
+}
+
+function sectionHtml(sec, data, jahre, heute, colspan) {
+  const items = data[sec.key] || [];
+  let zeilen = "";
+  items.forEach((item, idx) => { zeilen += rowHtml(sec, item, idx, items.length, jahre, heute); });
+  zeilen += `<tr class="ab-add-row"><td colspan="${colspan}"><button type="button" class="ab-link-btn" data-action="add" data-section="${sec.key}">+ ${escapeHtml(sec.einzahl)}</button></td></tr>`;
+  zeilen += summenZeileHtml(sec, items, jahre, heute);
+  return `<section class="ab-block" data-section="${sec.key}">
+    <h2 class="ab-block-titel">${escapeHtml(sec.label)}</h2>
+    <div class="table-block"><div class="table-wrap table-scroll">
+      <table class="ab-table">${kopfHtml(jahre, heute)}<tbody>${zeilen}</tbody></table>
+    </div></div>
+  </section>`;
 }
 
 function render() {
@@ -359,11 +359,8 @@ function render() {
     btn.classList.toggle("aktiv", btn.dataset.ansicht === ansicht);
   });
   document.getElementById("startJahrLabel").textContent = `ab ${startJahr}`;
-  renderKopf(jahre, heute);
-  let html = "";
-  SECTIONS.forEach((sec) => { html += sectionHtml(sec, appData, jahre, heute, colspan); });
-  html += totalRowHtml(appData, jahre, heute);
-  document.getElementById("abBody").innerHTML = html;
+  document.getElementById("ansichtTitel").textContent = `${ANSICHTEN[ansicht].spalte} · Stand ${heute}`;
+  document.getElementById("abTabellen").innerHTML = SECTIONS.map((sec) => sectionHtml(sec, appData, jahre, heute, colspan)).join("");
 }
 
 // ---------- Bearbeiten-Dialog ----------
@@ -481,7 +478,7 @@ function init() {
   document.getElementById("prevJahrBtn").addEventListener("click", () => { startJahr--; render(); });
   document.getElementById("nextJahrBtn").addEventListener("click", () => { startJahr++; render(); });
 
-  document.getElementById("abBody").addEventListener("click", onTableClick);
+  document.getElementById("abTabellen").addEventListener("click", onTableClick);
 
   document.getElementById("editForm").addEventListener("submit", (e) => { e.preventDefault(); speichereDialog(); });
   document.getElementById("closeEdit").addEventListener("click", schliesseDialog);

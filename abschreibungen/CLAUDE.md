@@ -40,6 +40,12 @@ in die Root-Datei.
   Löschen ist deshalb ein echtes Entfernen (kein Tombstone wie bei den
   Pendenzen) -- die Funktion läuft ja auf dem Serverstand, nicht ein
   veralteter lokaler Stand wird zurückgeschrieben.
+- **Zwei Tabellen, kein Gesamttotal** (Dezember 2026, ausdrücklich so
+  gewünscht): je Kategorie ein eigener `.ab-block` mit Titel und
+  Summenzeile unten; die Summen stehen also NICHT wie in der Finanzplanung
+  in der obersten Zeile. Im Ausdruck ist das laufende Jahr als ganze Spalte
+  in dunkel-türkiser Schrift (`#0F6B6B`) hervorgehoben statt hinterlegt --
+  Hintergründe druckt kaum ein Browser.
 - **Kategoriewechsel im Dialog** zieht den Gegenstand ans Ende des anderen
   Abschnitts; innerhalb desselben Abschnitts bleibt er an seinem Platz
   (`speichereDialog()`). Reihenfolge ist Handarbeit (▲▼), nicht sortiert.

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/abschreibungen-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=1">
+<link rel="stylesheet" href="../css/style.css?v=2">
 <style>
   /* Wie die Finanzplanung ein Desktop-Werkzeug (breite Jahres-Tabelle) --
      kein mobile-first 480px-Limit. */
@@ -34,7 +34,14 @@
   .ab-jahr-nav button:active { color: var(--accent-primary); }
   #startJahrLabel { font-size: 13px; color: var(--text-muted); min-width: 56px; text-align: center; }
 
-  .table-scroll { max-height: 75vh; overflow: auto; margin-top: 10px; }
+  /* Zwei getrennte Blöcke mit Titel -- die Kategorien sollen klar
+     auseinanderliegen, auf dem Bildschirm wie im Ausdruck. */
+  .ab-block { margin-top: 18px; }
+  .ab-block-titel {
+    font-family: var(--font-medium); font-weight: normal; font-size: 15px;
+    margin: 0 0 8px 4px;
+  }
+  .table-scroll { max-height: 75vh; overflow: auto; }
   table.ab-table { font-size: 12.5px; }
   .ab-table th, .ab-table td { padding: 6px 10px; }
   .ab-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
@@ -58,19 +65,12 @@
   .row-action:active { color: #B5654C; }
   .row-action[disabled] { opacity: 0.25; cursor: default; }
 
-  .ab-section-row td {
-    font-family: var(--font-medium); font-size: 12px; color: var(--text-muted);
-    background: var(--surface); padding-top: 14px; border-bottom: none;
-  }
-  .ab-section-row td.ab-section-amount { text-align: right; white-space: nowrap; }
-  .ab-section-row td.ab-heute { background: var(--surface-2); }
   .ab-add-row td { border-bottom: 1px solid var(--border); padding-top: 2px; padding-bottom: 10px; }
   .ab-link-btn { background: none; border: none; color: var(--accent-primary); font-size: 13px; cursor: pointer; padding: 4px 0; }
-  .ab-total-row td {
+  .ab-summe-row td {
     font-family: var(--font-medium); font-size: 13px;
     background: var(--surface-2); border-bottom: none;
   }
-  .ab-total-row { border-top: 2px solid var(--border); }
 
   #helpOverlay .sheet, #editOverlay .sheet { max-width: 560px; }
   #deleteBtn { flex: 0 0 auto; color: #B5654C; }
@@ -81,14 +81,25 @@
   /* Ausdruck: nur Titel, Ansicht und Tabelle -- für die Steuerunterlagen. */
   @media print {
     body { background: #fff; }
-    .topbar-actions, #demoBanner, .ab-leiste, .sync-line, .ab-row-actions, .ab-add-row, .overlay { display: none !important; }
+    .topbar-actions, #demoBanner, .ab-leiste, .sync-line, .ab-add-row, .overlay,
+    .ab-row-actions, .ab-table th:last-child, .ab-summe-row td:last-child { display: none !important; }
     main { padding: 0; }
     .table-scroll { max-height: none; overflow: visible; }
-    .table-block { border-radius: 0; }
+    .table-block { border-radius: 0; background: none; }
     .ab-table { font-size: 10.5px; }
     .ab-table th { position: static; }
     .ab-table th, .ab-table td { padding: 3px 6px; }
     #ansichtTitel { display: block; font-size: 13px; color: var(--text-muted); margin: 0 0 8px; }
+    /* Jede Kategorie als eigener Block, nicht über den Seitenumbruch
+       auseinandergerissen; Titel und Summenzeile mit Linie abgesetzt. */
+    .ab-block { margin-top: 22px; break-inside: avoid; }
+    .ab-block-titel { font-size: 14px; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 2px solid #46433C; }
+    .ab-summe-row td { background: none; border-top: 1.5px solid #46433C; }
+    /* Hintergründe druckt kaum ein Browser -- das laufende Jahr deshalb
+       als ganze Spalte in dunkel-türkiser Schrift. */
+    .ab-heute, .ab-table th.ab-heute, .ab-summe-row td.ab-heute { background: none; color: #0F6B6B; }
+    .ab-table th.ab-heute { font-family: var(--font-medium); }
+    .ab-heute.ab-fertig { color: #0F6B6B; opacity: 0.55; }
   }
 </style>
 </head>
@@ -129,14 +140,7 @@
 
   <p id="ansichtTitel"></p>
 
-  <div class="table-block">
-    <div class="table-wrap table-scroll">
-      <table class="ab-table">
-        <thead id="abHead"></thead>
-        <tbody id="abBody"></tbody>
-      </table>
-    </div>
-  </div>
+  <div id="abTabellen"></div>
 </main>
 
 <!-- Bearbeiten / Neu -->
@@ -249,7 +253,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="../shared/common.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
