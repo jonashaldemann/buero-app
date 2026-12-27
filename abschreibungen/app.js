@@ -211,9 +211,11 @@ function berechne(item, jahr) {
   return { abschreibung, restwert: rest };
 }
 
-function wertFuerAnsicht(item, jahr) {
+// modus: "abschreibung" oder "restwert" -- die Oberfläche zeigt die gewählte
+// Ansicht (globales `ansicht`), der Ausdruck baut IMMER beide (renderDruck()).
+function wertFuerAnsicht(item, jahr, modus = ansicht) {
   const w = berechne(item, jahr);
-  return ansicht === "restwert" ? w.restwert : w.abschreibung;
+  return modus === "restwert" ? w.restwert : w.abschreibung;
 }
 
 // Letztes Jahr, in dem noch etwas abgeschrieben wird -- bestimmt, wie weit
@@ -257,14 +259,14 @@ function findItem(data, id) {
   return null;
 }
 
-function jahresZellenHtml(item, jahre, heute) {
+function jahresZellenHtml(item, jahre, heute, modus) {
   return jahre.map((jahr) => {
     const w = berechne(item, jahr);
     const klassen = ["ab-jahr"];
     if (jahr === heute) klassen.push("ab-heute");
     let text = "";
     if (w.restwert !== null) {
-      if (ansicht === "restwert") {
+      if (modus === "restwert") {
         text = chBetragRp(w.restwert);
         // Nur noch der Franken: dezent, damit das Aktive heraussticht.
         if (w.restwert <= MIN_RESTWERT_RP && jahr > letztesJahr(item)) klassen.push("ab-fertig");
@@ -276,29 +278,35 @@ function jahresZellenHtml(item, jahre, heute) {
   }).join("");
 }
 
-function rowHtml(sec, item, index, count, jahre, heute) {
+// druck: ohne Klick-Elemente (Aktionen, "+"-Zeile) -- der Druckbereich
+// ist reine Darstellung.
+function rowHtml(sec, item, index, count, jahre, heute, modus, druck) {
   const canUp = index > 0;
   const canDown = index < count - 1;
+  const aktionen = druck ? "" : `<td class="ab-row-actions">
+      <button type="button" class="row-action" data-action="move" data-id="${item.id}" data-direction="-1" title="Nach oben verschieben"${canUp ? "" : " disabled"}>▲</button>
+      <button type="button" class="row-action" data-action="move" data-id="${item.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
+      <button type="button" class="row-action" data-action="delete" data-id="${item.id}" title="Löschen (entsorgt)">×</button>
+    </td>`;
+  const titel = druck
+    ? escapeHtml(item.bezeichnung)
+    : `<span class="ab-row-title" data-action="edit" data-id="${item.id}" title="Klicken zum Bearbeiten">${escapeHtml(item.bezeichnung)}</span>`;
   return `<tr class="ab-row" data-id="${item.id}">
-    <td class="ab-bezeichnung"><span class="ab-row-title" data-action="edit" data-id="${item.id}" title="Klicken zum Bearbeiten">${escapeHtml(item.bezeichnung)}</span></td>
+    <td class="ab-bezeichnung">${titel}</td>
     <td class="ab-zahl">${chBetrag(item.kaufbetrag)}</td>
     <td class="ab-zahl">${kaufjahrVon(item) || ""}</td>
     <td class="ab-zahl">${jahreVon(item)}</td>
     <td class="ab-bemerkung" title="${escapeHtml(item.bemerkung || "")}">${escapeHtml(item.bemerkung || "")}</td>
-    ${jahresZellenHtml(item, jahre, heute)}
-    <td class="ab-row-actions">
-      <button type="button" class="row-action" data-action="move" data-id="${item.id}" data-direction="-1" title="Nach oben verschieben"${canUp ? "" : " disabled"}>▲</button>
-      <button type="button" class="row-action" data-action="move" data-id="${item.id}" data-direction="1" title="Nach unten verschieben"${canDown ? "" : " disabled"}>▼</button>
-      <button type="button" class="row-action" data-action="delete" data-id="${item.id}" title="Löschen (entsorgt)">×</button>
-    </td>
+    ${jahresZellenHtml(item, jahre, heute, modus)}
+    ${aktionen}
   </tr>`;
 }
 
 // Summen einer Liste von Gegenständen: Kaufbeträge und je Jahr der Wert
 // der aktuellen Ansicht (in Rappen).
-function summen(items, jahre) {
+function summen(items, jahre, modus) {
   const kauf = items.reduce((s, it) => s + rappen(it.kaufbetrag), 0);
-  const proJahr = jahre.map((jahr) => items.reduce((s, it) => s + (wertFuerAnsicht(it, jahr) || 0), 0));
+  const proJahr = jahre.map((jahr) => items.reduce((s, it) => s + (wertFuerAnsicht(it, jahr, modus) || 0), 0));
   return { kauf, proJahr };
 }
 
@@ -312,8 +320,8 @@ function summenZellenHtml(sum, jahre, heute, klasse) {
 // Eine Tabelle je Kategorie: Titel darüber, Spaltenkopf, Zeilen, "+"-Knopf,
 // Summenzeile unten. Die Summenzeile ist die der Kategorie -- ein Total
 // über beide gibt es bewusst nicht (siehe Kopf).
-function kopfHtml(jahre, heute) {
-  const spalte = ANSICHTEN[ansicht].spalte;
+function kopfHtml(jahre, heute, modus, druck) {
+  const spalte = ANSICHTEN[modus].spalte;
   const jahrKoepfe = jahre.map((j) => `<th class="ab-jahr${j === heute ? " ab-heute" : ""}" title="${spalte} ${j}">${j}</th>`).join("");
   return `<thead><tr>
     <th>Bezeichnung</th>
@@ -322,45 +330,60 @@ function kopfHtml(jahre, heute) {
     <th class="ab-zahl">Jahre</th>
     <th>Bemerkung</th>
     ${jahrKoepfe}
-    <th></th>
+    ${druck ? "" : "<th></th>"}
   </tr></thead>`;
 }
 
-function summenZeileHtml(sec, items, jahre, heute) {
-  const sum = summen(items, jahre);
+function summenZeileHtml(sec, items, jahre, heute, modus, druck) {
+  const sum = summen(items, jahre, modus);
   return `<tr class="ab-summe-row">
     <td>Total ${escapeHtml(sec.label)}</td>
     <td class="ab-zahl">${sum.kauf ? chBetragRp(sum.kauf) : ""}</td>
     <td></td><td></td><td></td>
     ${summenZellenHtml(sum, jahre, heute, "ab-zahl")}
-    <td></td>
+    ${druck ? "" : "<td></td>"}
   </tr>`;
 }
 
-function sectionHtml(sec, data, jahre, heute, colspan) {
+function sectionHtml(sec, data, jahre, heute, modus, druck) {
   const items = data[sec.key] || [];
   let zeilen = "";
-  items.forEach((item, idx) => { zeilen += rowHtml(sec, item, idx, items.length, jahre, heute); });
-  zeilen += `<tr class="ab-add-row"><td colspan="${colspan}"><button type="button" class="ab-link-btn" data-action="add" data-section="${sec.key}">+ ${escapeHtml(sec.einzahl)}</button></td></tr>`;
-  zeilen += summenZeileHtml(sec, items, jahre, heute);
+  items.forEach((item, idx) => { zeilen += rowHtml(sec, item, idx, items.length, jahre, heute, modus, druck); });
+  if (!druck) {
+    zeilen += `<tr class="ab-add-row"><td colspan="${6 + jahre.length}"><button type="button" class="ab-link-btn" data-action="add" data-section="${sec.key}">+ ${escapeHtml(sec.einzahl)}</button></td></tr>`;
+  }
+  zeilen += summenZeileHtml(sec, items, jahre, heute, modus, druck);
   return `<section class="ab-block" data-section="${sec.key}">
     <h2 class="ab-block-titel">${escapeHtml(sec.label)}</h2>
     <div class="table-block"><div class="table-wrap table-scroll">
-      <table class="ab-table">${kopfHtml(jahre, heute)}<tbody>${zeilen}</tbody></table>
+      <table class="ab-table">${kopfHtml(jahre, heute, modus, druck)}<tbody>${zeilen}</tbody></table>
     </div></div>
   </section>`;
+}
+
+// Der Ausdruck hat IMMER zwei Seiten (Dezember 2026, ausdrücklich so
+// gewünscht): eine mit dem Abschreibungswert, eine mit dem Restwert --
+// unabhängig davon, welche Ansicht gerade am Bildschirm steht. Der
+// Druckbereich #abDruck ist am Bildschirm unsichtbar und wird bei jedem
+// render() mitgebaut, damit er beim Drucken immer den aktuellen Stand hat.
+function renderDruck(jahre, heute) {
+  const seiten = Object.keys(ANSICHTEN).map((modus) => `<section class="ab-druckseite">
+    <h1>Abschreibungen</h1>
+    <p class="ab-druck-ansicht">${ANSICHTEN[modus].label} · Stand ${heute}</p>
+    ${SECTIONS.map((sec) => sectionHtml(sec, appData, jahre, heute, modus, true)).join("")}
+  </section>`);
+  document.getElementById("abDruck").innerHTML = seiten.join("");
 }
 
 function render() {
   const heute = new Date().getFullYear();
   const jahre = jahresSpalten(appData);
-  const colspan = 6 + jahre.length;
   document.querySelectorAll("[data-ansicht]").forEach((btn) => {
     btn.classList.toggle("aktiv", btn.dataset.ansicht === ansicht);
   });
   document.getElementById("startJahrLabel").textContent = `ab ${startJahr}`;
-  document.getElementById("ansichtTitel").textContent = `${ANSICHTEN[ansicht].spalte} · Stand ${heute}`;
-  document.getElementById("abTabellen").innerHTML = SECTIONS.map((sec) => sectionHtml(sec, appData, jahre, heute, colspan)).join("");
+  document.getElementById("abTabellen").innerHTML = SECTIONS.map((sec) => sectionHtml(sec, appData, jahre, heute, ansicht, false)).join("");
+  renderDruck(jahre, heute);
 }
 
 // ---------- Bearbeiten-Dialog ----------

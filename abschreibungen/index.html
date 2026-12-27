@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../icons/abschreibungen-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=2">
+<link rel="stylesheet" href="../css/style.css?v=3">
 <style>
   /* Wie die Finanzplanung ein Desktop-Werkzeug (breite Jahres-Tabelle) --
      kein mobile-first 480px-Limit. */
@@ -75,21 +75,24 @@
   #helpOverlay .sheet, #editOverlay .sheet { max-width: 560px; }
   #deleteBtn { flex: 0 0 auto; color: #B5654C; }
 
-  /* Nur im Ausdruck: welche Ansicht gedruckt wurde. */
-  #ansichtTitel { display: none; }
+  /* Druckbereich: am Bildschirm unsichtbar, siehe renderDruck() in app.js. */
+  #abDruck { display: none; }
 
-  /* Ausdruck: nur Titel, Ansicht und Tabelle -- für die Steuerunterlagen. */
+  /* Ausdruck: IMMER zwei Seiten (Abschreibungswert, Restwert), nur aus dem
+     Druckbereich -- die Bildschirmansicht wird gar nicht gedruckt. */
   @media print {
+    @page { size: A4 landscape; margin: 12mm; }
     body { background: #fff; }
-    .topbar-actions, #demoBanner, .ab-leiste, .sync-line, .ab-add-row, .overlay,
-    .ab-row-actions, .ab-table th:last-child, .ab-summe-row td:last-child { display: none !important; }
-    main { padding: 0; }
+    .topbar, main, #demoBanner, .overlay { display: none !important; }
+    #abDruck { display: block; }
+    .ab-druckseite + .ab-druckseite { break-before: page; }
+    .ab-druckseite h1 { font-family: var(--font-medium); font-weight: normal; font-size: 18px; margin: 0 0 2px; }
+    .ab-druck-ansicht { font-size: 13px; color: var(--text-muted); margin: 0 0 8px; }
     .table-scroll { max-height: none; overflow: visible; }
     .table-block { border-radius: 0; background: none; }
     .ab-table { font-size: 10.5px; }
     .ab-table th { position: static; }
     .ab-table th, .ab-table td { padding: 3px 6px; }
-    #ansichtTitel { display: block; font-size: 13px; color: var(--text-muted); margin: 0 0 8px; }
     /* Jede Kategorie als eigener Block, nicht über den Seitenumbruch
        auseinandergerissen; Titel und Summenzeile mit Linie abgesetzt. */
     .ab-block { margin-top: 22px; break-inside: avoid; }
@@ -138,10 +141,11 @@
 
   <div class="sync-line" id="syncLine" style="text-align:center;">&nbsp;</div>
 
-  <p id="ansichtTitel"></p>
-
   <div id="abTabellen"></div>
 </main>
+
+<!-- Nur für den Ausdruck (renderDruck): beide Ansichten, je eine Seite. -->
+<div id="abDruck"></div>
 
 <!-- Bearbeiten / Neu -->
 <div id="editOverlay" class="overlay hidden">
@@ -212,8 +216,10 @@
       abweicht (z.B. Occasionskauf). ▲▼ verschieben eine Zeile.
     </p>
     <p class="hint">
-      Drucken (Symbol oben) gibt nur die Tabelle in der gewählten Ansicht
-      aus -- für die Steuerunterlagen.
+      Drucken (Symbol oben) gibt immer zwei Seiten aus, eine mit dem
+      Abschreibungswert und eine mit dem Restwert -- egal, welche Ansicht
+      gerade am Bildschirm steht. Die Spalte des laufenden Jahres ist im
+      Ausdruck türkis.
     </p>
   </div>
 </div>
@@ -253,7 +259,7 @@
   </div>
 </div>
 
-<script src="../shared/common.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="../shared/common.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

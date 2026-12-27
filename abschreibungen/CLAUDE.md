@@ -46,6 +46,12 @@ in die Root-Datei.
   in der obersten Zeile. Im Ausdruck ist das laufende Jahr als ganze Spalte
   in dunkel-türkiser Schrift (`#0F6B6B`) hervorgehoben statt hinterlegt --
   Hintergründe druckt kaum ein Browser.
+- **Der Ausdruck hat IMMER zwei Seiten** (Abschreibungswert, Restwert;
+  Dezember 2026, ausdrücklich so gewünscht): gedruckt wird nicht `main`,
+  sondern der am Bildschirm unsichtbare `#abDruck`, den `renderDruck()`
+  bei jedem `render()` für beide Modi baut (`sectionHtml(..., modus,
+  druck)` ohne Klick-Elemente). Deshalb tragen die HTML-Bauer einen
+  `modus`-Parameter statt nur das globale `ansicht` zu lesen.
 - **Kategoriewechsel im Dialog** zieht den Gegenstand ans Ende des anderen
   Abschnitts; innerhalb desselben Abschnitts bleibt er an seinem Platz
   (`speichereDialog()`). Reihenfolge ist Handarbeit (▲▼), nicht sortiert.

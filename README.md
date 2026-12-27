@@ -1683,9 +1683,12 @@ Eckpunkte:
   Restwert verschwindet damit aus der Tabelle). Die Bemerkung steht als
   eigene Spalte neben "Jahre" und wird bei Platzmangel abgeschnitten
   (vollständig als Tooltip).
-- **Drucken** (Symbol oben): gibt nur die beiden Tabellen in der gewählten
-  Ansicht aus, mit Angabe der Ansicht darüber — für die Steuerunterlagen.
-  Jede Kategorie ist ein eigener Block mit Linie unter dem Titel und über
+- **Drucken** (Symbol oben): gibt **immer zwei Seiten** aus (A4 quer),
+  eine mit dem Abschreibungswert und eine mit dem Restwert — unabhängig
+  davon, welche Ansicht gerade am Bildschirm steht; jede Seite trägt Titel
+  und Ansicht oben. Gedruckt wird ein eigener, am Bildschirm unsichtbarer
+  Druckbereich, der bei jeder Änderung mitgebaut wird (`renderDruck()`),
+  nicht die Bildschirmansicht. Jede Kategorie ist ein eigener Block mit Linie unter dem Titel und über
   der Summenzeile und wird nicht über den Seitenumbruch gerissen. Die
   **Spalte des laufenden Jahres** steht als ganze Spalte (Kopf, Zeilen,
   Summe) in dunkel-türkiser Schrift — Hintergründe druckt kaum ein Browser,

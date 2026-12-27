@@ -1,4 +1,4 @@
-const CACHE_NAME = "abschreibungen-v2";
+const CACHE_NAME = "abschreibungen-v3";
 const ASSETS = [
   "./",
   "./index.html",
