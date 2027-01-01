@@ -10,9 +10,9 @@
 <link rel="apple-touch-icon" href="../icons/quittung-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="../css/style.css?v=30">
+<link rel="stylesheet" href="../css/style.css?v=31">
 <style>
-  /* ---------- Suchbares Auswahlfeld (Konto/Kategorie, siehe app.js) ----------
+  /* ---------- Suchbares Auswahlfeld (Soll/Haben, siehe app.js) ----------
      Das <select> bleibt im DOM (Quelle der Wahrheit) und ist nur
      ausgeblendet; sichtbar ist das Textfeld mit der Trefferliste darunter. */
   .combo { position: relative; }
@@ -40,6 +40,14 @@
   .combo-eintrag:last-child { border-bottom: none; }
   .combo-eintrag.aktiv { background: var(--surface-2); }
   .combo-leer { padding: 10px 12px; font-size: 13px; color: var(--text-muted); }
+
+  /* "Soll"/"Haben" (und "freiwillig") als kleiner, gedämpfter Zusatz im
+     Label -- die Frage in Alltagssprache ist das Label, der Fachbegriff
+     steht nur daneben. */
+  .label-zusatz {
+    font-size: 10px; letter-spacing: 0.5px; text-transform: uppercase;
+    opacity: 0.7; margin-left: 4px; white-space: nowrap;
+  }
 
   /* ---------- Kilometer-Quittung (km.js) ----------
      Nur dieses Modul braucht die Karte, deshalb stehen die Regeln hier
@@ -159,6 +167,21 @@
       eine PDF-Rechnung hochladen. Der Beleg wird nach Nextcloud übertragen und
       als Buchung für Banana vorbereitet.
     </p>
+    <p class="hint">
+      Jede Buchung hat zwei Konten: <strong>links</strong> steht, wohin das
+      Geld geht (Soll), <strong>rechts</strong>, woher es kommt (Haben). Die
+      Felder fragen das in Alltagssprache, und zur Auswahl stehen nur die
+      Konten, die zur gewählten Art passen. Drei Beispiele:
+    </p>
+    <ul class="hint" style="margin-top:6px; padding-left:18px;">
+      <li>Büromaterial mit der Geschäftskarte: <strong>Ausgabe</strong>,
+        Wofür = Büromaterial, Womit = Postkonto.</li>
+      <li>Zugbillett privat bezahlt: <strong>Ausgabe</strong>,
+        Wofür = Reisespesen, Womit = eigenes Privatkonto.</li>
+      <li>Auslagen zurückbezahlt: <strong>Umbuchung</strong>,
+        Wohin = eigenes Privatkonto, Woher = Postkonto. Eine Umbuchung
+        braucht kein Foto oder PDF.</li>
+    </ul>
     <p class="hint">
       Das <strong>Auto-Symbol</strong> oben erstellt eine
       <strong>Kilometer-Quittung</strong>: Start- und Zieladresse eingeben, die
@@ -280,8 +303,9 @@
       Die Strecke kommt aus der gewählten Route, lässt sich aber überschreiben
       — gefahren wird selten genau die vorgeschlagene Variante. "Als Beleg
       erfassen" öffnet die normale Belegmaske mit dem PDF, dem Datum, dem
-      Betrag und dem Verwendungszweck; Konto, Kategorie und MwSt-Code wählst
-      du dort wie sonst auch.
+      Betrag und dem Verwendungszweck; Wofür und Womit (Soll und Haben) wählst
+      du dort wie sonst auch. "Kein MwSt-Code" ist vorgewählt, auf der
+      Kilometerpauschale steht keine Mehrwertsteuer.
     </p>
   </div>
 </div>
@@ -294,35 +318,45 @@
       <button id="closeReceipt" class="icon-btn" aria-label="Schliessen">&times;</button>
     </div>
 
+    <!-- Fehlt kontenplan.txt auf Nextcloud, steht das hier sichtbar
+         (zeigeKontenplanHinweis() in app.js). -->
+    <p id="receiptKontenplanHinweis" class="test-result err" style="margin:0 0 12px;" hidden></p>
+
     <div class="form-group">
-      <label>Foto oder PDF</label>
+      <label>Foto oder PDF <span id="receiptFileOptional" class="label-zusatz" hidden>freiwillig</span></label>
       <input type="file" id="receiptFile" accept="image/*,application/pdf">
       <span id="receiptFileName" class="file-name"></span>
 
       <label>Datum</label>
       <input type="date" id="receiptDate">
 
-      <label>Einnahme / Ausgabe</label>
+      <label>Art</label>
       <select id="receiptTyp">
         <option value="Ausgabe">Ausgabe</option>
         <option value="Einnahme">Einnahme</option>
+        <option value="Umbuchung">Umbuchung</option>
       </select>
 
       <label>Gesamtbetrag (CHF)</label>
       <input type="number" id="receiptAmount" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
 
-      <label>MwSt/USt-Code</label>
-      <select id="receiptMwst"></select>
-
+      <!-- Soll immer links, Haben immer rechts; die Frage im Label und die
+           Gruppen in der Liste hängen von der Art ab (BELEG_ARTEN in app.js). -->
       <div class="two-col">
         <div>
-          <label>Konto</label>
-          <select id="receiptKonto"></select>
+          <label><span id="receiptSollFrage">Wofür ausgegeben?</span><span class="label-zusatz">Soll</span></label>
+          <select id="receiptSoll"></select>
         </div>
         <div>
-          <label>Kategorie</label>
-          <select id="receiptKategorie"></select>
+          <label><span id="receiptHabenFrage">Womit bezahlt?</span><span class="label-zusatz">Haben</span></label>
+          <select id="receiptHaben"></select>
         </div>
+      </div>
+
+      <!-- Bei einer Umbuchung ausgeblendet -- die bekommt nie einen Code. -->
+      <div id="receiptMwstBlock">
+        <label>MwSt/USt-Code</label>
+        <select id="receiptMwst"></select>
       </div>
 
       <label>Verwendungszweck</label>
@@ -338,8 +372,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="../shared/common.js?v=30"></script>
-<script src="app.js?v=30"></script>
-<script src="km.js?v=30"></script>
+<script src="../shared/common.js?v=31"></script>
+<script src="app.js?v=31"></script>
+<script src="km.js?v=31"></script>
 </body>
 </html>

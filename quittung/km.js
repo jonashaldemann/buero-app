@@ -601,8 +601,10 @@ async function kmHerunterladen() {
 }
 
 // Übergibt das fertige PDF an die normale Belegerfassung: Datei, Datum,
-// Betrag und Verwendungszweck sind dort schon ausgefüllt, Konto/Kategorie
-// und MwSt-Code wählt man wie bei jedem anderen Beleg.
+// Betrag und Verwendungszweck sind dort schon ausgefüllt, Soll und Haben
+// (Wofür/Womit) wählt man wie bei jedem anderen Beleg. Der MwSt-Code steht
+// auf "Kein MwSt-Code": auf der Kilometerpauschale steht keine
+// Mehrwertsteuer.
 async function kmAlsBeleg() {
   const hinweis = kmEl("kmErgebnis");
   try {
@@ -619,6 +621,7 @@ async function kmAlsBeleg() {
     document.getElementById("receiptFileName").textContent = name;
     document.getElementById("receiptDate").value = daten.datum;
     document.getElementById("receiptAmount").value = kmBetrag(daten.km, daten.satz).toFixed(2);
+    document.getElementById("receiptMwst").value = "";
     const ueber = daten.zwischen.length ? ` über ${daten.zwischen.join(", ")}` : "";
     document.getElementById("receiptPurpose").value =
       `Fahrt ${daten.startKurz} – ${daten.zielKurz}${ueber}, ` +

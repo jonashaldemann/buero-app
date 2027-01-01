@@ -212,14 +212,13 @@ Unterordner pro Modul (`appModuleFolderPath()` in `shared/common.js`):
 | Abschreibungen | `Buero/Admin/App/Abschreibungen` (eine Datei `abschreibungen.json` für beide Kategorien) |
 | Baukosten | `Buero/Admin/App/Baukosten` (ein File pro Kostenschätzung; dazu die vier **Vorlagen**, die das Büro pflegt: `_vorlage_bkp_katalog.json` (BKP nach SN 506 500:2017), `_vorlage_preisliste.json` (Einheitspreise mit Bestandteilen), `_vorlage_buero.json` (eigene Fassungen dazu), `_vorlage_kennwerte_grob.json` (Richtwerte je Hauptgruppe); und `_app_anwesenheit.json`, das die App selbst schreibt, siehe "Stammdateien" beim Modul) |
 | Modellviewer | `Buero/Admin/App/Modellviewer` (ein ORDNER pro Modell, darin die Modelldatei(en) und `modell.json`; dazu `_passwoerter.json` mit den Freigabepasswörtern) |
-| Finanzen-Stammdaten (Kontenplan/Kategorien/MwSt, vertraulich) | `Buero/Admin/App/Finanzen` |
+| Finanzen-Stammdaten (Kontenplan `kontenplan.txt`, vertraulich) | `Buero/Admin/App/Finanzen` |
 | Zentrale Konfiguration: Mitarbeitende + Büro-Name | `Buero/Admin/App/config.json` |
 | Zentrale Konfiguration: Projekte | `Buero/Admin/App/projekte.txt` |
 
 **Ausnahme:** die eigentlichen Quittungen/Rechnungsbelege (Fotos/PDFs) bleiben
-unter `Buero/Admin/Finanzen` (ausserhalb von `App/`) — nur die vertraulichen
-Stammdaten (Kontenplan/Kategorien/MwSt-Codes) liegen in `App/Finanzen`, siehe
-Abschnitt "Quittung" unten. Die Unterschriften-Bilder für den PDF-Export
+unter `Buero/Admin/Finanzen` (ausserhalb von `App/`) — nur der vertrauliche
+Kontenplan liegt in `App/Finanzen`, siehe Abschnitt "Quittung" unten. Die Unterschriften-Bilder für den PDF-Export
 bleiben ebenfalls an ihrem bisherigen Ort (`Buero/Admin/KLG und Rechtliches/
 Unterschriften`), da sie auch von anderen Workflows verwendet werden.
 
@@ -446,31 +445,67 @@ Banana vorbereiten. Die kurze Bedienungsanleitung steht nicht mehr fest auf
 der Seite, sondern hinter dem ?-Symbol ("Hilfe") neben Startseite/
 Einstellungen oben rechts.
 
-1. Foto aufnehmen oder Datei (Bild/PDF) auswählen.
-2. Datum, Einnahme/Ausgabe, Betrag, MwSt/USt-Code, Konto und Kategorie sowie
-   einen Verwendungszweck eingeben. Die MwSt/USt-Code-Auswahl passt sich
-   automatisch an Einnahme/Ausgabe an (Umsatzsteuer-Codes `V*` bei Einnahme,
-   Vorsteuer-Codes `M*`/`I*` bei Ausgabe), ebenso die Kategorie-Auswahl (nur
-   Erlöse bei Einnahme, nur Aufwände bei Ausgabe). Dazu kommt in **beiden**
-   Fällen die Gruppe **Konten**: bei einer Umbuchung steht auch auf der
-   Kategorie-Seite ein Konto (z.B. Postkonto → Modelldepot), und je nach
-   Richtung ist das eine Ausgabe oder eine Einnahme. Stehen beide Gruppen zur
-   Auswahl, sind sie im Dropdown mit Überschriften getrennt.
-   **Konto und Kategorie haben ein Suchfeld**: antippen und tippen filtert
+1. Foto aufnehmen oder Datei (Bild/PDF) auswählen. Nur bei einer
+   **Umbuchung** ist das freiwillig — dafür gibt es oft kein Dokument.
+2. Datum, Art (Ausgabe / Einnahme / Umbuchung, Vorauswahl Ausgabe), Betrag,
+   die beiden Konten, MwSt/USt-Code und einen Verwendungszweck eingeben.
+
+   **Zwei Konten statt Konto + Kategorie** (seit 2027 wird doppelt gebucht):
+   jede Buchung hat ein Soll- und ein Haben-Konto. Wer Belege erfasst, muss
+   davon nichts verstehen — die Felder fragen in Alltagssprache, "Soll" und
+   "Haben" stehen nur klein daneben. Soll steht immer links, Haben immer
+   rechts, und zur Auswahl stehen nur die Konten, die zur gewählten Art
+   passen (Gruppen in dieser Reihenfolge, mit Überschriften getrennt):
+
+   | Art | Links (Soll) | Rechts (Haben) |
+   |---|---|---|
+   | **Ausgabe** | "Wofür ausgegeben?": Aufwände, Weitere Konten | "Womit bezahlt?": Geldkonten |
+   | **Einnahme** | "Wo eingegangen?": Geldkonten | "Wofür erhalten?": Erlöse, Weitere Konten, Aufwände (Rückerstattung) |
+   | **Umbuchung** | "Wohin?": Geldkonten, Weitere Konten, Aufwände | "Woher?": Geldkonten, Weitere Konten |
+
+   Aufwände bei einer Einnahme sind eine Rückerstattung (die Untermiete wird
+   als Einnahme auf Mietzins gebucht); Aufwände bei einer Umbuchung braucht
+   es für Abschreibungen (Wohin = Abschreibungen, Woher = Bürogeräte). Drei
+   Beispiele stehen auch im Hilfe-Dialog: Büromaterial mit der
+   Geschäftskarte = Ausgabe, Wofür Büromaterial, Womit Postkonto; Zugbillett
+   privat bezahlt = Ausgabe, Wofür Reisespesen, Womit eigenes Privatkonto;
+   Auslagen zurückbezahlt = Umbuchung, Wohin eigenes Privatkonto, Woher
+   Postkonto. Soll und Haben dürfen nicht dasselbe Konto sein; die
+   Fehlermeldungen sagen es in denselben Worten ("Bitte wählen, womit
+   bezahlt wurde."). Beim Wechsel zwischen Ausgabe und Einnahme wandert das
+   gewählte Geldkonto auf die andere Seite mit, das andere Feld wird geleert;
+   beim Wechsel von oder zu Umbuchung werden beide geleert. Die Zuordnung
+   steht als kleine Tabelle `BELEG_ARTEN` in `quittung/app.js`.
+
+   **Beide Kontofelder haben ein Suchfeld**: antippen und tippen filtert
    die Liste sofort — nach Kontonummer *und* Bezeichnung, mehrere Begriffe in
    beliebiger Reihenfolge ("6500 mat" wie "mat 6500"), Umlaute egal ("büro",
    "buro" und "buero" finden dasselbe). Der am weitesten vorne passende
    Treffer steht oben und wird mit Enter übernommen; Pfeiltasten bewegen die
-   Auswahl, Escape schliesst nur die Liste. Typ und MwSt/USt-Code bleiben
+   Auswahl, Escape schliesst nur die Liste. Art und MwSt/USt-Code bleiben
    gewöhnliche Auswahlfelder — die sind kurz genug.
+
+   **MwSt/USt-Code**: erste Option ist "Kein MwSt-Code" (leer), vorgewählt
+   bleibt `M81` bei Ausgabe bzw. `V81` bei Einnahme (Umsatzsteuer-Codes `V*`
+   bei Einnahme, Vorsteuer-Codes `M*`/`I*` bei Ausgabe). Wird im Wofür-Feld
+   ein Konto gewählt, dessen Nummer mit 2 beginnt (MWST), springt die
+   Auswahl auf "Kein MwSt-Code" und bleibt danach von Hand änderbar. Bei
+   einer Umbuchung ist das Feld ausgeblendet, es wird nie ein Code
+   geschrieben. Kommt der Beleg aus der Kilometer-Quittung, ist ebenfalls
+   "Kein MwSt-Code" vorgewählt (auf der Kilometerpauschale steht keine
+   Mehrwertsteuer).
 3. Beim Speichern:
    - Zielordner ist `RECEIPT_TARGET_FOLDER_PATH` (Standard
      `Buero/Admin/Finanzen` in `quittung/app.js`) **plus automatisch das
      aktuelle Jahr** als letzte Ebene, z.B. `Buero/Admin/Finanzen/2026`.
-   - **Belegnummer-Schema:** `[JJ]-[A|E][NNN]`, z.B. `26-A003` — `JJ` =
-     aktuelles Jahr (2-stellig), `A`/`E` = Ausgabe/Einnahme, `NNN` =
-     dreistellig fortlaufend, **getrennt gezählt pro Jahr und Typ**. Die App
-     liest den Zielordner per WebDAV (`PROPFIND`) und zählt weiter.
+   - **Belegnummer-Schema:** `[JJ]-[A|E|U][NNN]`, z.B. `26-A003` — `JJ` =
+     aktuelles Jahr (2-stellig), `A`/`E`/`U` = Ausgabe/Einnahme/Umbuchung,
+     `NNN` = dreistellig fortlaufend, **getrennt gezählt pro Jahr und Art**.
+     Die App liest den Zielordner per WebDAV (`PROPFIND`) und zählt weiter.
+     Eine Umbuchung **ohne** Datei bekommt keine Nummer: es wird nur die
+     Buchung geschrieben (`Doc` ist `-`), nichts hochgeladen. Mit Datei
+     bekommt sie ihre eigene `U`-Reihe (`27-U001`) und wird wie jeder andere
+     Beleg abgelegt.
    - **Fotos werden automatisch in ein PDF umgewandelt** (echte PDF-Uploads
      bleiben unverändert) — damit landen im Ordner einheitlich nur PDFs. Die
      Umwandlung passiert komplett im Browser, ohne externe Bibliothek: das
@@ -483,14 +518,17 @@ Einstellungen oben rechts.
      Zeichen].pdf` in diesen Ordner hochgeladen, z.B.
      `26-A003 KUARIO Quittung.pdf`.
    - Zusätzlich wird die Buchung als Zeile an `buchungen.txt` im selben
-     (Jahres-)Ordner angehängt.
+     (Jahres-)Ordner angehängt — die Datei wird **vor** dem Hochladen des
+     Belegs geprüft und vorbereitet (siehe "Banana-Import-Format"), damit
+     bei einem Abbruch kein PDF ohne Buchung liegen bleibt.
 
 **Wichtig:** Diese Funktion braucht zwingend eine Internetverbindung (die
 nächste Belegnummer wird live aus dem Ordnerinhalt ermittelt) — kein
 Offline-Modus.
 
 Unter dem Button zeigen zwei Listen ("Letzte Ausgaben"/"Letzte Einnahmen",
-je Nummer/Bezeichnung) die letzten 5 bzw. 2 Belege — anhand der
+je Nummer/Bezeichnung) die letzten 5 bzw. 2 Belege (Umbuchungen `U`
+erscheinen bewusst nicht) — anhand der
 tatsächlich im Zielordner liegenden Belegdateien ermittelt (Dateiname
 `[Belegnummer] [Bezeichnung].ext`), nicht aus `buchungen.txt` (die kann
 z.B. nach einem Banana-Import geleert werden, während die Beleg-PDFs
@@ -526,10 +564,11 @@ gefahrenen Strecke einen Spesenbeleg macht:
 4. **PDF herunterladen** oder **als Beleg erfassen**. Letzteres öffnet die
    normale Belegmaske mit dem PDF als Datei, dem Datum, dem Betrag und dem
    Verwendungszweck ("Fahrt Rautistrasse 12, Zürich – Campingstrasse 7,
-   Bönigen über Bahnhofplatz 1, Luzern, 124 km × 0.70 (VW-Bus)"); Konto,
-   Kategorie und MwSt-Code wählt man dort wie bei jedem anderen Beleg, und
-   der Beleg bekommt wie üblich seine Nummer, landet auf Nextcloud und als
-   Zeile in `buchungen.txt`.
+   Bönigen über Bahnhofplatz 1, Luzern, 124 km × 0.70 (VW-Bus)"); Wofür und
+   Womit (Soll und Haben) wählt man dort wie bei jedem anderen Beleg, "Kein
+   MwSt-Code" ist vorgewählt (auf der Kilometerpauschale steht keine
+   Mehrwertsteuer), und der Beleg bekommt wie üblich seine Nummer, landet
+   auf Nextcloud und als Zeile in `buchungen.txt`.
 
 Das **PDF** ist A4 hoch: Titel mit Datum und Person, Von/Nach (und, falls
 gesetzt, "Über" mit den Zwischenstopps), darunter die Karte mit der
@@ -572,29 +611,32 @@ Text. Der Code steht in `quittung/km.js`.
 ### Banana-Import-Format (buchungen.txt)
 
 Banana Buchhaltung importiert kein CSV, sondern nur sein eigenes generisches
-Tab-getrenntes TXT-Format "Bewegungen Einnahmen-Ausgaben". Die
-[offizielle Doku](https://www.banana.ch/doc/en/node/9946) nennt die Spalten
-"DocInvoice"/"ContraAccount" — im tatsächlichen Import-Dialog von Banana
-heissen sie aber **"Doc"/"Category"** (im Test bestätigt, die Doku ist an der
-Stelle ungenau):
+Tab-getrenntes TXT-Format. Seit 2027 führen wir die Buchhaltung **doppelt**
+(Soll/Haben), die Datei hat deshalb diese Kopfzeile (Bananas interne
+englische Spaltennamen, siehe
+[Doku](https://www.banana.ch/doc/en/node/9947) und
+[Spalten](https://www.banana.ch/doc/en/node/9966)):
 
 ```
-Date	Description	Income	Expenses	Doc	Category	Account	VatCode
-2026-01-15	KUARIO Quittung		45.90	26-A003	4000	6500	M81
+Date	Description	Doc	AccountDebit	AccountCredit	Amount	VatCode
+2027-01-15	Druckerpapier	27-A003	6500	1010	45.90	M81
+2027-01-20	Untermiete Februar	27-E001	1010	6000	247.20	
+2027-01-31	Auslagen zurückbezahlt	-	2001	1010	120.00	
 ```
 
 (`Date` im Format `yyyy-mm-dd`, Beträge mit Punkt als Dezimaltrennzeichen,
-kein Tausendertrennzeichen.) Die Spalten werden so befüllt:
+kein Tausendertrennzeichen.) Die drei Zeilen sind eine Ausgabe, eine
+Einnahme und eine Umbuchung ohne Beleg. Die Spalten werden so befüllt:
 
 | Datei-Spalte | Quelle |
 |---|---|
 | `Date` | Datum aus dem Formular |
 | `Description` | Verwendungszweck (voller Text, nicht gekürzt) |
-| `Income` / `Expenses` | Betrag, je nachdem ob Einnahme oder Ausgabe |
-| `Doc` | Belegnummer, z.B. `26-A003` |
-| `Category` | Kategorie/Gegenkonto |
-| `Account` | Konto |
-| `VatCode` | MwSt/USt-Code |
+| `Doc` | Belegnummer, z.B. `27-A003`; `-` bei einer Umbuchung ohne Datei |
+| `AccountDebit` | Soll (das linke Feld) |
+| `AccountCredit` | Haben (das rechte Feld) |
+| `Amount` | Betrag, immer positiv |
+| `VatCode` | MwSt/USt-Code; leer bei "Kein MwSt-Code" und immer leer bei einer Umbuchung |
 
 Die Datei wird als **UTF-8 mit BOM** geschrieben (die drei Bytes `EF BB BF`
 am Dateianfang). Banana erwartet laut Doku UTF-8, erkennt das ohne BOM aber
@@ -603,14 +645,31 @@ UTF-16 — aus `ä/ö/ü` werden dabei Kauderwelsch-Zeichen. Das BOM ist die
 Kennzeichnung in der Datei selbst; Banana (wie auch Excel oder Notepad)
 entfernt es beim Lesen wieder, es taucht also nirgends als Text auf.
 
+**Beim Anhängen schaut die App die vorhandene Datei an** (vor dem Hochladen
+des Belegs):
+
+- **Leer** (z.B. nach dem Import geleert) oder nicht vorhanden: die
+  Kopfzeile wird zuerst geschrieben.
+- **Heutige Kopfzeile**: die Zeile wird einfach angehängt.
+- **Alte Kopfzeile** (`Income`/`Expenses`/`Category`/`Account`, bis Ende
+  2026): es werden nie neue Zeilen unter den alten Kopf gehängt. Die Datei
+  wird unverändert als `buchungen_alt.txt` daneben gesichert, dann werden
+  die alten Zeilen umgerechnet (bei `Expenses`: Soll = `Category`, Haben =
+  `Account`; bei `Income`: Soll = `Account`, Haben = `Category`) und unter
+  dem neuen Kopf neu geschrieben. Gibt es `buchungen_alt.txt` schon oder
+  schlägt die Sicherung fehl, bricht die App mit einer verständlichen
+  Meldung ab und lädt nichts hoch — dann hat jemand den Umbau angefangen
+  und nicht zu Ende gebracht, das soll ein Mensch anschauen.
+- **Unbekannte Kopfzeile**: Abbruch mit Meldung, nichts wird hochgeladen.
+
 `buchungen.txt` ist bewusst **nicht** direkt die Banana-Buchhaltungsdatei
 (deren `.ac2`/natives Format ist proprietär), sondern eine Warteschlange zum
 Import: in Banana über **Datei → Import → Bewegungen importieren** einlesen.
 
-### Kontenplan, Kategorien und MwSt/USt-Codes pflegen
+### Kontenplan und MwSt/USt-Codes pflegen
 
-Kontenplan, Kategorien und MwSt/USt-Codes werden **nicht** in `quittung/app.js`
-hart hinterlegt, sondern zur Laufzeit aus drei Textdateien geladen —
+Kontenplan und MwSt/USt-Codes werden **nicht** in `quittung/app.js` hart
+hinterlegt, sondern zur Laufzeit aus zwei Textdateien geladen —
 **unterschiedlich abgelegt**, je nachdem ob sie Projekt-/Kundennamen
 enthalten:
 
@@ -618,37 +677,46 @@ enthalten:
   MwSt/USt-Codes — liegt im `quittung/`-Ordner im Repo, vom gleichen Origin
   wie die App selbst ausgeliefert (GitHub Pages), reicht ein einfacher
   `fetch()` (kein Nextcloud-Proxy nötig, kein CORS-Thema).
-- **`konten.txt`/`kategorien.txt`**: die Kategorien enthalten Kontonummern
-  mit Projekt-/Kundenbezug (z.B. Adressen laufender Aufträge als
-  Kategorie-Bezeichnung) — liegen deshalb **vertraulich auf Nextcloud** unter
+- **`kontenplan.txt`** (seit Januar 2027 **eine** Datei, sie ersetzt
+  `konten.txt` und `kategorien.txt`): enthält Kontonummern mit
+  Projekt-/Kundenbezug (z.B. Projektnummern laufender Aufträge in den Erlös-
+  und Aufwandkonten) — liegt deshalb **vertraulich auf Nextcloud** unter
   `Buero/Admin/App/Finanzen/` statt im (öffentlichen!) Repo, per
   Nextcloud-Proxy geladen (braucht deshalb ein Login, siehe unten). Lokal
-  bei dir bleiben sie trotzdem als Arbeitskopie in `quittung/konten.txt`/
-  `kategorien.txt` bestehen (in `.gitignore` eingetragen, damit sie nicht
-  versehentlich wieder committet werden).
+  bei dir darf sie als Arbeitskopie `quittung/kontenplan.txt` liegen (in
+  `.gitignore` eingetragen, damit sie nicht versehentlich committet wird).
+  **Fehlt die Datei auf Nextcloud**, sagt das Beleg-Formular das sichtbar
+  (statt still die eingebaute Ersatzliste zu zeigen). Die alten
+  `konten.txt`/`kategorien.txt` liest die App nicht mehr; auf Nextcloud
+  dürfen sie liegen bleiben.
 
-**Format** (beide Fälle gleich): Tab-getrennte Zeilen `Code<TAB>Bezeichnung`,
+**Format** (beide Dateien gleich): Tab-getrennte Zeilen `Code<TAB>Bezeichnung`,
 ein Eintrag pro Zeile — exakt der Export aus Banana (**Datei → Export →
-Daten für Excel/Open Office/…**, Tabellen "Accounts"/"Categories"/
-"VatCodes", dort die Beträge-Spalten weglassen/löschen). Zeilen ohne Code
-(Leerzeilen, Abschnittsüberschriften, Total-Zeilen) werden beim Einlesen
-automatisch übersprungen; bei `kategorien.txt` werden die Überschriften
-"ERLÖSE", "AUFWÄNDE" und "KONTEN" als Gruppen erkannt. "KONTEN" ist dabei
-die Liste der Konten, die auch als Gegenbuchung vorkommen (Umbuchungen) --
-sie erscheint sowohl bei Einnahme als auch bei Ausgabe. Eine Überschrift,
-die auf keine der drei passt, wird ignoriert; ihre Zeilen landen dann in der
-zuvor geöffneten Gruppe.
+Daten für Excel/Open Office/…**, Tabellen "Accounts"/"VatCodes", dort die
+Beträge-Spalten weglassen/löschen). Zeilen ohne Code (Leerzeilen,
+Total-Zeilen) werden beim Einlesen übersprungen. In `kontenplan.txt` bilden
+**vier Überschriften ohne Nummer** die Gruppen, und jedes Konto steht genau
+einmal darin:
+
+| Überschrift | Inhalt |
+|---|---|
+| `GELDKONTEN` | Postkonto und Privatkonten |
+| `WEITERE KONTEN` | z.B. Modelldepot, Bürogeräte, MWST |
+| `ERLÖSE` | Honorare usw. |
+| `AUFWÄNDE` | Büromaterial, Miete usw. |
+
+Welche Gruppen bei welcher Art in welchem Feld stehen, zeigt die Tabelle
+unter "Quittung" oben. Eine Überschrift, die auf keine der vier passt, wird
+ignoriert; ihre Zeilen landen dann in der zuvor geöffneten Gruppe.
 
 **Ändert sich der Kontenplan in Banana:**
 - `mwst.txt`: Datei in Banana neu exportieren, Beträge-Spalten entfernen,
   `quittung/mwst.txt` ersetzen, committen und pushen — die App übernimmt die
   Änderung automatisch (alle 60s sowie beim Öffnen des Beleg-Formulars),
   **ohne Code-Update**.
-- `konten.txt`/`kategorien.txt`: Datei in Banana neu exportieren,
-  Beträge-Spalten entfernen, die lokale `quittung/konten.txt`/
-  `kategorien.txt` ersetzen (nur als eigene Arbeitskopie/Referenz) und die
-  aktualisierte Datei direkt in Nextcloud unter
-  `Buero/Admin/App/Finanzen/` hochladen (ersetzen) — **kein
+- `kontenplan.txt`: Datei in Banana neu exportieren, Beträge-Spalten
+  entfernen, die vier Überschriften setzen, und die Datei direkt in
+  Nextcloud unter `Buero/Admin/App/Finanzen/` hochladen (ersetzen) — **kein
   Commit/Push nötig**, die App lädt beim nächsten Öffnen/alle 60s die
   Nextcloud-Version neu.
 
@@ -659,19 +727,19 @@ deshalb hart hinterlegt; nur die Beschreibungstexte kommen live aus
 `mwst.txt`.
 
 Für den allerersten Start ohne Internet/Login gibt es zusätzlich
-`FALLBACK_KONTEN`/`FALLBACK_KATEGORIEN`/`FALLBACK_MWST_CODES` in
-`quittung/app.js` als Fallback (danach übernimmt der localStorage-Cache der
-zuletzt erfolgreich geladenen Dateien diese Rolle) — bewusst **ohne** die
-auftragsspezifischen Kategorien-Zeilen, da dieser Fallback im (öffentlichen)
-Quellcode steht.
+`FALLBACK_KONTENPLAN`/`FALLBACK_MWST_CODES` in `quittung/app.js` als
+Fallback (danach übernimmt der localStorage-Cache der zuletzt erfolgreich
+geladenen Dateien diese Rolle) — bewusst **ohne** die auftragsspezifischen
+Zeilen und mit erfundenen Namen für die Privatkonten, da dieser Fallback im
+(öffentlichen) Quellcode steht.
 
 **Sicherheitshinweis:** Ein roher Banana-Export (mit Beträgen) enthält reale
 Umsatz-/Aufwandszahlen pro Konto — **so eine Datei niemals ins Repo
 committen**, da dieses Repo öffentlich auf GitHub liegt (GitHub Pages braucht
 ein öffentliches Repo). `*.jcsv`-Dateien sind deshalb in `.gitignore`
 eingetragen — vor jedem Export sicherstellen, dass in
-`konten.txt`/`kategorien.txt`/`mwst.txt` wirklich nur Code und Bezeichnung
-stehen, keine Beträge-Spalten.
+`kontenplan.txt`/`mwst.txt` wirklich nur Code und Bezeichnung stehen, keine
+Beträge-Spalten.
 
 ---
 
@@ -858,7 +926,7 @@ erlaubte HTTP-Methode im Cloudflare Worker — siehe Abschnitt
 Enthält echte Geschäftsdaten (Name, Adresse, PLZ/Ort, Ort fürs "Ort, Datum"
 in der Brief-Datumszeile, Telefon, E-Mail, Website) — liegt deshalb
 **vertraulich auf Nextcloud** statt im (öffentlichen!) Repo, analog zu
-`konten.txt`/`kategorien.txt` bei Quittung. Bewusst **nicht** pro
+`kontenplan.txt` bei Quittung. Bewusst **nicht** pro
 Offerte/Rechnung erfasst, da praktisch immer gleich.
 
 **`Buero/Admin/App/Offerten und Rechnungen/_absender.json`** anlegen (im

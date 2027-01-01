@@ -277,7 +277,7 @@ steht nur, was für mehrere Module zugleich gilt.
 ## Bekannte offene Ideen (noch nicht umgesetzt)
 
 - Im Demomodus fehlen noch Beispieldaten für die **Quittung** (dort nur
-  Kontenplan/Kategorien, keine Belege) — das Modul startet leer, man kann
+  der Kontenplan, keine Belege) — das Modul startet leer, man kann
   aber Einträge anlegen. (Wettbewerbsprogramme haben seit Dezember 2026
   drei Demo-Programme, zwei davon mit Abgabe in der Zukunft -- für das
   Badge auf der Startseite.) (Der Modellviewer hat seit

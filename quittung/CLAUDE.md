@@ -32,23 +32,44 @@ in die Root-Datei.
   raten geht schief, dessen erster Teil ist die Hausnummer. Tests mocken die drei Dienste -- die Mocks MÜSSEN
   CORS-Header mitschicken, sonst ist das Canvas tainted und der PDF-Teil
   schlägt fehl; zusätzlich gibt es einen Lauf gegen die echten Dienste.
-- **`kategorien.txt` hat DREI Gruppen** (Dezember 2026): neben "ERLÖSE" und
-  "AUFWÄNDE" auch "KONTEN" -- Konten, die auch als Gegenbuchung vorkommen
-  (z.B. Postkonto -> Modelldepot). Die Erfolgsgruppe richtet sich weiterhin
-  nach Einnahme/Ausgabe, die Gruppe "Konten" kommt in BEIDEN Fällen dazu:
-  je nach Richtung ist dieselbe Umbuchung eine Ausgabe oder eine Einnahme.
-  Stehen zwei Gruppen zur Auswahl, trennt `renderReceiptKategorieOptions()`
-  sie per `<optgroup>`; bei nur einer bleibt die Liste flach wie zuvor. Eine
-  Überschrift, die in `KATEGORIEN_GROUP_LABELS` fehlt, wird NICHT zur Gruppe
-  -- ihre Zeilen landen still in der zuvor geöffneten (so lagen im
-  Demo-Seed die Aufwände unter "AUFWAND" jahrelang in "Erlöse").
-- **Konto/Kategorie sind suchbare Felder** (`macheSuchbar()` in `app.js`,
+- **Doppelte Buchhaltung seit 2027: Soll/Haben statt Konto/Kategorie**
+  (Januar 2027). `kontenplan.txt` auf Nextcloud ist EINE Datei mit vier
+  Überschriften (`GELDKONTEN`, `WEITERE KONTEN`, `ERLÖSE`, `AUFWÄNDE`,
+  `KONTENPLAN_GROUP_LABELS`), sie ersetzt `konten.txt`/`kategorien.txt`;
+  eigener `localStorage`-Schlüssel (`quittung_kontenplan_cache`), damit kein
+  alter Zwischenspeicher dazwischenfunkt. Eine Überschrift, die in der
+  Tabelle fehlt, wird NICHT zur Gruppe -- ihre Zeilen landen still in der
+  zuvor geöffneten (so lagen im alten Demo-Seed die Aufwände unter "AUFWAND"
+  jahrelang in "Erlöse"). Ein 404 wird im Formular gemeldet
+  (`zeigeKontenplanHinweis()`), der Status hängt dafür am Fehler von
+  `fetchMasterdataFile()`. Welche Gruppen je Art auf welcher Seite stehen,
+  mit welcher Frage und welcher Fehlermeldung, steht NUR in `BELEG_ARTEN`
+  (`app.js`) -- wer etwas umhängen will, ändert dort eine Zeile. Soll ist
+  immer links, Haben immer rechts; `sachkonto` nennt die Seite, auf der ein
+  Konto `2...` den MwSt-Code auf "kein" springen lässt. Beim Wechsel
+  Ausgabe<->Einnahme wandert das Geldkonto auf die andere Seite
+  (`onReceiptTypChange()` merkt sich dafür `receiptTypVorher`). Umbuchung:
+  Datei freiwillig, ohne Datei keine Nummer (`Doc` "-") und kein Upload, mit
+  Datei eigene Reihe `U` (`BELEG_BUCHSTABE`); MwSt-Feld ausgeblendet und der
+  Code beim Speichern erzwungen leer. Die Listen "Letzte Ausgaben/Einnahmen"
+  zeigen `U` bewusst nicht.
+- **`buchungen.txt` wird VOR dem Upload vorbereitet** (`bereiteBuchungsdateiVor()`):
+  leer/fehlend -> Kopf; heutiger Kopf -> unverändert; alter Kopf
+  (`Income`/`Expenses`/`Category`/`Account`) -> erst Sicherung als
+  `buchungen_alt.txt` (Abbruch, falls sie schon existiert), dann Umrechnung
+  (`konvertiereAlteBuchungen()`); unbekannter Kopf -> Abbruch. Reihenfolge
+  der PUTs: Sicherung, Beleg, Buchung -- bricht etwas ab, liegt kein PDF
+  ohne Buchung im Ordner. Die Kilometer-Quittung setzt nach
+  `openReceiptEntry()` den MwSt-Code auf leer (`kmAlsBeleg()` in `km.js`).
+- **Soll/Haben sind suchbare Felder** (`macheSuchbar()` in `app.js`,
   Dezember 2026): sichtbar ist ein Textfeld mit Trefferliste, das `<select>`
   bleibt per CSS ausgeblendet im DOM und ist weiterhin die Quelle der
   Wahrheit -- `saveReceiptEntry()` liest unverändert `.value`. Wer das
   `<select>` von aussen ändert (neue Optionen, `.value = ""`), muss
-  `syncCombo()` nachziehen; die beiden `render*`-Funktionen und
-  `openReceiptEntry()` tun das bereits. Playwright kann diese beiden Felder
+  `syncCombo()` nachziehen; `renderKontoFeld()` und `onReceiptTypChange()`
+  tun das bereits. Die Trefferliste übernimmt die `<optgroup>`-Überschriften
+  als Gruppentitel, deshalb baut `renderKontoFeld()` IMMER Optgroups, auch
+  bei einer einzigen Gruppe. Playwright kann diese beiden Felder
   darum NICHT mehr mit `selectOption()` bedienen (Element unsichtbar) --
   stattdessen ins `input.combo-input` tippen und Enter drücken.
   Zwei Fallstricke, die der Test gefunden hat: nach Escape behält das Feld

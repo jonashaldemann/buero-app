@@ -1,4 +1,4 @@
-const CACHE_NAME = "quittung-v30";
+const CACHE_NAME = "quittung-v31";
 const ASSETS = [
   "./",
   "./index.html",
@@ -35,8 +35,8 @@ self.addEventListener("activate", (event) => {
 
 // App-Shell: aus Cache, Fallback Netz. mwst.txt bewusst NICHT hier gelistet
 // -- muss immer frisch vom Netz kommen, damit Änderungen ohne Code-Update
-// ankommen (siehe app.js). konten.txt/kategorien.txt liegen inzwischen
-// ohnehin nicht mehr im Repo, sondern vertraulich auf Nextcloud.
+// ankommen (siehe app.js). kontenplan.txt liegt ohnehin nicht im Repo,
+// sondern vertraulich auf Nextcloud.
 // NETZ ZUERST, Cache als Rückfall. Vorher war es umgekehrt: die App kam
 // aus dem Cache, und eine frisch deployte Fassung sah man erst, nachdem im
 // Hintergrund ein neuer Worker installiert, aktiviert und die Seite neu

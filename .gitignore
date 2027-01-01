@@ -2,14 +2,18 @@
 .DS_Store
 
 # Banana-Exporte enthalten echte Umsatz-/Aufwandszahlen -- nie ins (öffentliche!)
-# Repo committen. Kontenplan/Kategorien/MwSt-Codes werden manuell (ohne Beträge)
-# in js/app.js gepflegt, siehe README.
+# Repo committen. Kontenplan und MwSt-Codes werden manuell (ohne Beträge) als
+# kontenplan.txt (Nextcloud) bzw. quittung/mwst.txt gepflegt, siehe README.
 *.jcsv
 
-# Kontenplan/Kategorien enthalten Projekt-/Kundennamen -- liegen vertraulich
-# auf Nextcloud statt im (öffentlichen!) Repo, siehe README ("Beleg erfassen")
-# und Kommentar bei MASTERDATA_FOLDER_PATH in quittung/app.js. Lokal bleiben
-# sie als Arbeitskopie bestehen (nur von git ignoriert, nicht gelöscht).
+# Der Kontenplan enthält Projekt-/Kundennamen -- liegt vertraulich auf
+# Nextcloud statt im (öffentlichen!) Repo, siehe README ("Kontenplan und
+# MwSt/USt-Codes pflegen") und Kommentar bei MASTERDATA_FOLDER_PATH in
+# quittung/app.js. Seit Januar 2027 (doppelte Buchhaltung, Soll/Haben) ist
+# es EINE Datei kontenplan.txt; konten.txt/kategorien.txt sind die alten
+# Fassungen bis 2026 und bleiben hier eingetragen, damit eine liegen
+# gebliebene Arbeitskopie nie versehentlich committet wird.
+quittung/kontenplan.txt
 quittung/konten.txt
 quittung/kategorien.txt
 

@@ -11,9 +11,12 @@
    ============================================================ */
 
 const LS_KEYS = {
-  kontenCache: "zeit_konten_cache",         // letzter bekannter Kontenplan (Offline-Fallback)
-  kategorienCache: "zeit_kategorien_cache", // letzte bekannten Kategorien (Offline-Fallback)
-  mwstCache: "zeit_mwst_cache"               // letzte bekannten MwSt/USt-Codes (Offline-Fallback)
+  // Letzter bekannter Kontenplan (Offline-Fallback). Eigener Schlüssel seit
+  // der Umstellung auf Soll/Haben (Januar 2027): vorher lagen Konten und
+  // Kategorien getrennt unter "zeit_konten_cache"/"zeit_kategorien_cache",
+  // und ein alter Zwischenspeicher soll hier nicht dazwischenfunken.
+  kontenplanCache: "quittung_kontenplan_cache",
+  mwstCache: "zeit_mwst_cache" // letzte bekannten MwSt/USt-Codes (Offline-Fallback)
 };
 
 // Zielordner für gescannte Belege (Quittungen/Rechnungen). Das aktuelle Jahr
@@ -21,43 +24,49 @@ const LS_KEYS = {
 // z.B. "Buero/Admin/Finanzen/2026".
 const RECEIPT_TARGET_FOLDER_PATH = "Buero/Admin/Finanzen";
 
-// Kontenplan/Kategorien enthalten Projekt-/Kundennamen (z.B. Adressen
-// laufender Aufträge) und liegen deshalb NICHT im (öffentlichen) Repo,
-// sondern vertraulich auf Nextcloud unter MASTERDATA_FOLDER_PATH -- siehe
-// README, Abschnitt "Beleg erfassen". mwst.txt (reine, nicht
+// Der Kontenplan enthält Projekt-/Kundennamen (z.B. Projektnummern laufender
+// Aufträge in den Erlös- und Aufwandkonten) und liegt deshalb NICHT im
+// (öffentlichen) Repo, sondern vertraulich auf Nextcloud unter
+// MASTERDATA_FOLDER_PATH als kontenplan.txt -- siehe README, Abschnitt
+// "Kontenplan und MwSt/USt-Codes pflegen". mwst.txt (reine, nicht
 // auftragsbezogene Banana-Referenzliste der MwSt/USt-Codes) bleibt dagegen
 // im Repo (gleicher Origin, simples fetch()), siehe refreshReceiptMasterData().
-// Die Konstanten hier sind nur der Offline-/Erst-Start-Fallback (bewusst
+// FALLBACK_KONTENPLAN ist nur der Offline-/Erst-Start-Fallback (bewusst
 // OHNE die auftragsspezifischen Zeilen aus der echten Liste), falls weder
 // localStorage-Cache noch Nextcloud-Zugriff verfügbar sind.
 const MASTERDATA_FOLDER_PATH = appModuleFolderPath("Finanzen");
-const FALLBACK_KONTEN = [
-  ["1000", "Kasse"],
-  ["1010", "Postkonto"],
-  ["1020", "Bankkonto"],
-  ["1100", "Forderungen gegenüber Dritten"],
-  ["1110", "Forderungen gegenüber Beteiligung (Debitoren)"],
-  ["1170", "Modelldepot Wettbewerbe"],
-  ["1176", "Guthaben Verrechnungssteuer"],
-  ["1500", "Maschinen und Apparate"],
-  ["1510", "Mobiliar und Einrichtungen"],
-  ["1520", "Bürogeräte"],
-  ["2000", "Verbindlichkeiten für Material- und Warenaufwand"],
-  ["2001", "Verrechnungskonto Erika"],
-  ["2002", "Verrechnungskonto Max"],
-  ["2200", "Geschuldete MWST (Umsatzsteuer)"],
-  ["2201", "Abrechnungskonto MWST"],
-  ["2400", "Bankverbindlichkeiten langfristig"]
-];
+const KONTENPLAN_DATEI = "kontenplan.txt";
 
-const FALLBACK_KATEGORIEN = {
-  // Umbuchungen zwischen zwei Konten (z.B. Postkonto -> Modelldepot): dann
-  // steht auch auf der Kategorie-Seite ein Konto, siehe
-  // renderReceiptKategorieOptions().
-  "Konten": [
+// Die vier Gruppen von kontenplan.txt (seit Januar 2027 EINE Datei statt
+// konten.txt + kategorien.txt; jedes Konto steht genau einmal darin):
+// Überschrift in der Datei -> Name in der App. Eine Überschrift, die hier
+// fehlt, wird NICHT zur Gruppe -- ihre Zeilen landen still in der zuvor
+// geöffneten (siehe parseGroupedCodeList()).
+const KONTENPLAN_GROUP_LABELS = {
+  "GELDKONTEN": "Geldkonten",         // Postkonto und Privatkonten
+  "WEITERE KONTEN": "Weitere Konten", // z.B. Modelldepot, Bürogeräte, MWST
+  "ERLÖSE": "Erlöse",                 // Honorare usw.
+  "AUFWÄNDE": "Aufwände"              // Büromaterial, Miete usw.
+};
+
+const FALLBACK_KONTENPLAN = {
+  "Geldkonten": [
+    ["1000", "Kasse"],
+    ["1010", "Postkonto"],
+    ["1020", "Bankkonto"],
+    ["2001", "Privat Erika"],
+    ["2002", "Privat Max"]
+  ],
+  "Weitere Konten": [
+    ["1100", "Forderungen gegenüber Dritten"],
     ["1170", "Modelldepot Wettbewerbe"],
+    ["1176", "Guthaben Verrechnungssteuer"],
+    ["1500", "Maschinen und Apparate"],
     ["1510", "Mobiliar und Einrichtungen"],
-    ["1520", "Bürogeräte"]
+    ["1520", "Bürogeräte"],
+    ["2000", "Verbindlichkeiten für Material- und Warenaufwand"],
+    ["2200", "Geschuldete MWST (Umsatzsteuer)"],
+    ["2201", "Abrechnungskonto MWST"]
   ],
   "Erlöse": [
     ["3000", "Bruttoerlöse Verkäufe"],
@@ -99,6 +108,50 @@ const FALLBACK_KATEGORIEN = {
   ]
 };
 
+// ---------- Soll und Haben ----------
+//
+// Seit 2027 wird doppelt gebucht: jede Buchung hat ein Soll- und ein
+// Haben-Konto. Wer Belege erfasst, versteht davon nichts -- die beiden
+// Felder fragen deshalb in Alltagssprache, "Soll"/"Haben" steht nur klein
+// daneben. Soll steht immer LINKS, Haben immer RECHTS. Je Art stehen nur die
+// passenden Gruppen zur Auswahl, und zwar in dieser Reihenfolge:
+//
+//   Art        | Links (Soll)                            | Rechts (Haben)
+//   Ausgabe    | Wofür ausgegeben?  Aufwände, Weitere    | Womit bezahlt?  Geldkonten
+//   Einnahme   | Wo eingegangen?    Geldkonten           | Wofür erhalten? Erlöse, Weitere, Aufwände
+//   Umbuchung  | Wohin?             Geld, Weitere, Aufw. | Woher?          Geldkonten, Weitere
+//
+// `titel` überschreibt die Gruppenüberschrift in der Liste (Aufwände bei
+// einer Einnahme sind eine Rückerstattung: die Untermiete wird als Einnahme
+// auf Mietzins gebucht). Aufwände bei einer Umbuchung braucht es für
+// Abschreibungen (Wohin = Abschreibungen, Woher = Bürogeräte).
+// `sachkonto` nennt die Seite, auf der das Sachkonto steht: wird dort ein
+// Konto gewählt, dessen Nummer mit 2 beginnt (MWST), springt der MwSt-Code
+// auf "Kein MwSt-Code" (siehe onReceiptKontoChange()). Die Fehlermeldungen
+// verwenden dieselben Worte wie die Frage.
+const BELEG_ARTEN = {
+  Ausgabe: {
+    soll: { frage: "Wofür ausgegeben?", gruppen: ["Aufwände", "Weitere Konten"], fehler: "Bitte wählen, wofür ausgegeben wurde." },
+    haben: { frage: "Womit bezahlt?", gruppen: ["Geldkonten"], fehler: "Bitte wählen, womit bezahlt wurde." },
+    sachkonto: "soll"
+  },
+  Einnahme: {
+    soll: { frage: "Wo eingegangen?", gruppen: ["Geldkonten"], fehler: "Bitte wählen, wo das Geld eingegangen ist." },
+    haben: {
+      frage: "Wofür erhalten?",
+      gruppen: ["Erlöse", "Weitere Konten", "Aufwände"],
+      titel: { "Aufwände": "Aufwände (Rückerstattung)" },
+      fehler: "Bitte wählen, wofür das Geld erhalten wurde."
+    },
+    sachkonto: "haben"
+  },
+  Umbuchung: {
+    soll: { frage: "Wohin?", gruppen: ["Geldkonten", "Weitere Konten", "Aufwände"], fehler: "Bitte wählen, wohin umgebucht wird." },
+    haben: { frage: "Woher?", gruppen: ["Geldkonten", "Weitere Konten"], fehler: "Bitte wählen, woher das Geld kommt." },
+    sachkonto: null
+  }
+};
+
 // Nur die aktuell gültigen Sätze (0/2.6/3.8/8.1%) -- die alten Sätze
 // (7.7/2.5/3.7%, bis Ende 2023) sowie Spezialfälle (Bezugsteuer B*,
 // Saldosteuersatz F*/FS*, Korrekturen K*) sind bewusst nicht dabei, um die
@@ -107,7 +160,8 @@ const FALLBACK_KATEGORIEN = {
 // I = Investition und Betriebsaufwand. Diese Zuordnung (welche Codes es gibt
 // und ob sie zu Einnahme oder Ausgabe gehören) ist hart hinterlegt, weil
 // mwst.txt (Banana-Referenzliste) sich praktisch nie ändert; nur die
-// Beschreibungstexte werden live aus mwst.txt übernommen.
+// Beschreibungstexte werden live aus mwst.txt übernommen. Eine Umbuchung
+// bekommt nie einen MwSt-Code (das Feld ist dort ausgeblendet).
 const MWST_EINNAHME_CODES = ["V0", "V0-N", "V26", "V38", "V81"];
 const MWST_AUSGABE_CODES = ["M0", "M26", "M38", "M81", "I0", "I26", "I38", "I81"];
 const FALLBACK_MWST_CODES = {
@@ -130,9 +184,11 @@ const FALLBACK_MWST_CODES = {
   ]
 };
 
-let KONTEN = loadJSON(LS_KEYS.kontenCache, FALLBACK_KONTEN);
-let KATEGORIEN = loadJSON(LS_KEYS.kategorienCache, FALLBACK_KATEGORIEN);
+let KONTENPLAN = loadJSON(LS_KEYS.kontenplanCache, FALLBACK_KONTENPLAN);
 let MWST_CODES = loadJSON(LS_KEYS.mwstCache, FALLBACK_MWST_CODES);
+// kontenplan.txt fehlt auf Nextcloud (404) -- wird im Beleg-Formular
+// gemeldet, statt still die Ersatzliste zu zeigen.
+let kontenplanFehlt = false;
 
 // Tab-getrennte Zeilen "Code<TAB>Beschreibung" -- Zeilen ohne Code (leer oder
 // nur Überschrift/Total-Zeile aus dem Banana-Export) werden übersprungen.
@@ -167,11 +223,6 @@ function parseGroupedCodeList(text, groupLabels) {
   return groups;
 }
 
-// "KONTEN" ist die dritte Gruppe in kategorien.txt (Dezember 2026): Konten,
-// die auch als Gegenbuchung auftauchen können -- siehe
-// renderReceiptKategorieOptions().
-const KATEGORIEN_GROUP_LABELS = { "KONTEN": "Konten", "ERLÖSE": "Erlöse", "AUFWÄNDE": "Aufwände" };
-
 function buildMwstCodes(flatList) {
   const map = {};
   flatList.forEach(([code, label]) => {
@@ -185,20 +236,25 @@ function masterdataSegments() {
   return ncSegments(MASTERDATA_FOLDER_PATH);
 }
 
-// Lädt eine Datei aus MASTERDATA_FOLDER_PATH auf Nextcloud (konten.txt/
-// kategorien.txt) -- der Ordner wird bewusst NICHT automatisch angelegt
-// (siehe ensureFolderPath-Aufrufe anderswo): das sind von Hand gepflegte,
-// von der Büroleitung einmalig hochgeladene Referenzdateien, kein von der
-// App verwalteter Speicherort.
+// Lädt eine Datei aus MASTERDATA_FOLDER_PATH auf Nextcloud (kontenplan.txt)
+// -- der Ordner wird bewusst NICHT automatisch angelegt (siehe
+// ensureFolderPath-Aufrufe anderswo): das ist eine von Hand gepflegte, von
+// der Büroleitung hochgeladene Referenzdatei, kein von der App verwalteter
+// Speicherort. Der HTTP-Status hängt am Fehler, damit ein 404 (Datei fehlt)
+// von "offline" unterscheidbar bleibt.
 async function fetchMasterdataFile(filename) {
   const relPath = davPath([...masterdataSegments(), filename].join("/"));
   const res = await proxyFetch(relPath, { method: "GET", headers: authHeader() });
-  if (!res.ok) throw new Error(`${filename}: Status ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(`${filename}: Status ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return await res.text();
 }
 
 // mwst.txt bleibt im Repo (gleicher Origin, simples fetch(), kein
-// Nextcloud-Proxy nötig) -- anders als Kontenplan/Kategorien enthält die
+// Nextcloud-Proxy nötig) -- anders als der Kontenplan enthält die
 // Banana-Referenzliste der MwSt/USt-Codes keine Projekt-/Kundennamen.
 // {cache:"no-cache"} erzwingt eine Revalidierung, damit frisch gepushte
 // Änderungen nicht durch den Browser-Cache verzögert werden.
@@ -217,21 +273,29 @@ async function refreshMwstCodes() {
 async function refreshReceiptMasterData() {
   await refreshMwstCodes();
 
-  if (!isConfigured()) return; // Konten/Kategorien liegen auf Nextcloud -- ohne Login nicht erreichbar
+  if (!isConfigured()) return; // der Kontenplan liegt auf Nextcloud -- ohne Login nicht erreichbar
   try {
-    const [kontenText, kategorienText] = await Promise.all(
-      ["konten.txt", "kategorien.txt"].map(fetchMasterdataFile)
-    );
-    KONTEN = parseFlatCodeList(kontenText);
-    KATEGORIEN = parseGroupedCodeList(kategorienText, KATEGORIEN_GROUP_LABELS);
-    saveJSON(LS_KEYS.kontenCache, KONTEN);
-    saveJSON(LS_KEYS.kategorienCache, KATEGORIEN);
+    const text = await fetchMasterdataFile(KONTENPLAN_DATEI);
+    KONTENPLAN = parseGroupedCodeList(text, KONTENPLAN_GROUP_LABELS);
+    saveJSON(LS_KEYS.kontenplanCache, KONTENPLAN);
+    kontenplanFehlt = false;
   } catch (err) {
-    // Offline, noch nicht konfiguriert oder Datei (noch) nicht hochgeladen
-    // -> zuletzt bekannter Stand (aus localStorage bzw. Fallback-Konstanten)
-    // bleibt aktiv.
-    console.warn("Kontenplan/Kategorien konnten nicht geladen werden:", err);
+    // Offline oder Datei (noch) nicht hochgeladen -> zuletzt bekannter Stand
+    // (aus localStorage bzw. Fallback-Konstanten) bleibt aktiv. Fehlt die
+    // Datei auf Nextcloud (404), sagt das Formular das sichtbar.
+    kontenplanFehlt = err.status === 404;
+    console.warn("Kontenplan konnte nicht geladen werden:", err);
   }
+  zeigeKontenplanHinweis();
+}
+
+function zeigeKontenplanHinweis() {
+  const el = document.getElementById("receiptKontenplanHinweis");
+  if (!el) return;
+  el.hidden = !kontenplanFehlt;
+  el.textContent = kontenplanFehlt
+    ? `${KONTENPLAN_DATEI} fehlt auf Nextcloud unter ${MASTERDATA_FOLDER_PATH} – gezeigt wird nur die eingebaute Ersatzliste.`
+    : "";
 }
 
 function receiptDavSegments() {
@@ -260,13 +324,16 @@ async function listReceiptFolderFilenames() {
   return hrefs.map((href) => decodeURIComponent(href.replace(/\/$/, "").split("/").pop() || "")).filter(Boolean);
 }
 
-// Belegnummer-Schema: [JJ]-[A|E][NNN], z.B. "26-A003" -- JJ = aktuelles Jahr
-// (2-stellig), A/E = Ausgabe/Einnahme, NNN = dreistellig fortlaufend, je
-// getrennt gezählt pro Jahr UND Typ (A und E haben je eigene Zählung).
+// Belegnummer-Schema: [JJ]-[A|E|U][NNN], z.B. "26-A003" -- JJ = aktuelles
+// Jahr (2-stellig), A/E/U = Ausgabe/Einnahme/Umbuchung, NNN = dreistellig
+// fortlaufend, je getrennt gezählt pro Jahr UND Art (A, E und U haben je
+// eigene Zählung). Eine Umbuchung OHNE Datei bekommt keine Nummer (Doc "-").
+const BELEG_BUCHSTABE = { Ausgabe: "A", Einnahme: "E", Umbuchung: "U" };
+const BELEG_TYP_FUER_BUCHSTABE = { A: "Ausgabe", E: "Einnahme", U: "Umbuchung" };
+
 function belegPrefix(typ) {
   const yy = String(new Date().getFullYear()).slice(-2);
-  const letter = typ === "Einnahme" ? "E" : "A";
-  return `${yy}-${letter}`;
+  return `${yy}-${BELEG_BUCHSTABE[typ] || "A"}`;
 }
 
 async function nextBelegnummer(typ) {
@@ -401,14 +468,20 @@ async function imageFileToPdfBlob(file) {
 }
 
 // Banana kann kein CSV importieren, sondern nur das eigene generische
-// TXT-Format "Bewegungen Einnahmen-Ausgaben" (tab-getrennt, feste englische
-// Spaltennamen unabhängig von der Banana-UI-Sprache):
-// https://www.banana.ch/doc/en/node/9946
-// Date(yyyy-mm-dd) Description Income Expenses Doc Category Account VatCode
-// (die offizielle Doku nennt die Spalten "DocInvoice"/"ContraAccount", im
-// tatsächlichen Import-Dialog heissen sie aber "Doc"/"Category" --
-// getestet/bestätigt, buchungen.txt importiert damit korrekt.)
-const BANANA_TXT_HEADER = "Date\tDescription\tIncome\tExpenses\tDoc\tCategory\tAccount\tVatCode";
+// TXT-Format (tab-getrennt, feste englische Spaltennamen unabhängig von der
+// Banana-UI-Sprache). Seit 2027 wird doppelt gebucht, die Zeile trägt
+// deshalb Soll- und Haben-Konto statt Income/Expenses/Category/Account:
+// https://www.banana.ch/doc/en/node/9947 und
+// https://www.banana.ch/doc/en/node/9966
+// Date(yyyy-mm-dd) Description Doc AccountDebit(Soll) AccountCredit(Haben)
+// Amount(immer positiv) VatCode
+const BANANA_TXT_HEADER = "Date\tDescription\tDoc\tAccountDebit\tAccountCredit\tAmount\tVatCode";
+
+// Kopfzeile bis Ende 2026 (Einnahmen-Ausgaben-Buchhaltung). Eine Datei mit
+// diesem Kopf wird vor dem Anhängen gesichert und umgerechnet, siehe
+// bereiteBuchungsdateiVor().
+const BANANA_ALT_SPALTEN = ["Income", "Expenses", "Category", "Account"];
+const BUCHUNGEN_ALT_DATEI = "buchungen_alt.txt";
 
 // Banana erwartet die Datei als UTF-8, erkennt das aber nicht zuverlässig
 // von selbst: ohne Byte Order Mark rät der Import je nach Plattform auf die
@@ -435,40 +508,106 @@ function bananaTxtRelativePath() {
   return davPath([...receiptDavSegments(), "buchungen.txt"].join("/"));
 }
 
-async function appendBananaBooking(entry) {
+function bananaTxtPut(relPath, text) {
+  return proxyFetch(relPath, {
+    method: "PUT",
+    headers: { ...authHeader(), "Content-Type": "text/plain; charset=utf-8" },
+    body: text
+  });
+}
+
+// Rechnet Zeilen mit dem alten Kopf (Income/Expenses/Category/Account) auf
+// Soll/Haben um: bei Expenses Soll = Category, Haben = Account; bei Income
+// Soll = Account, Haben = Category. Leerzeilen fallen weg.
+function konvertiereAlteBuchungen(zeilen, spalten) {
+  const idx = (name) => spalten.indexOf(name);
+  return zeilen
+    .filter((z) => z.trim() !== "")
+    .map((z) => {
+      const f = z.split("\t");
+      const feld = (name) => (idx(name) >= 0 ? f[idx(name)] || "" : "").trim();
+      const einnahme = feld("Income");
+      const ausgabe = feld("Expenses");
+      const istEinnahme = einnahme !== "" && ausgabe === "";
+      const soll = istEinnahme ? feld("Account") : feld("Category");
+      const haben = istEinnahme ? feld("Category") : feld("Account");
+      return [feld("Date"), feld("Description"), feld("Doc"), soll, haben, istEinnahme ? einnahme : ausgabe, feld("VatCode")]
+        .map(tsvField)
+        .join("\t");
+    });
+}
+
+// Sichert die alte Datei unverändert als buchungen_alt.txt -- und bricht ab,
+// falls es die Sicherung schon gibt: dann hat jemand den Umbau angefangen
+// und nicht zu Ende gebracht, das soll ein Mensch anschauen.
+async function sichereAlteBuchungsdatei(text) {
+  const relPath = davPath([...receiptDavSegments(), BUCHUNGEN_ALT_DATEI].join("/"));
+  const vorhanden = await proxyFetch(relPath, { method: "GET", headers: authHeader() });
+  if (vorhanden.status === 200) {
+    throw new Error(
+      `buchungen.txt hat noch den alten Aufbau (Einnahmen/Ausgaben), aber ${BUCHUNGEN_ALT_DATEI} gibt es schon. ` +
+        "Bitte auf Nextcloud aufräumen (alte Datei wegräumen oder buchungen.txt leeren), dann nochmals speichern."
+    );
+  }
+  if (vorhanden.status !== 404) throw new Error(`${BUCHUNGEN_ALT_DATEI} prüfen fehlgeschlagen (${vorhanden.status})`);
+  const putRes = await bananaTxtPut(relPath, UTF8_BOM + text);
+  if (!putRes.ok) throw new Error(`Sicherung ${BUCHUNGEN_ALT_DATEI} fehlgeschlagen (${putRes.status})`);
+}
+
+// Liest buchungen.txt und bringt sie in den heutigen Aufbau, BEVOR der Beleg
+// hochgeladen wird -- bricht das ab, liegt kein PDF ohne Buchung im Ordner.
+//   - fehlt oder leer (nach dem Import geleert): Kopfzeile zuerst
+//   - heutiger Kopf: unverändert
+//   - alter Kopf (Income/Expenses/Category/Account): Sicherung als
+//     buchungen_alt.txt, dann die alten Zeilen umgerechnet unter dem neuen
+//     Kopf -- nie neue Zeilen unter den alten Kopf hängen
+//   - irgendetwas anderes: abbrechen, das soll ein Mensch anschauen
+// Zurück kommt der Text, an den schreibeBananaBuchung() anhängt.
+async function bereiteBuchungsdateiVor() {
   const relPath = bananaTxtRelativePath();
-  let existingText = "";
+  let text = "";
   const getRes = await proxyFetch(relPath, { method: "GET", headers: authHeader() });
   if (getRes.status === 200) {
     // Response.text() dekodiert immer als UTF-8 und entfernt ein BOM bereits
     // selbst -- stripBom() ist die Absicherung für den Demomodus bzw. falls
     // die Datei je anders eingelesen wird.
-    existingText = stripBom(await getRes.text());
-  } else if (getRes.status === 404) {
-    existingText = BANANA_TXT_HEADER + "\n";
-  } else {
+    text = stripBom(await getRes.text());
+  } else if (getRes.status !== 404) {
     throw new Error(`Buchungsdatei lesen fehlgeschlagen (${getRes.status})`);
   }
 
-  const amountStr = entry.amount.toFixed(2);
+  if (text.trim() === "") return { relPath, text: BANANA_TXT_HEADER + "\n" };
+
+  const zeilen = text.split(/\r?\n/);
+  const kopf = zeilen[0].trim();
+  if (kopf === BANANA_TXT_HEADER) return { relPath, text };
+
+  const spalten = kopf.split("\t").map((sp) => sp.trim());
+  if (BANANA_ALT_SPALTEN.every((sp) => spalten.includes(sp))) {
+    await sichereAlteBuchungsdatei(text);
+    const neu = konvertiereAlteBuchungen(zeilen.slice(1), spalten);
+    return { relPath, text: [BANANA_TXT_HEADER, ...neu].join("\n") + "\n" };
+  }
+
+  throw new Error("buchungen.txt hat eine unbekannte Kopfzeile – bitte die Datei auf Nextcloud prüfen.");
+}
+
+// Hängt die Buchung an den von bereiteBuchungsdateiVor() vorbereiteten Text
+// und schreibt die Datei. Betrag immer positiv; bei einer Umbuchung ohne
+// Datei ist Doc "-", der MwSt-Code ist dort immer leer.
+async function schreibeBananaBuchung(vorbereitet, entry) {
   const row = [
     entry.date,
     entry.purpose,
-    entry.typ === "Einnahme" ? amountStr : "",
-    entry.typ === "Ausgabe" ? amountStr : "",
     entry.belegnummer,
-    entry.kategorie,
-    entry.konto,
+    entry.soll,
+    entry.haben,
+    entry.amount.toFixed(2),
     entry.mwst
   ].map(tsvField).join("\t");
 
-  const updated = UTF8_BOM + existingText.replace(/\n?$/, "\n") + row + "\n";
-
-  const putRes = await proxyFetch(relPath, {
-    method: "PUT",
-    headers: { ...authHeader(), "Content-Type": "text/plain; charset=utf-8" },
-    body: updated
-  });
+  const updated = UTF8_BOM + vorbereitet.text.replace(/\n?$/, "\n") + row + "\n";
+  const putRes = await bananaTxtPut(vorbereitet.relPath, updated);
   if (!putRes.ok) throw new Error(`Buchung schreiben fehlgeschlagen (${putRes.status})`);
 }
 
@@ -476,12 +615,12 @@ async function appendBananaBooking(entry) {
 // "[Belegnummer] [Bezeichnung].ext" (siehe saveReceiptEntry()), z.B.
 // "26-A003 KUARIO Quittung.pdf" -- andere Dateien (insbesondere
 // buchungen.txt) matchen nicht und werden dadurch automatisch ausgeschlossen.
-const BELEG_FILENAME_RE = /^(\d{2}-([AE])(\d{3})) (.+)\.[a-zA-Z0-9]+$/;
+const BELEG_FILENAME_RE = /^(\d{2}-([AEU])(\d{3})) (.+)\.[a-zA-Z0-9]+$/;
 
 function parseBelegFilename(filename) {
   const m = BELEG_FILENAME_RE.exec(filename);
   if (!m) return null;
-  return { belegnummer: m[1], typ: m[2] === "E" ? "Einnahme" : "Ausgabe", num: parseInt(m[3], 10), description: m[4] };
+  return { belegnummer: m[1], typ: BELEG_TYP_FUER_BUCHSTABE[m[2]], num: parseInt(m[3], 10), description: m[4] };
 }
 
 // Quelle der Wahrheit für "welche Belege gibt es" sind die tatsächlich im
@@ -527,44 +666,57 @@ async function refreshRecentReceipts() {
 }
 
 // Passende MwSt/USt-Codes je nach Einnahme/Ausgabe -- Umsatzsteuer- und
-// Vorsteuer-Codes schliessen sich in Banana gegenseitig aus.
+// Vorsteuer-Codes schliessen sich in Banana gegenseitig aus. Erste Option
+// ist immer "Kein MwSt-Code" (leerer Wert), vorgewählt bleibt M81/V81. Bei
+// einer Umbuchung ist das Feld ausgeblendet und der Wert leer.
 function renderReceiptMwstOptions(typ) {
   const mwstSelect = document.getElementById("receiptMwst");
   const codes = MWST_CODES[typ] || [];
-  mwstSelect.innerHTML = codes.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(label)}</option>`).join("");
-  mwstSelect.value = typ === "Einnahme" ? "V81" : "M81";
+  document.getElementById("receiptMwstBlock").hidden = typ === "Umbuchung";
+  mwstSelect.innerHTML =
+    '<option value="">Kein MwSt-Code</option>' +
+    codes.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(label)}</option>`).join("");
+  mwstSelect.value = typ === "Einnahme" ? "V81" : typ === "Ausgabe" ? "M81" : "";
 }
 
-// Kategorie zeigt nur die zum gewählten Typ passende Erfolgsgruppe -- Ausgabe
-// nur Aufwände, Einnahme nur Erlöse, statt beider Gruppen gemischt. Die
-// Gruppe "Konten" kommt in BEIDEN Fällen dazu: bei einer Umbuchung steht auf
-// beiden Seiten ein Konto (z.B. Postkonto -> Modelldepot), und je nach
-// Richtung ist das eine Ausgabe oder eine Einnahme.
-const KATEGORIE_GROUP_FOR_TYP = { Einnahme: "Erlöse", Ausgabe: "Aufwände" };
-const KATEGORIE_EXTRA_GROUP = "Konten";
-
-function renderReceiptKategorieOptions(typ) {
-  const kategorieSelect = document.getElementById("receiptKategorie");
-  const groupNames = [KATEGORIE_GROUP_FOR_TYP[typ], KATEGORIE_EXTRA_GROUP];
+// Baut eines der beiden Kontofelder (Soll links, Haben rechts) für die
+// gewählte Art auf: Frage im Label, nur die passenden Gruppen aus
+// BELEG_ARTEN, in deren Reihenfolge und mit Überschrift je Gruppe. Das
+// <select> wird dabei geleert -- wer einen Wert behalten will, setzt ihn
+// danach (onReceiptTypChange()).
+function renderKontoFeld(seite, typ) {
+  const regel = BELEG_ARTEN[typ][seite];
+  const select = document.getElementById(seite === "soll" ? "receiptSoll" : "receiptHaben");
+  document.getElementById(seite === "soll" ? "receiptSollFrage" : "receiptHabenFrage").textContent = regel.frage;
   const optionsHtml = (items) =>
     items.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(code)} – ${escapeHtml(label)}</option>`).join("");
-  const groups = groupNames
-    .map((name) => [name, KATEGORIEN[name] || []])
-    .filter(([, items]) => items.length > 0);
-  // Nur eine Gruppe -> flache Liste wie bisher; erst mit den Konten daneben
-  // braucht es die Überschriften zur Unterscheidung.
-  const body =
-    groups.length > 1
-      ? groups.map(([name, items]) => `<optgroup label="${escapeHtml(name)}">${optionsHtml(items)}</optgroup>`).join("")
-      : optionsHtml(groups.length ? groups[0][1] : []);
-  kategorieSelect.innerHTML = '<option value="">– wählen –</option>' + body;
-  syncCombo(kategorieSelect);
+  const body = regel.gruppen
+    .map((name) => {
+      const items = KONTENPLAN[name] || [];
+      if (!items.length) return "";
+      const titel = (regel.titel && regel.titel[name]) || name;
+      return `<optgroup label="${escapeHtml(titel)}">${optionsHtml(items)}</optgroup>`;
+    })
+    .join("");
+  select.innerHTML = '<option value="">– wählen –</option>' + body;
+  syncCombo(select);
 }
 
-// ---------- Suchbare Auswahl (Konto/Kategorie) ----------
+function renderKontoFelder(typ) {
+  renderKontoFeld("soll", typ);
+  renderKontoFeld("haben", typ);
+}
+
+// Foto oder PDF ist nur bei einer Umbuchung freiwillig -- dafür gibt es oft
+// kein Dokument.
+function zeigeDateiFreiwillig(typ) {
+  document.getElementById("receiptFileOptional").hidden = typ !== "Umbuchung";
+}
+
+// ---------- Suchbare Auswahl (Soll/Haben) ----------
 //
-// Beide Listen sind lang (Kontenplan plus die Projektzeilen aus
-// kategorien.txt), und ein natives <select> lässt darin nur scrollen bzw.
+// Beide Listen sind lang (der Kontenplan samt Projektzeilen), und ein
+// natives <select> lässt darin nur scrollen bzw.
 // per Anfangsbuchstabe springen -- gesucht wird aber nach dem, was man im
 // Kopf hat ("post", "modell", "6500"). Über dem <select> liegt deshalb ein
 // Textfeld, das beim Tippen filtert, und zwar über Code UND Bezeichnung.
@@ -789,30 +941,53 @@ function syncCombo(select) {
   if (select && select._combo) select._combo.sync();
 }
 
-function renderReceiptSelects() {
-  const kontoSelect = document.getElementById("receiptKonto");
-  kontoSelect.innerHTML =
-    '<option value="">– wählen –</option>' +
-    KONTEN.map(([code, label]) => `<option value="${escapeHtml(code)}">${escapeHtml(code)} – ${escapeHtml(label)}</option>`).join("");
-  syncCombo(kontoSelect);
+// Die zuletzt gewählte Art -- beim Wechsel entscheidet sie, was mit den
+// beiden Kontofeldern passiert.
+let receiptTypVorher = "Ausgabe";
+
+// Zwischen Ausgabe und Einnahme wandert das gewählte Geldkonto auf die
+// andere Seite mit (bei Ausgabe steht es rechts, bei Einnahme links), das
+// andere Feld wird geleert. Von oder zu Umbuchung werden beide geleert.
+function onReceiptTypChange() {
+  const neu = document.getElementById("receiptTyp").value;
+  const alt = receiptTypVorher;
+  const soll = document.getElementById("receiptSoll");
+  const haben = document.getElementById("receiptHaben");
+  let sollNeu = "";
+  let habenNeu = "";
+  if (alt === "Ausgabe" && neu === "Einnahme") sollNeu = haben.value;
+  if (alt === "Einnahme" && neu === "Ausgabe") habenNeu = soll.value;
+  renderKontoFelder(neu);
+  soll.value = sollNeu;
+  haben.value = habenNeu;
+  syncCombo(soll);
+  syncCombo(haben);
+  renderReceiptMwstOptions(neu);
+  zeigeDateiFreiwillig(neu);
+  receiptTypVorher = neu;
 }
 
-function onReceiptTypChange(e) {
-  renderReceiptMwstOptions(e.target.value);
-  renderReceiptKategorieOptions(e.target.value);
+// Ein Konto, dessen Nummer mit 2 beginnt, ist auf der Sachkonto-Seite die
+// MWST -- darauf gehört kein MwSt-Code. Die Auswahl springt einmal um und
+// bleibt danach von Hand änderbar.
+function onReceiptKontoChange(e) {
+  const typ = document.getElementById("receiptTyp").value;
+  const seite = e.target.id === "receiptSoll" ? "soll" : "haben";
+  if (BELEG_ARTEN[typ].sachkonto !== seite) return;
+  if (/^2/.test(e.target.value)) document.getElementById("receiptMwst").value = "";
 }
 
 function openReceiptEntry() {
-  renderReceiptSelects(); // Konto-Dropdown mit dem aktuell bekannten Stand neu aufbauen
   document.getElementById("receiptFile").value = "";
   document.getElementById("receiptFileName").textContent = "";
   document.getElementById("receiptDate").value = formatDate(new Date());
   document.getElementById("receiptTyp").value = "Ausgabe";
+  receiptTypVorher = "Ausgabe";
   document.getElementById("receiptAmount").value = "";
+  renderKontoFelder("Ausgabe"); // beide Listen mit dem aktuell bekannten Stand neu aufbauen (und leeren)
   renderReceiptMwstOptions("Ausgabe");
-  document.getElementById("receiptKonto").value = "";
-  renderReceiptKategorieOptions("Ausgabe");
-  syncCombo(document.getElementById("receiptKonto")); // .value = "" oben -- Suchfeld leeren
+  zeigeDateiFreiwillig("Ausgabe");
+  zeigeKontenplanHinweis();
   document.getElementById("receiptPurpose").value = "";
   document.getElementById("receiptResult").textContent = "";
   document.getElementById("receiptResult").className = "test-result";
@@ -841,19 +1016,23 @@ async function saveReceiptEntry() {
   const file = document.getElementById("receiptFile").files[0];
   const date = document.getElementById("receiptDate").value;
   const typ = document.getElementById("receiptTyp").value;
+  const regel = BELEG_ARTEN[typ];
   const amountRaw = document.getElementById("receiptAmount").value;
   const amount = parseFloat(amountRaw);
-  const mwst = document.getElementById("receiptMwst").value;
-  const konto = document.getElementById("receiptKonto").value;
-  const kategorie = document.getElementById("receiptKategorie").value;
+  // Eine Umbuchung bekommt nie einen MwSt-Code -- auch nicht, falls im
+  // ausgeblendeten Feld noch einer steht.
+  const mwst = typ === "Umbuchung" ? "" : document.getElementById("receiptMwst").value;
+  const soll = document.getElementById("receiptSoll").value;
+  const haben = document.getElementById("receiptHaben").value;
   const purpose = document.getElementById("receiptPurpose").value.trim();
 
-  if (!file) return setErr("Bitte ein Foto oder PDF auswählen.");
+  if (!file && typ !== "Umbuchung") return setErr("Bitte ein Foto oder PDF auswählen.");
   if (!date) return setErr("Bitte ein Datum wählen.");
   if (!purpose) return setErr("Bitte einen Verwendungszweck eingeben.");
   if (!amountRaw || isNaN(amount) || amount <= 0) return setErr("Bitte einen Betrag grösser als 0 eingeben.");
-  if (!konto) return setErr("Bitte ein Konto wählen.");
-  if (!kategorie) return setErr("Bitte eine Kategorie wählen.");
+  if (!soll) return setErr(regel.soll.fehler);
+  if (!haben) return setErr(regel.haben.fehler);
+  if (soll === haben) return setErr("Soll und Haben dürfen nicht dasselbe Konto sein.");
 
   const saveBtn = document.getElementById("saveReceiptBtn");
   saveBtn.disabled = true;
@@ -862,35 +1041,44 @@ async function saveReceiptEntry() {
 
   try {
     await ensureReceiptFolder();
-    const belegnummer = await nextBelegnummer(typ);
-    const shortPurpose = sanitizeForFilename(purpose) || "Beleg";
+    // Erst die Buchungsdatei prüfen und vorbereiten (Kopfzeile, alter
+    // Aufbau): bricht das ab, liegt noch kein PDF ohne Buchung im Ordner.
+    const buchungsdatei = await bereiteBuchungsdateiVor();
 
-    // Fotos vor der Ablage vereinheitlicht als PDF speichern; ist die Datei
-    // bereits ein PDF, unverändert lassen.
-    const isImage = file.type.startsWith("image/");
-    let uploadBlob = file;
-    let ext = fileExtension(file);
-    let uploadContentType = file.type || "application/octet-stream";
-    if (isImage) {
-      resultEl.textContent = "Wandle Foto in PDF um…";
-      uploadBlob = await imageFileToPdfBlob(file);
-      ext = "pdf";
-      uploadContentType = "application/pdf";
+    // Eine Umbuchung ohne Datei bekommt keine Belegnummer (Doc "-") und
+    // lädt nichts hoch -- es wird nur die Buchung geschrieben.
+    let belegnummer = "-";
+    if (file) {
+      belegnummer = await nextBelegnummer(typ);
+      const shortPurpose = sanitizeForFilename(purpose) || "Beleg";
+
+      // Fotos vor der Ablage vereinheitlicht als PDF speichern; ist die Datei
+      // bereits ein PDF, unverändert lassen.
+      const isImage = file.type.startsWith("image/");
+      let uploadBlob = file;
+      let ext = fileExtension(file);
+      let uploadContentType = file.type || "application/octet-stream";
+      if (isImage) {
+        resultEl.textContent = "Wandle Foto in PDF um…";
+        uploadBlob = await imageFileToPdfBlob(file);
+        ext = "pdf";
+        uploadContentType = "application/pdf";
+      }
+
+      const filename = `${belegnummer} ${shortPurpose}.${ext}`;
+      const relPath = davPath([...receiptDavSegments(), filename].join("/"));
+
+      const uploadRes = await proxyFetch(relPath, {
+        method: "PUT",
+        headers: { ...authHeader(), "Content-Type": uploadContentType },
+        body: uploadBlob
+      });
+      if (!uploadRes.ok) throw new Error(`Hochladen fehlgeschlagen (${uploadRes.status})`);
     }
 
-    const filename = `${belegnummer} ${shortPurpose}.${ext}`;
-    const relPath = davPath([...receiptDavSegments(), filename].join("/"));
+    await schreibeBananaBuchung(buchungsdatei, { date, belegnummer, soll, haben, amount, mwst, purpose });
 
-    const uploadRes = await proxyFetch(relPath, {
-      method: "PUT",
-      headers: { ...authHeader(), "Content-Type": uploadContentType },
-      body: uploadBlob
-    });
-    if (!uploadRes.ok) throw new Error(`Hochladen fehlgeschlagen (${uploadRes.status})`);
-
-    await appendBananaBooking({ date, belegnummer, typ, konto, kategorie, amount, mwst, purpose, filename });
-
-    resultEl.textContent = `Beleg ${belegnummer} gespeichert.`;
+    resultEl.textContent = file ? `Beleg ${belegnummer} gespeichert.` : "Umbuchung gespeichert.";
     resultEl.className = "test-result ok";
     refreshRecentReceipts();
     setTimeout(closeReceiptEntry, 1200);
@@ -913,10 +1101,12 @@ function init() {
   document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("helpOverlay").classList.remove("hidden"));
   document.getElementById("closeHelp").addEventListener("click", () => document.getElementById("helpOverlay").classList.add("hidden"));
 
-  // Konto und Kategorie bekommen ein Suchfeld (lange Listen) -- Typ und
+  // Soll und Haben bekommen ein Suchfeld (lange Listen) -- Art und
   // MwSt-Code bleiben native <select>, die haben eine Handvoll Einträge.
-  macheSuchbar(document.getElementById("receiptKonto"));
-  macheSuchbar(document.getElementById("receiptKategorie"));
+  macheSuchbar(document.getElementById("receiptSoll"));
+  macheSuchbar(document.getElementById("receiptHaben"));
+  document.getElementById("receiptSoll").addEventListener("change", onReceiptKontoChange);
+  document.getElementById("receiptHaben").addEventListener("change", onReceiptKontoChange);
 
   document.getElementById("receiptEntryBtn").addEventListener("click", openReceiptEntry);
   document.getElementById("closeReceipt").addEventListener("click", closeReceiptEntry);
@@ -934,7 +1124,7 @@ function init() {
 
   initKmTool(); // Kilometer-Quittung, siehe km.js
 
-  setInterval(refreshReceiptMasterData, 60000); // Kontenplan/Kategorien/MwSt-Codes alle 60s neu laden
+  setInterval(refreshReceiptMasterData, 60000); // Kontenplan/MwSt-Codes alle 60s neu laden
   refreshReceiptMasterData();
   refreshRecentReceipts();
 
